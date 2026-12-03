@@ -180,6 +180,33 @@ Default `keya` adalah REPL linear yang bersih: header ringkas tanpa box
 `You ❯`, jawaban berlabel `keya ❯`, streaming dengan markdown ringan, satu baris ringkas per tool call
 (`⚙ nama ringkasan` + hasil `→ …`), gate izin satu baris kuning tanpa panel,
 dan footer per giliran: garis tipis `─` + `provider · model · 39.616 tokens`.
+(Di terminal interaktif, footer ini digantikan status bar nempel — lihat
+sub-bab Status Bar di bawah; footer tetap tampil di output pipa/non-TTY
+dan bila `KEYA_NO_BAR=1`.)
+
+### Status Bar (v0.8.0)
+
+Di mode simpel pada terminal interaktif (TTY), baris terakhir layar menjadi
+**status bar nempel** memakai scroll region (DECSTBM): area chat mengisi
+baris 1..(tinggi-1), status bar selalu terlihat di baris paling bawah:
+
+```
+9router · cpa/kilo-auto/free        mode=ask · sesi 6 pesan · total 14.614 tokens
+```
+
+- Kiri: `provider · model` (bold terang di atas latar redup; tema `mono`
+  tanpa latar). Kanan: `mode=… · sesi N pesan · total X tokens`.
+- Bar ter-update di tempat: tiap respons provider (usage), tiap giliran
+  selesai, dan tiap ganti provider/model/mode/tema. Saat agent sibuk, sisi
+  kanan menampilkan fase mini: `…berpikir` / `…tool` / `…menunggu izin`.
+- Footer per-giliran **tidak lagi dicetak** di mode ini — semua infonya
+  pindah ke status bar, jadi area chat bersih.
+- Resize terminal menggambar ulang bar; keluar (`/exit` / Ctrl+C) mereset
+  scroll region dan membersihkan baris status — terminal pulih, transkrip
+  tetap.
+- Matikan dengan `KEYA_NO_BAR=1` untuk kembali ke tampilan statis v0.7
+  (footer per-giliran tampil lagi, tanpa scroll region). Output pipa/non-TTY
+  tidak pernah memakai status bar. Dashboard (`--dashboard`) tidak berubah.
 
 ### Animasi (v0.7.0)
 

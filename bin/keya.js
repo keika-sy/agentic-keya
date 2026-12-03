@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const { loadConfig, loadStore, saveStore, publicConfig, SESSIONS_DIR } = require('../lib/config');
-const { systemPrompt, runTurn, listModels } = require('../lib/agent');
+const { systemPrompt, runTurn, listModels, LinearRenderer } = require('../lib/agent');
 const { runBash } = require('../lib/tools');
 const { expandAtFiles } = require('../lib/atfile');
 const { popUndo } = require('../lib/undo');
@@ -38,7 +38,7 @@ Opsi:
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000)
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BAR=1 (matikan status bar nempel bawah layar, kembali ke footer per-giliran) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000)
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks.
 Slash di REPL: /help /provider [nama] /model [nama] /models /theme [nama] /undo /copy /clear /plan /build /yolo /diff /save /resume /exit`;
@@ -438,25 +438,56 @@ async function repl(cfg, flags, cwd) {
   });
 
   let ctrl = null;
+  let bar = null; // StatusBar v0.8.0 — dibuat setelah animasi startup
+  const stopBar = () => { if (bar) { try { bar.stop(); } catch {} } };
   process.on('SIGINT', () => {
     if (ctrl) { ctrl.abort(); console.log('\n[dibatalkan]'); }
-    else { console.log('\nSampai jumpa.'); process.exit(0); }
+    else { stopBar(); console.log('\nSampai jumpa.'); process.exit(0); }
+  });
+  // Jaring pengaman: proses berakhir lewat jalur mana pun (error fatal,
+  // rl.close, exit) -> scroll region WAJIB direset + baris status dibersihkan
+  // secara sinkron, terminal tidak boleh tertinggal dalam keadaan sticky.
+  process.once('exit', () => {
+    if (bar && bar.active) {
+      try { fs.writeSync(1, `\x1b[${bar.rows};1H\x1b[2K\x1b[r`); bar.active = false; } catch {}
+    }
   });
 
   // Animasi startup v0.7.0 (logo KEYA + sapuan gradasi) — no-op total bila
   // non-TTY / NO_COLOR / TERM=dumb / KEYA_NO_ANIM=1.
   await ui.playStartup();
   rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: ui.promptStr() });
+  // Status bar nempel bawah layar (v0.8.0): scroll region 1..rows-1 untuk
+  // chat, baris terakhir khusus bar. Non-TTY / KEYA_NO_BAR=1 -> bar null,
+  // perilaku statis v0.7 persis (footer per-giliran tetap tampil).
+  if (ui.barEnabled()) {
+    bar = new ui.StatusBar(process.stdout);
+    bar.start({ provider: cfg.provider, model: cfg.model, mode: gate.mode, messages: 0, total: ctx.sessionStats.total });
+    bar.onResize = () => { try { rl.prompt(true); } catch {} };
+  }
+  const syncBar = () => {
+    if (!bar || !bar.active) return;
+    bar.update({
+      provider: cfg.provider, model: cfg.model, mode: gate.mode,
+      messages: messages.filter(m => m.role !== 'system').length,
+      total: ctx.sessionStats.total,
+    });
+  };
+  ctx.onTheme = () => { try { rl.setPrompt(ui.promptStr()); } catch {} syncBar(); };
+  // readline memancarkan \x1b[0J (erase-below) saat menggambar prompt, yang
+  // ikut menghapus baris status bar di bawah area scroll. Karena itu bar
+  // SELALU digambar ulang tepat sesudah setiap rl.prompt().
+  const showPrompt = () => { rl.prompt(); if (bar && bar.active) bar.draw(); };
   console.log(ui.banner({ version: VERSION, provider: cfg.provider, model: cfg.model, mode: gate.mode, cwd }));
-  rl.prompt();
+  showPrompt();
 
   rl.on('line', async line => {
     const input = line.trim();
-    if (!input) return rl.prompt();
+    if (!input) return showPrompt();
     if (ctx.picker && !input.startsWith('/')) {
       const out = await resolvePicker(ctx, input);
       if (out) console.log(out);
-      return rl.prompt();
+      return showPrompt();
     }
     if (input.startsWith('/')) {
       try {
@@ -464,22 +495,28 @@ async function repl(cfg, flags, cwd) {
         if (r.exit) return rl.close();
         if (r.output) console.log(r.output);
       } catch (e) { console.error(C.red('✗ ' + e.message)); }
-      return rl.prompt();
+      syncBar();
+      return showPrompt();
     }
     const { text, notes } = expandAtFiles(input, cwd);
     for (const n of notes) console.log(C.dim('⚠ @file: ' + n));
     messages.push({ role: 'user', content: text });
     ctrl = new AbortController();
+    // Renderer eksplisit supaya status bar (bila aktif) ikut mengemudi footer/fase.
+    const renderer = new LinearRenderer(process.stdout, bar);
+    renderer.sessionStats = ctx.sessionStats;
+    renderer.getMessageCount = () => messages.filter(m => m.role !== 'system').length;
     try {
-      await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats });
+      await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer });
       saveSession(messages);
     } catch (e) {
       if (e.name !== 'AbortError') console.error(C.red('✗ ' + e.message));
     } finally { ctrl = null; }
+    syncBar();
     console.log('');
-    rl.prompt();
+    showPrompt();
   });
-  rl.on('close', () => process.exit(0));
+  rl.on('close', () => { stopBar(); process.exit(0); });
 }
 
 async function replTui(cfg, flags, cwd) {
