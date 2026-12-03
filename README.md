@@ -307,6 +307,19 @@ Sesi otomatis tersimpan ke `~/.keya/sessions/<timestamp>.json` (satu file per se
 
 Kalau ada `AGENTS.md` / `KEYA.md` di folder project, isinya ikut dimasukkan ke system prompt.
 
+## Tampilan Eksekusi Tree (v0.10.0)
+
+Di mode simpel, eksekusi tool ditampilkan sebagai **pohon** per langkah model — bukan lagi baris lepas. Tool yang sedang berjalan tetap satu baris spinner in-place; baris finalnya dicetak sebagai cabang saat blok langkah itu selesai (teks jawaban mulai mengalir / giliran berakhir), jadi cabang terakhir selalu `└─`:
+
+```
+├─ ⚙ edit_file lib/ui.js ✓ 0.2s
+│  └─ +3 −1 baris
+└─ ⚙ bash npm test ✓ 2.0s
+   └─ 30/30 lolos
+```
+
+Tiap tool bisa punya **anak ringkasan** hasil di bawahnya, diturunkan dari hasil tool itu sendiri: `edit_file`/`write_file` → `+n −n baris` (diff terhadap isi sebelum perubahan; file baru `+N −0 baris`), `bash` → baris output terakhir (atau info `exit <code>`), `read_file` → `n baris`, `grep_search` → `n cocok`, `glob`/`list_dir` → `n item`, `git_status`/`git_diff` → ringkasan perubahan. Tool gagal tampil `✗` dengan anak berisi pesan error — termasuk `bash` yang exit bukan 0. Prompt izin tidak berubah: tetap tampil menempel seperti sebelumnya, dan baris tool-nya lahir belakangan sebagai bagian pohon. Berlaku sama di pipa/non-TTY (sebagai teks biasa); dashboard tidak berubah.
+
 ## Tools
 
 | Tool | Fungsi |
