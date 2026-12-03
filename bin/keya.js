@@ -6,6 +6,9 @@ const readline = require('readline');
 const { loadConfig, loadStore, saveStore, publicConfig, maskKey, SESSIONS_DIR } = require('../lib/config');
 const { systemPrompt, runTurn, listModels } = require('../lib/agent');
 const { runBash } = require('../lib/tools');
+const { expandAtFiles } = require('../lib/atfile');
+const { popUndo } = require('../lib/undo');
+const { copyText } = require('../lib/clipboard');
 const ui = require('../lib/ui');
 const { C } = ui;
 const { Tui } = require('../lib/tui');
@@ -34,16 +37,21 @@ Opsi:
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000)
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000)
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
-Slash di REPL: /help /provider [nama] /model [nama] /models /clear /plan /build /yolo /diff /save /resume /exit`;
+Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks.
+Slash di REPL: /help /provider [nama] /model [nama] /models /theme [nama] /undo /copy /clear /plan /build /yolo /diff /save /resume /exit`;
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
-  ['/provider', 'List provider'],
+  ['/provider', 'Pilih provider (picker bernomor)'],
   ['/provider <nama>', 'Ganti provider aktif (model ikut provider)'],
-  ['/model [nama]', 'Lihat / override model provider aktif'],
+  ['/model', 'Pilih model (picker bernomor)'],
+  ['/model <nama>', 'Override model provider aktif'],
   ['/models', 'List model dari provider aktif'],
+  ['/theme [nama]', 'Ganti tema: default / matrix / mono / sunset'],
+  ['/undo', 'Pulihkan perubahan file terakhir (write/edit)'],
+  ['/copy', 'Salin jawaban terakhir ke clipboard'],
   ['/clear', 'Bersihkan sesi'],
   ['/plan', 'Mode read-only'],
   ['/build', 'Mode build (ask/yolo)'],
@@ -188,7 +196,9 @@ function loadLastSession() {
 
 async function cmdRun(prompt, cfg, flags, cwd) {
   const gate = { mode: flags.plan ? 'plan' : flags.yolo ? 'yolo' : 'ask', interactive: false, auto: false, ask: async () => 'n' };
-  const messages = [{ role: 'system', content: systemPrompt(cwd) }, { role: 'user', content: prompt }];
+  const { text, notes } = expandAtFiles(prompt, cwd);
+  for (const n of notes) console.log('⚠ @file: ' + n);
+  const messages = [{ role: 'system', content: systemPrompt(cwd) }, { role: 'user', content: text }];
   const ctrl = new AbortController();
   process.on('SIGINT', () => ctrl.abort());
   try {
@@ -200,27 +210,130 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   }
 }
 
-// Proses satu slash command. ctx: { cfg, gate, cwd, getMessages, setMessages }
+// --- Tema & provider: dipakai slash langsung maupun picker bernomor ---
+function applyTheme(name, ctx) {
+  ui.setTheme(name);
+  if (ctx && ctx.cfg) ctx.cfg.theme = name;
+  try { const store = loadStore(); store.theme = name; saveStore(store); } catch {}
+  if (ctx && ctx.onTheme) ctx.onTheme();
+  return `[tema: ${name}]`;
+}
+
+function switchProvider(ctx, name) {
+  const store = loadStore();
+  const p = store.providers[name];
+  if (!p) return null;
+  store.activeProvider = name;
+  saveStore(store);
+  const { cfg } = ctx;
+  cfg.provider = name; cfg.activeProvider = name;
+  cfg.baseURL = p.baseURL; cfg.apiKey = p.apiKey || ''; cfg.model = p.model;
+  cfg.providers = store.providers;
+  ctx.modelCache = null; // list model cache sesi hangus saat provider ganti
+  return `[provider aktif: ${name} · model ${p.model}]`;
+}
+
+// Teks picker model: dikelompokkan per prefix sebelum '/', aktif ditandai *.
+function modelPickerText(models, active) {
+  const groups = new Map();
+  for (const id of models) {
+    const g = id.includes('/') ? id.split('/')[0] : '(tanpa prefix)';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(id);
+  }
+  const lines = ['Pilih model — ketik nomor, nama langsung, atau q untuk batal:'];
+  const flat = [];
+  for (const [g, items] of groups) {
+    lines.push(`  [${g}]`);
+    for (const id of items) { flat.push(id); lines.push(`   ${flat.length}. ${id}${id === active ? ' *' : ''}`); }
+  }
+  return { text: lines.join('\n'), flat };
+}
+
+// Selesaikan input saat picker aktif (nomor / nama langsung / q).
+async function resolvePicker(ctx, raw) {
+  const p = ctx.picker;
+  if (!p) return null;
+  const s = String(raw).trim();
+  if (s.toLowerCase() === 'q') { ctx.picker = null; return '[picker dibatalkan]'; }
+  let item = null;
+  if (/^\d+$/.test(s)) {
+    item = p.items[parseInt(s, 10) - 1];
+    if (!item) return 'Nomor di luar daftar — coba lagi, atau q untuk batal.';
+  } else item = s;
+  if (p.type === 'model') { ctx.picker = null; ctx.cfg.model = item; return 'model: ' + item; }
+  if (p.type === 'provider') {
+    const out = switchProvider(ctx, item);
+    if (!out) return 'Provider tidak ditemukan: ' + item + ' — coba lagi, atau q untuk batal.';
+    ctx.picker = null;
+    return out;
+  }
+  if (p.type === 'theme') {
+    if (!ui.THEMES.includes(item)) return 'Tema tidak dikenal: ' + item + ' — coba lagi, atau q untuk batal.';
+    ctx.picker = null;
+    return applyTheme(item, ctx);
+  }
+  ctx.picker = null;
+  return null;
+}
+
+// Proses satu slash command. ctx: { cfg, gate, cwd, getMessages, setMessages, picker, modelCache, onTheme }
 // Return: { handled, exit, output }
 async function processSlash(input, ctx) {
   const { cfg, gate, cwd } = ctx;
   const [cmd, ...args] = input.slice(1).split(/\s+/);
+  if (!['model', 'provider', 'theme'].includes(cmd)) ctx.picker = null;
   if (cmd === 'exit' || cmd === 'quit') return { handled: true, exit: true, output: '' };
   if (cmd === 'help') return { handled: true, output: slashHelpText() };
   if (cmd === 'provider') {
-    if (!args[0]) return { handled: true, output: providersText(loadStore()) };
-    const store = loadStore();
-    const p = store.providers[args[0]];
-    if (!p) return { handled: true, output: 'Provider tidak ditemukan: ' + args[0] };
-    store.activeProvider = args[0];
-    saveStore(store);
-    cfg.provider = args[0]; cfg.activeProvider = args[0];
-    cfg.baseURL = p.baseURL; cfg.apiKey = p.apiKey || ''; cfg.model = p.model;
-    cfg.providers = store.providers;
-    return { handled: true, output: `[provider aktif: ${args[0]} · model ${p.model}]` };
+    if (!args[0]) {
+      const names = Object.keys(loadStore().providers);
+      if (!names.length) return { handled: true, output: '(belum ada provider — keya provider add)' };
+      ctx.picker = { type: 'provider', items: names };
+      const lines = ['Pilih provider — ketik nomor, nama langsung, atau q untuk batal:'];
+      names.forEach((n, i) => lines.push(`  ${i + 1}. ${n}${n === cfg.provider ? ' *' : ''}`));
+      return { handled: true, output: lines.join('\n') };
+    }
+    const out = switchProvider(ctx, args[0]);
+    return { handled: true, output: out || ('Provider tidak ditemukan: ' + args[0]) };
   }
-  if (cmd === 'model') { if (args[0]) cfg.model = args[0]; return { handled: true, output: 'model: ' + cfg.model }; }
+  if (cmd === 'model') {
+    if (args[0]) { cfg.model = args[0]; return { handled: true, output: 'model: ' + cfg.model }; }
+    let models;
+    const cacheKey = (cfg.provider || '') + '|' + cfg.baseURL;
+    if (ctx.modelCache && ctx.modelCache.key === cacheKey) models = ctx.modelCache.list;
+    else { models = await listModels(cfg); ctx.modelCache = { key: cacheKey, list: models }; }
+    if (!models.length) return { handled: true, output: '(provider tidak mengembalikan model)' };
+    const { text, flat } = modelPickerText(models, cfg.model);
+    ctx.picker = { type: 'model', items: flat };
+    return { handled: true, output: text };
+  }
   if (cmd === 'models') return { handled: true, output: (await listModels(cfg)).join('\n') };
+  if (cmd === 'theme') {
+    if (args[0]) {
+      let name = args[0];
+      if (/^\d+$/.test(name)) name = ui.THEMES[parseInt(name, 10) - 1];
+      if (!ui.THEMES.includes(name)) return { handled: true, output: 'Tema tidak dikenal: ' + args[0] + ' (pilihan: ' + ui.THEMES.join(', ') + ')' };
+      return { handled: true, output: applyTheme(name, ctx) };
+    }
+    ctx.picker = { type: 'theme', items: [...ui.THEMES] };
+    const lines = ['Pilih tema — ketik nomor, nama langsung, atau q untuk batal:'];
+    ui.THEMES.forEach((t, i) => lines.push(`  ${i + 1}. ${t}${t === ui.getTheme() ? ' *' : ''}`));
+    return { handled: true, output: lines.join('\n') };
+  }
+  if (cmd === 'undo') {
+    const r = popUndo(cwd);
+    return { handled: true, output: r ? `[undo] ${r.path} ${r.action}` : '[undo] tidak ada perubahan file yang bisa dibatalkan (bash tidak di-undo)' };
+  }
+  if (cmd === 'copy') {
+    const msgs = ctx.getMessages();
+    let last = null;
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i].role === 'assistant' && msgs[i].content) { last = msgs[i].content; break; }
+    }
+    if (!last) return { handled: true, output: '[copy] belum ada jawaban assistant' };
+    return { handled: true, output: copyText(last) ? `jawaban terakhir tersalin (${last.length} char)` : 'clipboard tidak tersedia di perangkat ini' };
+  }
   if (cmd === 'clear') { ctx.setMessages([{ role: 'system', content: systemPrompt(cwd) }]); return { handled: true, output: '[sesi dibersihkan]' }; }
   if (cmd === 'plan') { gate.mode = 'plan'; return { handled: true, output: '[mode PLAN — read-only]' }; }
   if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; return { handled: true, output: '[mode BUILD — ' + gate.mode + ']' }; }
@@ -230,7 +343,7 @@ async function processSlash(input, ctx) {
   if (cmd === 'resume') {
     let last = null;
     try { last = loadLastSession(); } catch {}
-    if (last) { ctx.setMessages(last); return { handled: true, output: '[sesi terakhir dimuat: ' + last.length + ' pesan]' }; }
+    if (last) { ctx.setMessages(last); return { handled: true, output: `[sesi dimuat: ${last.filter(m => m.role !== 'system').length} pesan]` }; }
     return { handled: true, output: '[belum ada sesi tersimpan]' };
   }
   return { handled: true, output: 'Slash tidak dikenal: /' + cmd };
@@ -243,11 +356,21 @@ async function repl(cfg, flags, cwd) {
     ask: null, // diisi setelah rl dibuat
   };
   let messages = [{ role: 'system', content: systemPrompt(cwd) }];
-  const promptStr = ui.enabled ? C.boldCyan('keya ❯ ') : 'keya> ';
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: promptStr });
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: ui.promptStr() });
+  const ctx = {
+    cfg, gate, cwd, picker: null, modelCache: null, sessionStats: { total: 0 },
+    getMessages: () => messages, setMessages: m => { messages = m; },
+    onTheme: () => { try { rl.setPrompt(ui.promptStr()); } catch {} },
+  };
   gate.ask = summary => new Promise(resolve => {
-    const first = String(summary).split('\n')[0].replace(/^(\w+): /, '$1 — ');
+    const lines = String(summary).split('\n');
+    const first = lines[0].replace(/^(\w+): /, '$1 — ');
     console.log('\n' + C.yellow('⚠ izin: ' + first));
+    for (const l of lines.slice(1)) {
+      if (l.startsWith('- ')) console.log(C.red(l));
+      else if (l.startsWith('+ ')) console.log(C.green(l));
+      else console.log(C.dim(l));
+    }
     rl.question('[y]a/[n]o/[a]uto > ', a => {
       a = a.trim().toLowerCase();
       resolve(a === 'a' ? 'a' : a === 'y' || a === 'ya' ? 'y' : 'n');
@@ -266,18 +389,25 @@ async function repl(cfg, flags, cwd) {
   rl.on('line', async line => {
     const input = line.trim();
     if (!input) return rl.prompt();
+    if (ctx.picker && !input.startsWith('/')) {
+      const out = await resolvePicker(ctx, input);
+      if (out) console.log(out);
+      return rl.prompt();
+    }
     if (input.startsWith('/')) {
       try {
-        const r = await processSlash(input, { cfg, gate, cwd, getMessages: () => messages, setMessages: m => { messages = m; } });
+        const r = await processSlash(input, ctx);
         if (r.exit) return rl.close();
         if (r.output) console.log(r.output);
       } catch (e) { console.error(C.red('✗ ' + e.message)); }
       return rl.prompt();
     }
-    messages.push({ role: 'user', content: input });
+    const { text, notes } = expandAtFiles(input, cwd);
+    for (const n of notes) console.log(C.dim('⚠ @file: ' + n));
+    messages.push({ role: 'user', content: text });
     ctrl = new AbortController();
     try {
-      await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal });
+      await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats });
       saveSession(messages);
     } catch (e) {
       if (e.name !== 'AbortError') console.error(C.red('✗ ' + e.message));
@@ -293,6 +423,11 @@ async function replTui(cfg, flags, cwd) {
   let messages = [{ role: 'system', content: systemPrompt(cwd) }];
   let ctrl = null;
   let exited = false;
+  const ctx = {
+    cfg, gate, cwd, picker: null, modelCache: null, sessionStats: { total: 0 },
+    getMessages: () => messages, setMessages: m => { messages = m; },
+    onTheme: null, // dashboard: aksen header mengikuti palet C dinamis otomatis
+  };
   const tui = new Tui({
     version: VERSION,
     cfg,
@@ -304,19 +439,26 @@ async function replTui(cfg, flags, cwd) {
     },
     onExit: () => { exited = true; },
     onLine: async (input) => {
+      if (ctx.picker && !input.startsWith('/')) {
+        const out = await resolvePicker(ctx, input);
+        if (out) tui.addChat('system', out);
+        return;
+      }
       if (input.startsWith('/')) {
         try {
-          const r = await processSlash(input, { cfg, gate, cwd, getMessages: () => messages, setMessages: m => { messages = m; } });
+          const r = await processSlash(input, ctx);
           if (r.exit) return 'exit';
           if (r.output) tui.addChat('system', r.output);
         } catch (e) { tui.addChat('system', 'Error: ' + e.message); }
         return;
       }
+      const { text, notes } = expandAtFiles(input, cwd);
+      for (const n of notes) tui.addChat('system', '⚠ @file: ' + n);
       tui.addChat('user', input);
-      messages.push({ role: 'user', content: input });
+      messages.push({ role: 'user', content: text });
       ctrl = new AbortController();
       try {
-        await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, renderer: tui });
+        await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats });
         saveSession(messages);
       } catch (e) {
         if (e.name !== 'AbortError') tui.addChat('system', 'Error: ' + e.message);
@@ -348,6 +490,7 @@ async function main() {
   if (argv[0] === 'provider') return cmdProvider(argv.slice(1));
   const { flags, rest } = parseFlags(argv);
   const cfg = loadConfig();
+  ui.setTheme(cfg.theme);
   if (flags.model) cfg.model = flags.model;
   const cwd = process.cwd();
 

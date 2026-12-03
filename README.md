@@ -33,6 +33,7 @@ File: `~/.keya/config.json` — format v2 (multi-provider):
 ```json
 {
   "activeProvider": "9router",
+  "theme": "default",
   "providers": {
     "9router": {
       "baseURL": "https://9router.keikanasygor.biz.id/v1",
@@ -42,6 +43,9 @@ File: `~/.keya/config.json` — format v2 (multi-provider):
   }
 }
 ```
+
+`theme` = tema tampilan mode simpel: `default` / `matrix` / `mono` / `sunset`
+(bisa juga diganti dari REPL lewat `/theme`, tersimpan otomatis).
 
 Config lama format flat (`{baseURL, apiKey, model}`) **dimigrasi otomatis** saat
 pertama dibaca: jadi provider bernama `default` (atau `9router` bila baseURL-nya
@@ -83,6 +87,7 @@ Nulla, OpenRouter, Ollama, atau Manual — preset cuma prefill, tetap bisa diedi
 
 Di REPL: `/provider` untuk list, `/provider <nama>` untuk ganti provider aktif
 (model ikut provider itu), `/model <nama>` tetap bisa override model sesi itu.
+`/provider` dan `/model` **tanpa nama** membuka picker bernomor (lihat bawah).
 
 ## Pakai
 
@@ -95,6 +100,42 @@ keya --model cpa/kilo-auto/free        # override model
 keya --dashboard                       # dashboard TUI full-screen (opsional)
 keya --simple                          # diterima, no-op (simpel memang default sekarang)
 ```
+
+## Fitur v0.5.0
+
+- **Picker bernomor** — `/model` tanpa nama menampilkan daftar model provider
+  aktif (dikelompokkan per prefix, yang aktif ditandai `*`); ketik nomornya
+  untuk memilih (nama langsung juga bisa, `q` batal). List dicache selama sesi
+  dan diambil ulang saat provider berganti. `/provider` tanpa nama dan
+  `/theme` juga picker bernomor. Berlaku di mode simpel **dan** dashboard
+  (daftar tampil di panel chat).
+- **`@file`** — token `@path` di prompt (relatif ke cwd, boleh banyak) membaca
+  file itu dan menyisipkan isinya sebagai konteks berlabel di akhir pesan.
+  Maks 32KB per file (kelebihan dipotong + ditandai). File tidak ada / biner /
+  di luar project: muncul catatan kecil, token dibiarkan, tidak crash.
+  Berlaku di REPL dan `keya run`.
+- **Diff di gate izin** — saat agent mau `write_file` (file yang sudah ada)
+  atau `edit_file`, gate menampilkan diff baris: `-` merah, `+` hijau, konteks
+  ±3 baris, maks 40 baris. File baru: isi awal maks 15 baris hijau. Di
+  dashboard, diff tampil di panel eksekusi.
+- **`/undo`** — setiap write/edit yang disetujui otomatis dibackup; `/undo`
+  memulihkan perubahan file terakhir (file baru = dihapus), bisa dipanggil
+  berulang untuk mundur lagi. Stack persisten per-folder project
+  (`~/.keya/undo/`, maks 20). Perubahan lewat `bash` **tidak** bisa di-undo.
+- **`/copy`** — menyalin jawaban assistant terakhir ke clipboard
+  (`termux-clipboard-set` di Termux, `pbcopy`, `xclip`, `xsel`). Kalau tidak
+  ada satu pun, ditampilkan pesan bahwa clipboard tidak tersedia.
+- **Tema** — `/theme` (picker) atau `/theme <nama>`: `default` (cyan/kuning),
+  `matrix` (serba hijau), `mono` (tanpa warna, cuma bold/dim), `sunset`
+  (oranye hangat). Berlaku ke prompt, header, baris tool, footer, label —
+  tersimpan di config (`theme`, override env `KEYA_THEME`). Di dashboard,
+  warna aksen header mengikuti tema.
+- **Highlight blok kode** — isi fence di jawaban diwarnai ringan: komentar
+  dim, string warna tema, keyword bold/aksen, angka warna tema. Teks di luar
+  fence tidak berubah.
+- **Footer sesi** — footer akhir giliran kini juga memuat ringkasan sesi:
+  `sesi: N pesan · total X tokens` (satu baris bila muat). Header startup
+  menampilkan `sesi dimuat: N pesan` bila sesi benar-benar dimuat (`/resume`).
 
 ## Tampilan Simpel (v0.4.0 "Simpel")
 
@@ -142,7 +183,7 @@ Semua path file dibatasi ke direktori kerja saat ini (cwd) — path keluar proje
 
 ### Slash commands (REPL)
 
-`/help` `/provider [nama]` `/model [nama]` `/models` `/clear` `/plan` `/build` `/yolo` `/diff` `/save` `/resume` `/exit`
+`/help` `/provider [nama]` `/model [nama]` `/models` `/theme [nama]` `/undo` `/copy` `/clear` `/plan` `/build` `/yolo` `/diff` `/save` `/resume` `/exit`
 
 Sesi otomatis tersimpan ke `~/.keya/sessions/<timestamp>.json`; `/resume` memuat sesi terakhir.
 `Ctrl+C` membatalkan request yang sedang berjalan, bukan keluar.
@@ -166,11 +207,15 @@ Kalau ada `AGENTS.md` / `KEYA.md` di folder project, isinya ikut dimasukkan ke s
 ## Struktur
 
 ```
-bin/keya.js     CLI + REPL (simpel default / dashboard opt-in) + slash commands + sub-command provider
-lib/config.js   Config v2 multi-provider + migrasi otomatis + env override
-lib/agent.js    Streaming SSE + loop tool-calling + permission gate (event ke renderer)
-lib/tools.js    Definisi + eksekusi tools
-lib/ui.js       Tampilan terminal simpel (header ringkas, spinner, markdown ringan, warna ANSI)
+bin/keya.js     CLI + REPL (simpel default / dashboard opt-in) + slash commands + picker bernomor + sub-command provider
+lib/config.js   Config v2 multi-provider + tema + migrasi otomatis + env override
+lib/agent.js    Streaming SSE + loop tool-calling + permission gate (event ke renderer) + snapshot undo
+lib/tools.js    Definisi + eksekusi tools; ringkasan gate berisi diff
+lib/ui.js       Tampilan terminal simpel (tema, header ringkas, spinner, markdown + highlight kode)
 lib/tui.js      Dashboard full-screen opsional (--dashboard): MONITORING | EKSEKUSI / CHAT / input
+lib/diff.js     Diff baris LCS (untuk gate izin)
+lib/undo.js     Stack undo write/edit per-cwd (~/.keya/undo/)
+lib/atfile.js   Ekspansi @file di prompt
+lib/clipboard.js Penyalinan clipboard (termux/pbcopy/xclip/xsel)
 install.sh      Installer Termux
 ```
