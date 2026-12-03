@@ -38,7 +38,7 @@ Opsi:
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BAR=1 (matikan status bar nempel bawah layar, kembali ke footer per-giliran) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000)
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000)
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks.
 Slash di REPL: /help /provider [nama] /model [nama] /models /theme [nama] /undo /copy /clear /plan /build /yolo /diff /save /resume /exit`;
@@ -438,7 +438,7 @@ async function repl(cfg, flags, cwd) {
   });
 
   let ctrl = null;
-  let bar = null; // StatusBar v0.8.0 — dibuat setelah animasi startup
+  let bar = null; // StatusBar (sticky) / LineStatus (Termux) — dibuat setelah animasi startup
   const stopBar = () => { if (bar) { try { bar.stop(); } catch {} } };
   process.on('SIGINT', () => {
     if (ctrl) { ctrl.abort(); console.log('\n[dibatalkan]'); }
@@ -448,7 +448,7 @@ async function repl(cfg, flags, cwd) {
   // rl.close, exit) -> scroll region WAJIB direset + baris status dibersihkan
   // secara sinkron, terminal tidak boleh tertinggal dalam keadaan sticky.
   process.once('exit', () => {
-    if (bar && bar.active) {
+    if (bar && bar.active && bar.mode === 'sticky') {
       try { fs.writeSync(1, `\x1b[${bar.rows};1H\x1b[2K\x1b[r`); bar.active = false; } catch {}
     }
   });
@@ -457,13 +457,19 @@ async function repl(cfg, flags, cwd) {
   // non-TTY / NO_COLOR / TERM=dumb / KEYA_NO_ANIM=1.
   await ui.playStartup();
   rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: ui.promptStr() });
-  // Status bar nempel bawah layar (v0.8.0): scroll region 1..rows-1 untuk
-  // chat, baris terakhir khusus bar. Non-TTY / KEYA_NO_BAR=1 -> bar null,
-  // perilaku statis v0.7 persis (footer per-giliran tetap tampil).
-  if (ui.barEnabled()) {
+  // Status info (v0.8.0/v0.8.1): sticky bar nempel bawah layar (scroll
+  // region 1..rows-1, baris terakhir khusus bar) HANYA di terminal non-
+  // Termux. Di Termux-like (ZeroTermux dll) DECSTBM mengosongkan area chat
+  // saat resize keyboard -> diganti status line yang ikut mengalir.
+  // Non-TTY / KEYA_NO_BAR=1 -> bar null, footer per-giliran tetap tampil.
+  const bmode = ui.barMode();
+  if (bmode === 'sticky') {
     bar = new ui.StatusBar(process.stdout);
     bar.start({ provider: cfg.provider, model: cfg.model, mode: gate.mode, messages: 0, total: ctx.sessionStats.total });
     bar.onResize = () => { try { rl.prompt(true); } catch {} };
+  } else if (bmode === 'line') {
+    bar = new ui.LineStatus(process.stdout);
+    bar.start({ provider: cfg.provider, model: cfg.model, mode: gate.mode, messages: 0, total: ctx.sessionStats.total });
   }
   const syncBar = () => {
     if (!bar || !bar.active) return;
@@ -479,6 +485,8 @@ async function repl(cfg, flags, cwd) {
   // SELALU digambar ulang tepat sesudah setiap rl.prompt().
   const showPrompt = () => { rl.prompt(); if (bar && bar.active) bar.draw(); };
   console.log(ui.banner({ version: VERSION, provider: cfg.provider, model: cfg.model, mode: gate.mode, cwd }));
+  // Mode line (Termux): status line pertama dicetak tepat sesudah header.
+  if (bar && bar.mode === 'line') bar.print();
   showPrompt();
 
   rl.on('line', async line => {
