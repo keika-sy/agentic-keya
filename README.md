@@ -87,17 +87,27 @@ Di REPL: `/provider` untuk list, `/provider <nama>` untuk ganti provider aktif
 ## Pakai
 
 ```sh
-keya                                   # REPL interaktif (dashboard TUI bila TTY)
+keya                                   # REPL interaktif (tampilan simpel — default v0.4.0)
 keya run "tambah fungsi halo di app.js dan tes" --yolo
 keya models                            # list model dari provider
 keya --plan                            # REPL read-only
 keya --model cpa/kilo-auto/free        # override model
-keya --simple                          # REPL linear klasik v0.2 (tanpa dashboard)
+keya --dashboard                       # dashboard TUI full-screen (opsional)
+keya --simple                          # diterima, no-op (simpel memang default sekarang)
 ```
 
-## Layout Dashboard (v0.3.0)
+## Tampilan Simpel (v0.4.0 "Simpel")
 
-Di terminal beneran (TTY), `keya` membuka dashboard full-screen (alternate screen):
+Default `keya` adalah REPL linear yang bersih: header ringkas tanpa box
+(nama + versi, lalu provider · model · mode · cwd dalam teks dim), prompt
+`keya ❯`, streaming dengan markdown ringan, satu baris ringkas per tool call
+(`⚙ nama ringkasan` + hasil `→ …`), gate izin satu baris kuning tanpa panel,
+dan footer per giliran: garis tipis `─` + `provider · model · 39.616 tokens`.
+
+## Layout Dashboard (opsional, dari v0.3.0)
+
+Dashboard full-screen (alternate screen) hanya jalan bila diminta eksplisit
+lewat flag `--dashboard` atau env `KEYA_DASHBOARD=1`:
 
 ```
 ┌ Agentic Keya v0.3.0 ─ provider · model · mode ─────────┐
@@ -117,7 +127,7 @@ Di terminal beneran (TTY), `keya` membuka dashboard full-screen (alternate scree
 - **Bawah — CHAT:** transcript kamu/keya, streaming token masuk live, word-wrap rapi.
 - Tombol: `PgUp`/`PgDn` scroll chat (atau `Shift+↑/↓`), `↑`/`↓` riwayat prompt, `←/→`/`Home`/`End` edit input, `Ctrl+L` redraw, `Ctrl+C` batalkan request berjalan (saat idle = keluar), `/exit` keluar rapi — terminal selalu direstore.
 - Terminal sempit (< 60 kolom): panel ditumpuk vertikal otomatis.
-- Fallback linear: non-TTY/pipe, flag `--simple`, atau env `KEYA_SIMPLE=1` → REPL klasik v0.2. `keya run` selalu linear.
+- Tanpa `--dashboard`, semua mode (TTY, non-TTY/pipe, `keya run`) memakai tampilan simpel linear.
 
 ### Mode izin
 
@@ -156,11 +166,11 @@ Kalau ada `AGENTS.md` / `KEYA.md` di folder project, isinya ikut dimasukkan ke s
 ## Struktur
 
 ```
-bin/keya.js     CLI + REPL (dashboard / linear) + slash commands + sub-command provider
+bin/keya.js     CLI + REPL (simpel default / dashboard opt-in) + slash commands + sub-command provider
 lib/config.js   Config v2 multi-provider + migrasi otomatis + env override
 lib/agent.js    Streaming SSE + loop tool-calling + permission gate (event ke renderer)
 lib/tools.js    Definisi + eksekusi tools
-lib/ui.js       Tampilan terminal linear (banner, spinner, markdown ringan, warna ANSI)
-lib/tui.js      Dashboard full-screen: MONITORING | EKSEKUSI / CHAT / input
+lib/ui.js       Tampilan terminal simpel (header ringkas, spinner, markdown ringan, warna ANSI)
+lib/tui.js      Dashboard full-screen opsional (--dashboard): MONITORING | EKSEKUSI / CHAT / input
 install.sh      Installer Termux
 ```
