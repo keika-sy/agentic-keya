@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
-const { loadConfig, loadStore, saveStore, publicConfig, maskKey, SESSIONS_DIR } = require('../lib/config');
+const { loadConfig, loadStore, saveStore, publicConfig, SESSIONS_DIR } = require('../lib/config');
 const { systemPrompt, runTurn, listModels } = require('../lib/agent');
 const { runBash } = require('../lib/tools');
 const { expandAtFiles } = require('../lib/atfile');
@@ -25,6 +25,7 @@ Pakai:
   keya provider               List provider (aktif ditandai *)
   keya provider add           Tambah provider (wizard / flag --name --base-url --api-key --model)
   keya provider use <nama>    Jadikan provider aktif
+  keya provider rename <lama> <baru>  Ganti nama provider
   keya provider remove <nama> Hapus provider (--force untuk yang aktif)
   keya --help                 Bantuan ini
   keya --version              Versi
@@ -81,7 +82,9 @@ function providersText(store) {
   return names.map(n => {
     const p = store.providers[n];
     const mark = n === store.activeProvider ? '*' : ' ';
-    return `${mark} ${n}  model=${p.model}  ${p.baseURL}  apiKey=${maskKey(p.apiKey)}`;
+    const line1 = `${mark} ${n} — ${p.model}`;
+    const line2 = C.dim(`  ${p.baseURL} · key ${p.apiKey ? 'ter-set' : 'kosong'}`);
+    return line1 + '\n' + line2;
   }).join('\n');
 }
 function printProviders(store) { console.log(providersText(store)); }
@@ -91,28 +94,47 @@ function flagVal(args, flag) {
   return i >= 0 ? args[i + 1] : undefined;
 }
 
-function askAll(questions) {
-  // Antrean berbasis event 'line': aman untuk terminal interaktif maupun input pipa.
-  const rl = readline.createInterface({ input: process.stdin });
-  const queue = [];
-  const waiters = [];
-  let closed = false;
-  rl.on('line', l => { if (waiters.length) waiters.shift()(l); else queue.push(l); });
-  rl.on('close', () => { closed = true; while (waiters.length) waiters.shift()(''); });
-  const next = () => new Promise(res => {
-    if (queue.length) return res(queue.shift());
-    if (closed) return res('');
-    waiters.push(res);
-  });
-  return (async () => {
-    const answers = {};
-    for (const [key, label] of questions) {
+// Pembaca input wizard. TTY: raw mode per baris — mendukung input TERSEMBUNYI
+// (hidden=true, untuk apiKey: echo '•' per karakter, karakter asli tidak
+// pernah ditulis ke terminal). Non-TTY/pipe: antrean event 'line' readline.
+function createAsker() {
+  const tty = !!(process.stdin.isTTY && process.stdout.isTTY && process.stdin.setRawMode);
+  if (!tty) {
+    const rl = readline.createInterface({ input: process.stdin });
+    const queue = [];
+    const waiters = [];
+    let closed = false;
+    rl.on('line', l => { if (waiters.length) waiters.shift()(l); else queue.push(l); });
+    rl.on('close', () => { closed = true; while (waiters.length) waiters.shift()(''); });
+    const ask = (label) => new Promise(res => {
       process.stdout.write(label);
-      answers[key] = (await next()).trim();
-    }
-    rl.close();
-    return answers;
-  })();
+      if (queue.length) return res(queue.shift());
+      if (closed) return res('');
+      waiters.push(res);
+    });
+    return { ask, close: () => rl.close() };
+  }
+  const ask = (label, hidden = false) => new Promise(resolve => {
+    const stdin = process.stdin;
+    process.stdout.write(label);
+    const wasRaw = !!stdin.isRaw;
+    stdin.setRawMode(true);
+    stdin.resume();
+    let val = '';
+    let done = false;
+    const cleanup = () => { stdin.off('data', onData); try { stdin.setRawMode(wasRaw); } catch {} stdin.pause(); };
+    const onData = (d) => {
+      if (done) return;
+      for (const ch of d.toString('utf8')) {
+        if (ch === '\r' || ch === '\n') { done = true; cleanup(); process.stdout.write('\n'); return resolve(val); }
+        if (ch === '\x03') { cleanup(); process.stdout.write('\n'); process.exit(130); }
+        if (ch === '\x7f' || ch === '\b') { if (val.length) { val = val.slice(0, -1); process.stdout.write('\b \b'); } continue; }
+        if (ch >= ' ') { val += ch; process.stdout.write(hidden ? '•' : ch); }
+      }
+    };
+    stdin.on('data', onData);
+  });
+  return { ask, close: () => {} };
 }
 
 async function cmdProvider(args) {
@@ -136,29 +158,52 @@ async function cmdProvider(args) {
     saveStore(store);
     return console.log('Provider dihapus: ' + name);
   }
+  if (sub === 'rename') {
+    const oldName = args[1];
+    const newName = args[2];
+    if (!oldName || !newName) { console.error('Pakai: keya provider rename <lama> <baru>'); process.exitCode = 1; return; }
+    if (!store.providers[oldName]) { console.error('Provider tidak ditemukan: ' + oldName); process.exitCode = 1; return; }
+    if (store.providers[newName]) { console.error('Nama provider sudah dipakai: ' + newName); process.exitCode = 1; return; }
+    const rebuilt = {};
+    for (const [k, v] of Object.entries(store.providers)) rebuilt[k === oldName ? newName : k] = v;
+    store.providers = rebuilt;
+    if (store.activeProvider === oldName) store.activeProvider = newName;
+    saveStore(store);
+    return console.log(`Provider diganti nama: ${oldName} → ${newName}`);
+  }
   if (sub === 'add') {
     let name = flagVal(args, '--name');
     let baseURL = flagVal(args, '--base-url');
     let apiKey = flagVal(args, '--api-key');
     let model = flagVal(args, '--model');
     if (!name || !baseURL || !model) {
-      console.log('Preset baseURL:');
-      PRESETS.forEach(([label, url], i) => console.log(`  ${i + 1}) ${label}${url ? ' — ' + url : ''}`));
-      const a = await askAll([
-        ['name', 'Nama provider: '],
-        ['preset', 'Pilih preset (1-6): '],
-        ['baseURL', 'baseURL (Enter = pakai preset): '],
-        ['apiKey', 'apiKey (boleh kosong): '],
-        ['model', 'Model: '],
-      ]);
-      name = name || a.name;
-      const preset = PRESETS[parseInt(a.preset, 10) - 1] || PRESETS[5];
-      baseURL = baseURL || a.baseURL || preset[1];
-      apiKey = apiKey ?? a.apiKey;
-      model = model || a.model;
+      // Urutan wizard (v0.5.1): (1) Nama, (2) Preset, (3) baseURL,
+      // (4) apiKey TERSEMBUNYI, (5) Model. Dulu preset tampil sebelum nama
+      // -> user mengira angka preset adalah nama (provider keburu bernama "6").
+      const asker = createAsker();
+      try {
+        if (!name) name = (await asker.ask('Nama provider: ')).trim();
+        if (!baseURL) {
+          console.log('Preset baseURL:');
+          PRESETS.forEach(([label, url], i) => console.log(`  ${i + 1}) ${label}${url ? ' — ' + url : ''}`));
+          const pick = (await asker.ask(`Pilih preset (1-${PRESETS.length}): `)).trim();
+          const preset = PRESETS[parseInt(pick, 10) - 1] || PRESETS[PRESETS.length - 1];
+          const presetUrl = preset[1];
+          const bu = (await asker.ask(`baseURL (Enter = pakai preset${presetUrl ? ': ' + presetUrl : ' — isi manual di sini'}): `)).trim();
+          baseURL = bu || presetUrl;
+        }
+        if (apiKey === undefined) apiKey = await asker.ask('apiKey (boleh kosong): ', true);
+        if (!model) model = (await asker.ask('Model: ')).trim();
+      } finally { asker.close(); }
     }
     if (!name || !baseURL || !model) { console.error('name, baseURL, dan model wajib diisi.'); process.exitCode = 1; return; }
-    store.providers[name] = { baseURL: String(baseURL).replace(/\/+$/, ''), apiKey: apiKey || '', model };
+    apiKey = apiKey || '';
+    baseURL = String(baseURL).replace(/\/+$/, '');
+    console.log('Ringkasan:');
+    console.log(`  nama: ${name}`);
+    console.log(`  baseURL: ${baseURL} · key ${apiKey ? 'ter-set (***)' : 'kosong'}`);
+    console.log(`  model: ${model}`);
+    store.providers[name] = { baseURL, apiKey, model };
     if (!store.activeProvider) store.activeProvider = name;
     saveStore(store);
     return console.log(`Provider "${name}" tersimpan. Aktifkan: keya provider use ${name}`);
@@ -290,8 +335,9 @@ async function processSlash(input, ctx) {
       const names = Object.keys(loadStore().providers);
       if (!names.length) return { handled: true, output: '(belum ada provider — keya provider add)' };
       ctx.picker = { type: 'provider', items: names };
+      const store = loadStore();
       const lines = ['Pilih provider — ketik nomor, nama langsung, atau q untuk batal:'];
-      names.forEach((n, i) => lines.push(`  ${i + 1}. ${n}${n === cfg.provider ? ' *' : ''}`));
+      names.forEach((n, i) => lines.push(`  ${i + 1}. ${n} — ${store.providers[n].model}${n === cfg.provider ? ' *' : ''}`));
       return { handled: true, output: lines.join('\n') };
     }
     const out = switchProvider(ctx, args[0]);
@@ -308,7 +354,11 @@ async function processSlash(input, ctx) {
     ctx.picker = { type: 'model', items: flat };
     return { handled: true, output: text };
   }
-  if (cmd === 'models') return { handled: true, output: (await listModels(cfg)).join('\n') };
+  if (cmd === 'models') {
+    const models = await listModels(cfg);
+    const head = C.dim(`${models.length} model · provider ${cfg.provider || '-'}:`);
+    return { handled: true, output: head + (models.length ? '\n' + models.join('\n') : '') };
+  }
   if (cmd === 'theme') {
     if (args[0]) {
       let name = args[0];
@@ -496,7 +546,11 @@ async function main() {
 
   if (rest[0] === 'config') return console.log(JSON.stringify(publicConfig(cfg), null, 2));
   if (rest[0] === 'models') {
-    try { console.log((await listModels(cfg)).join('\n')); }
+    try {
+      const models = await listModels(cfg);
+      console.log(C.dim(`${models.length} model · provider ${cfg.provider || '-'}:`));
+      if (models.length) console.log(models.join('\n'));
+    }
     catch (e) { console.error('Error: ' + e.message); process.exitCode = 1; }
     return;
   }
