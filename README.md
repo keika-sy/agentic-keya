@@ -181,6 +181,31 @@ Default `keya` adalah REPL linear yang bersih: header ringkas tanpa box
 (`⚙ nama ringkasan` + hasil `→ …`), gate izin satu baris kuning tanpa panel,
 dan footer per giliran: garis tipis `─` + `provider · model · 39.616 tokens`.
 
+### Animasi (v0.7.0)
+
+Mode simpel sekarang hidup, tetap zero-deps (ANSI manual):
+
+- **Judul gradasi** — "Agentic Keya" di header diwarnai gradasi per-karakter
+  mengikuti tema (default cyan→biru→ungu, matrix hijau muda→tua, sunset
+  kuning→oranye→merah, mono bold saja). Dashboard juga memakai gradasi yang
+  sama di judul header-nya.
+- **Animasi startup** — logo ASCII "KEYA" muncul baris-per-baris dengan
+  sapuan gradasi bergerak (~0,7 detik, hanya TTY). Tekan tombol apa pun
+  untuk melewati; terminal sempit (< 40 kolom) langsung ke header biasa.
+- **Tool teranimasi in-place** — selama tool jalan, barisnya menampilkan
+  spinner + timer berjalan (`⚙ bash ls… ⠋ 1.2s`) yang diperbarui di tempat,
+  lalu difinalkan `✓ 1.2s` / `✗ …` di baris yang sama. Saat prompt izin
+  muncul animasi berhenti bersih; animasi eksekusi mulai setelah izin
+  diberikan.
+- **Spinner provider berfase** — `berpikir…`, dan setelah 3 detik tampil
+  penghitungnya (`berpikir… 12s`).
+- **Pemisah giliran** — garis footer digambar cepat kiri→kanan sebelum
+  angka token muncul.
+
+Matikan semua animasi dengan `KEYA_NO_ANIM=1`. `NO_COLOR`, `TERM=dumb`,
+dan output non-TTY (pipa) juga mematikan animasi total — output kembali
+statis persis seperti v0.6.0 (gradasi pun mati bila `NO_COLOR`).
+
 ## Layout Dashboard (opsional, dari v0.3.0)
 
 Dashboard full-screen (alternate screen) hanya jalan bila diminta eksplisit
@@ -249,7 +274,7 @@ bin/keya.js     CLI + REPL (simpel default / dashboard opt-in) + slash commands 
 lib/config.js   Config v2 multi-provider + tema + migrasi otomatis + env override
 lib/agent.js    Streaming SSE + loop tool-calling + permission gate (event ke renderer) + snapshot undo
 lib/tools.js    Definisi + eksekusi tools; ringkasan gate berisi diff
-lib/ui.js       Tampilan terminal simpel (tema, header ringkas, spinner, markdown + highlight kode)
+lib/ui.js       Tampilan terminal simpel (tema, gradasi + animasi startup, header ringkas, spinner, markdown + highlight kode)
 lib/tui.js      Dashboard full-screen opsional (--dashboard): MONITORING | EKSEKUSI / CHAT / input
 lib/diff.js     Diff baris LCS (untuk gate izin)
 lib/undo.js     Stack undo write/edit per-cwd (~/.keya/undo/)
