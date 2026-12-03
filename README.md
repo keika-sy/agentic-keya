@@ -291,10 +291,19 @@ Semua path file dibatasi ke direktori kerja saat ini (cwd) — path keluar proje
 
 ### Slash commands (REPL)
 
-`/help` `/provider [nama]` `/model [nama]` `/models` `/theme [nama]` `/undo` `/copy` `/clear` `/plan` `/build` `/yolo` `/diff` `/save` `/resume` `/exit`
+`/help` `/provider [nama]` `/model [nama]` `/models` `/theme [nama]` `/undo` `/copy` `/clear` `/plan` `/build` `/yolo` `/diff` `/revert <nomor|path>` `/compact` `/notify [on|off]` `/save` `/resume` `/sessions` `/exit`
 
-Sesi otomatis tersimpan ke `~/.keya/sessions/<timestamp>.json`; `/resume` memuat sesi terakhir.
+Sesi otomatis tersimpan ke `~/.keya/sessions/<timestamp>.json` (satu file per sesi, ditimpa tiap giliran); `/resume` (alias `/sessions`) menampilkan picker bernomor sesi tersimpan — tanggal, jumlah pesan, cuplikan pesan pertama — dan memuat yang dipilih (konfirmasi dulu bila sesi sekarang belum kosong; sesi yang dimuat lanjut tersimpan ke file yang sama).
 `Ctrl+C` membatalkan request yang sedang berjalan, bukan keluar.
+
+## Fitur v0.9.0
+
+- **`/compact`** — meringkas riwayat sesi yang sudah panjang: riwayat lama dikirim ke model aktif untuk diringkas (Bahasa Indonesia, fakta/file/keputusan penting dipertahankan), lalu riwayat diganti dengan pesan ringkasan + maksimal 2 giliran terakhir yang utuh. Jumlah pesan & estimasi token sebelum → sesudah ditampilkan. Riwayat penuh di-backup dulu ke `~/.keya/sessions/archive/`; bila provider error / ringkasan kosong, riwayat asli tidak berubah sama sekali.
+- **`/resume` picker** — lihat di atas (menggantikan muat-sesi-terakhir yang lama).
+- **Fetch model otomatis** — `GET {baseURL}/models` provider: (a) picker `/model` memakai daftar yang tersimpan di config provider (`models[]`) supaya instan, dan punya opsi terakhir **"↻ Ambil daftar model dari provider"** untuk fetch segar + simpan; (b) wizard `keya provider add` menawarkan "Ambil daftar model? (Y/n)" sesudah baseURL + apiKey — pilih bernomor atau ketik manual; fetch gagal (401/404/timeout 15 dtk) jatuh ke ketik manual, tidak crash.
+- **Riwayat input + autocomplete** — input REPL tersimpan persisten di `~/.keya/history` (maks 500 baris; baris kosong & duplikat berurutan tidak disimpan), panah ↑/↓ memanggilnya lagi antar sesi. **Tab** melengkapi slash command, plus argumen `/provider`, `/model`, `/theme`, `/notify`.
+- **Notifikasi Termux** — sesudah giliran selesai, bila `termux-notification` ada di PATH, dikirim notifikasi "Selesai menjawab" (+ `termux-vibrate` bila ada); giliran error mengirim "Gagal: …". Toggle `/notify [on|off]` tersimpan di config; default ON hanya bila `termux-notification` terdeteksi, selain itu OFF diam-diam. `KEYA_NOTIFY=0|1` meng-override sesi berjalan. Kegagalan notifikasi selalu diabaikan.
+- **`/diff` sesi + `/revert`** — `/diff` sekarang mendaftar file yang berubah **selama sesi ini** (sumber: stack undo per-cwd, dikelompokkan per file + jumlah edit), bernomor. `/revert <nomor|path>` mengembalikan file ke isi **sebelum perubahan pertama sesi ini**, dengan cek konflik sha256 yang sama seperti `/undo` (file yang berubah manual ditolak, tidak ditimpa). Perubahan yang cuma lewat `bash` tidak terlacak — `/diff` menyebutkan batas ini bila stack kosong.
 
 Kalau ada `AGENTS.md` / `KEYA.md` di folder project, isinya ikut dimasukkan ke system prompt.
 
@@ -325,6 +334,7 @@ lib/diff.js     Diff baris LCS (untuk gate izin)
 lib/undo.js     Stack undo write/edit per-cwd (~/.keya/undo/)
 lib/atfile.js   Ekspansi @file di prompt
 lib/clipboard.js Penyalinan clipboard (termux/pbcopy/xclip/xsel)
+lib/notify.js   Notifikasi Termux (termux-notification/vibrate) — fire-and-forget
 install.sh      Installer Termux
 test/           Test otomatis (node:test, builtin — tetap zero deps)
 ```
@@ -335,4 +345,4 @@ test/           Test otomatis (node:test, builtin — tetap zero deps)
 npm test
 ```
 
-Menjalankan suite `node:test` di folder `test/`: guard path & symlink, siklus + konflik `/undo`, config rusak/tidak ada/valid, diff, dan ekspansi `@file`. Semua test memakai folder temp — tidak menyentuh `~/.keya` asli.
+Menjalankan suite `node:test` di folder `test/`: guard path & symlink, siklus + konflik `/undo`, `/revert` per file, config rusak/tidak ada/valid, diff, ekspansi `@file`, parse daftar model, logika `/compact`, grouping `/diff`, dan resolusi `/notify`. Semua test memakai folder temp — tidak menyentuh `~/.keya` asli.
