@@ -31,7 +31,7 @@ Pakai:
   keya --version              Versi
 
 Opsi:
-  --yolo                      Skip semua permission gate
+  --yolo                      Skip semua permission gate (shell penuh!)
   --plan                      Mode read-only (write/edit/bash ditolak)
   --dashboard                 Dashboard TUI full-screen (opsional)
   --simple                    Sama seperti default sekarang (diterima, no-op)
@@ -240,6 +240,7 @@ function loadLastSession() {
 }
 
 async function cmdRun(prompt, cfg, flags, cwd) {
+  if (flags.yolo) console.error(C.boldYellow('⚠ mode=yolo — shell penuh, tanpa izin'));
   const gate = { mode: flags.plan ? 'plan' : flags.yolo ? 'yolo' : 'ask', interactive: false, auto: false, ask: async () => 'n' };
   const { text, notes } = expandAtFiles(prompt, cwd);
   for (const n of notes) console.log('⚠ @file: ' + n);
@@ -373,7 +374,16 @@ async function processSlash(input, ctx) {
   }
   if (cmd === 'undo') {
     const r = popUndo(cwd);
-    return { handled: true, output: r ? `[undo] ${r.path} ${r.action}` : '[undo] tidak ada perubahan file yang bisa dibatalkan (bash tidak di-undo)' };
+    if (!r) return { handled: true, output: '[undo] tidak ada perubahan file yang bisa dibatalkan (bash tidak di-undo)' };
+    if (r.conflict) {
+      const msg = r.reason === 'sudah dihapus'
+        ? `konflik: ${r.path} sudah dihapus sejak Keya menulisnya — undo dibatalkan, entry dipertahankan`
+        : r.reason && r.reason.startsWith('restore gagal')
+          ? `konflik: ${r.path} ${r.reason} — undo dibatalkan, entry dipertahankan`
+          : `konflik: ${r.path} berubah sejak Keya menulisnya — undo dibatalkan, entry dipertahankan`;
+      return { handled: true, output: msg };
+    }
+    return { handled: true, output: `[undo] ${r.path} ${r.action}` };
   }
   if (cmd === 'copy') {
     const msgs = ctx.getMessages();
@@ -387,7 +397,7 @@ async function processSlash(input, ctx) {
   if (cmd === 'clear') { ctx.setMessages([{ role: 'system', content: systemPrompt(cwd) }]); return { handled: true, output: '[sesi dibersihkan]' }; }
   if (cmd === 'plan') { gate.mode = 'plan'; return { handled: true, output: '[mode PLAN — read-only]' }; }
   if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; return { handled: true, output: '[mode BUILD — ' + gate.mode + ']' }; }
-  if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; return { handled: true, output: '[yolo: ' + gate.mode + ']' }; }
+  if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; return { handled: true, output: gate.mode === 'yolo' ? '[yolo: yolo — shell penuh, tanpa izin]' : '[yolo: ask]' }; }
   if (cmd === 'diff') return { handled: true, output: await runBash(cwd, 'git diff --stat; git diff | head -c 4000') };
   if (cmd === 'save') return { handled: true, output: '[tersimpan] ' + saveSession(ctx.getMessages()) };
   if (cmd === 'resume') {
