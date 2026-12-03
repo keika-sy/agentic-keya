@@ -129,10 +129,54 @@ function createAsker() {
     let val = '';
     let done = false;
     const cleanup = () => { stdin.off('data', onData); try { stdin.setRawMode(wasRaw); } catch {} stdin.pause(); };
+    // Audit R7: sesudah field TERSEMBUNYI (apiKey), paste multi-baris yang
+    // sisa barisnya masih mengalir di stdin akan terjawab OTOMATIS ke
+    // pertanyaan berikutnya (sisa paste key masuk ke field model). Karena
+    // itu khusus sesudah field sensitif, stdin di-DRAIN: data dibuang
+    // sampai hening 150ms (potongan paste tiba beruntun dalam hitungan ms;
+    // ketikan manusia untuk pertanyaan berikut datang sesudah ia membaca
+    // prompt-nya), dibatasi maks 1 detik, baru jawaban diserahkan.
+    const drainThenResolve = () => {
+      let silence = null;
+      let cap = null;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (silence) clearTimeout(silence);
+        if (cap) clearTimeout(cap);
+        stdin.off('data', onDrain);
+        try { stdin.setRawMode(wasRaw); } catch {}
+        stdin.pause();
+        resolve(val);
+      };
+      const arm = () => { if (silence) clearTimeout(silence); silence = setTimeout(finish, 150); };
+      const onDrain = (d) => {
+        if (String(d).includes('\x03')) { // Ctrl+C di tengah drain = keluar bersih
+          if (silence) clearTimeout(silence);
+          if (cap) clearTimeout(cap);
+          stdin.off('data', onDrain);
+          try { stdin.setRawMode(wasRaw); } catch {}
+          process.stdout.write('\n');
+          process.exit(130);
+        }
+        arm(); // data paste masih mengalir -> perpanjang masa buang
+      };
+      cap = setTimeout(finish, 1000);
+      stdin.on('data', onDrain);
+      arm();
+    };
     const onData = (d) => {
       if (done) return;
       for (const ch of d.toString('utf8')) {
-        if (ch === '\r' || ch === '\n') { done = true; cleanup(); process.stdout.write('\n'); return resolve(val); }
+        if (ch === '\r' || ch === '\n') {
+          done = true;
+          stdin.off('data', onData);
+          process.stdout.write('\n');
+          if (hidden) { drainThenResolve(); return; }
+          try { stdin.setRawMode(wasRaw); } catch {} stdin.pause();
+          return resolve(val);
+        }
         if (ch === '\x03') { cleanup(); process.stdout.write('\n'); process.exit(130); }
         if (ch === '\x7f' || ch === '\b') { if (val.length) { val = val.slice(0, -1); process.stdout.write('\b \b'); } continue; }
         if (ch >= ' ') { val += ch; process.stdout.write(hidden ? '•' : ch); }
@@ -281,12 +325,6 @@ function archiveSession(messages) {
   return file;
 }
 
-function loadLastSession() {
-  const files = fs.readdirSync(SESSIONS_DIR).filter(f => f.endsWith('.json')).sort();
-  if (!files.length) return null;
-  return JSON.parse(fs.readFileSync(path.join(SESSIONS_DIR, files[files.length - 1]), 'utf8'));
-}
-
 // Daftar sesi tersimpan untuk picker /resume: terbaru dulu, maks 15.
 // Tiap item: { file, path, count, snippet, date }.
 function listSessions() {
@@ -320,9 +358,21 @@ function loadHistory() {
   try { return fs.readFileSync(HISTORY_PATH, 'utf8').split('\n').map(s => s.trim()).filter(Boolean).slice(-HISTORY_MAX); }
   catch { return []; }
 }
+// Audit R3: ~/.keya/history menyimpan semua yang diketik — termasuk API key
+// yang tidak sengaja ter-paste ke chat (bukan lewat wizard, yang inputnya
+// tersembunyi dan tidak lewat sini). Baris yang TAMPAK seperti kredensial
+// dilewati secara konservatif; perintah normal tidak terpengaruh.
+function looksLikeSecret(s) {
+  if (/^sk-[A-Za-z0-9_-]{16,}$/.test(s)) return true; // pola key OpenAI-style ter-paste polos
+  if (/\bBearer\s+[A-Za-z0-9._-]{16,}/i.test(s)) return true;
+  if (/\b(api[-_]?key|apikey|access[-_]?token|auth[-_]?token|password|passwd|secret)\b\s*[:=]/i.test(s)) return true;
+  if (!/\s/.test(s) && /^[A-Za-z0-9_\-./+=]{40,}$/.test(s)) return true; // satu token panjang polos
+  return false;
+}
 function appendHistory(hist, line) {
   const s = String(line).trim();
   if (!s) return hist;
+  if (looksLikeSecret(s)) return hist;
   if (hist[hist.length - 1] === s) return hist;
   hist.push(s);
   while (hist.length > HISTORY_MAX) hist.shift();
@@ -580,13 +630,16 @@ async function processSlash(input, ctx) {
     if (!last) return { handled: true, output: '[copy] belum ada jawaban assistant' };
     return { handled: true, output: copyText(last) ? `jawaban terakhir tersalin (${last.length} char)` : 'clipboard tidak tersedia di perangkat ini' };
   }
-  if (cmd === 'clear') { ctx.setMessages([{ role: 'system', content: systemPrompt(cwd) }]); return { handled: true, output: '[sesi dibersihkan]' }; }
+  if (cmd === 'clear') { ctx.setMessages([{ role: 'system', content: systemPrompt(cwd) }]); ctx.sessionStart = Date.now(); return { handled: true, output: '[sesi dibersihkan]' }; }
   if (cmd === 'plan') { gate.mode = 'plan'; return { handled: true, output: '[mode PLAN — read-only]' }; }
   if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; return { handled: true, output: '[mode BUILD — ' + gate.mode + ']' }; }
   if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; return { handled: true, output: gate.mode === 'yolo' ? '[yolo: yolo — shell penuh, tanpa izin]' : '[yolo: ask]' }; }
   if (cmd === 'diff') {
     // v0.9.0: /diff = perubahan file sesi ini dari stack undo (bukan git).
-    const groups = sessionChanges(cwd);
+    // v0.11.0 (audit S5): disaring ke entry sejak sesi ini dimulai
+    // (ctx.sessionStart) — label "sesi ini" sekarang benar, bukan seluruh
+    // stack persisten lintas sesi.
+    const groups = sessionChanges(cwd, ctx.sessionStart || 0);
     ctx.lastDiff = groups;
     if (!groups.length) return { handled: true, output: '[diff] belum ada perubahan file terlacak sesi ini (perubahan via bash tidak terlacak)' };
     const lines = ['Perubahan file sesi ini:'];
@@ -599,18 +652,18 @@ async function processSlash(input, ctx) {
     if (!arg) return { handled: true, output: 'Pakai: /revert <nomor|path> — daftarnya di /diff' };
     let target = arg;
     if (/^\d+$/.test(arg)) {
-      const groups = ctx.lastDiff || sessionChanges(cwd);
+      const groups = ctx.lastDiff || sessionChanges(cwd, ctx.sessionStart || 0);
       const g = groups[parseInt(arg, 10) - 1];
       if (!g) return { handled: true, output: 'Nomor di luar daftar — jalankan /diff dulu.' };
       target = g.path;
     }
-    const r = revertPath(cwd, target);
+    const r = revertPath(cwd, target, ctx.sessionStart || 0); // S5: hanya entry sesi ini
     if (!r) return { handled: true, output: `[revert] ${target} tidak ada di daftar perubahan sesi ini` };
     if (r.conflict) {
       const why = r.reason === 'sudah dihapus' ? 'sudah dihapus' : (r.reason && r.reason.startsWith('restore gagal')) ? r.reason : 'berubah';
       return { handled: true, output: `konflik: ${r.path} ${why} sejak Keya menulisnya — revert dibatalkan, file tidak disentuh` };
     }
-    ctx.lastDiff = sessionChanges(cwd);
+    ctx.lastDiff = sessionChanges(cwd, ctx.sessionStart || 0);
     return { handled: true, output: `[revert] ${r.path} ${r.action}` };
   }
   if (cmd === 'compact') {
@@ -666,10 +719,14 @@ async function repl(cfg, flags, cwd) {
   const hist = loadHistory();
   const ctx = {
     cfg, gate, cwd, picker: null, modelCache: null, sessionStats: { total: 0 },
-    sessionFile: null, lastDiff: null, log: (m) => console.log(m),
+    sessionFile: null, lastDiff: null, sessionStart: Date.now(), log: (m) => console.log(m),
     getMessages: () => messages, setMessages: m => { messages = m; },
     onTheme: () => { try { if (rl) rl.setPrompt(ui.promptStr()); } catch {} },
   };
+  // Penanda pertanyaan izin sedang aktif: baris jawaban user untuk
+  // rl.question TIDAK boleh ikut masuk antrean input REPL (rl.question
+  // berbagi event 'line' yang sama) — dipakai handler 'line' di bawah.
+  let questionPending = false;
   gate.ask = summary => new Promise(resolve => {
     const lines = String(summary).split('\n');
     const first = lines[0].replace(/^(\w+): /, '$1 — ');
@@ -679,7 +736,9 @@ async function repl(cfg, flags, cwd) {
       else if (l.startsWith('+ ')) console.log(C.green(l));
       else console.log(C.dim(l));
     }
+    questionPending = true;
     rl.question('[y]a/[n]o/[a]uto > ', a => {
+      questionPending = false;
       a = a.trim().toLowerCase();
       resolve(a === 'a' ? 'a' : a === 'y' || a === 'ya' ? 'y' : 'n');
     });
@@ -741,13 +800,38 @@ async function repl(cfg, flags, cwd) {
   if (bar && bar.mode === 'line') bar.print();
   showPrompt();
 
-  rl.on('line', async line => {
+  // Audit T3: busy-guard REPL linear. Dulu handler 'line' async tanpa
+  // penjaga — baris yang diketik di tengah giliran menjalankan runTurn
+  // KEDUA secara konkuren di array messages yang sama (riwayat kacau,
+  // Ctrl+C bisa meng-abort controller yang salah). Sekarang baris masuk
+  // antrean dan diproses BERURUTAN sesudah giliran aktif selesai (pola
+  // pump() TUI). Ctrl+C hanya meng-abort giliran yang sedang jalan.
+  const pendingLines = [];
+  let pumping = false;
+  async function pumpLines() {
+    if (pumping) return;
+    pumping = true;
+    try {
+      while (pendingLines.length) await handleLine(pendingLines.shift());
+    } finally { pumping = false; }
+  }
+  rl.on('line', line => {
+    // Jawaban untuk pertanyaan izin dimiliki rl.question, bukan antrean.
+    if (questionPending) return;
+    pendingLines.push(line);
+    pumpLines();
+  });
+  async function handleLine(line) {
     appendHistory(hist, line); // riwayat persisten: simpan tiap baris baru
     const input = line.trim();
     if (!input) return showPrompt();
     if (ctx.picker && !input.startsWith('/')) {
-      const out = await resolvePicker(ctx, input);
-      if (out) console.log(out);
+      // Audit R8: cabang picker dibungkus try/catch sama seperti cabang
+      // slash — throw tak terduga tidak boleh jadi unhandled rejection.
+      try {
+        const out = await resolvePicker(ctx, input);
+        if (out) console.log(out);
+      } catch (e) { console.error(C.red('✗ ' + e.message)); }
       return showPrompt();
     }
     if (input.startsWith('/')) {
@@ -780,7 +864,7 @@ async function repl(cfg, flags, cwd) {
     syncBar();
     console.log('');
     showPrompt();
-  });
+  }
   rl.on('close', () => { flushHistory(hist); stopBar(); process.exit(0); });
 }
 
@@ -791,7 +875,7 @@ async function replTui(cfg, flags, cwd) {
   let exited = false;
   const ctx = {
     cfg, gate, cwd, picker: null, modelCache: null, sessionStats: { total: 0 },
-    sessionFile: null, lastDiff: null, log: null,
+    sessionFile: null, lastDiff: null, sessionStart: Date.now(), log: null,
     getMessages: () => messages, setMessages: m => { messages = m; },
     onTheme: null, // dashboard: aksen header mengikuti palet C dinamis otomatis
   };

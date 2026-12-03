@@ -320,6 +320,40 @@ Di mode simpel, eksekusi tool ditampilkan sebagai **pohon** per langkah model �
 
 Tiap tool bisa punya **anak ringkasan** hasil di bawahnya, diturunkan dari hasil tool itu sendiri: `edit_file`/`write_file` → `+n −n baris` (diff terhadap isi sebelum perubahan; file baru `+N −0 baris`), `bash` → baris output terakhir (atau info `exit <code>`), `read_file` → `n baris`, `grep_search` → `n cocok`, `glob`/`list_dir` → `n item`, `git_status`/`git_diff` → ringkasan perubahan. Tool gagal tampil `✗` dengan anak berisi pesan error — termasuk `bash` yang exit bukan 0. Prompt izin tidak berubah: tetap tampil menempel seperti sebelumnya, dan baris tool-nya lahir belakangan sebagai bagian pohon. Berlaku sama di pipa/non-TTY (sebagai teks biasa); dashboard tidak berubah.
 
+## Hardening v0.11.0 — fix semua 21 temuan audit v0.10.0
+
+Audit menyeluruh atas v0.10.0 menemukan 21 bug (1 kritis, 3 tinggi, 6 sedang, 11 rendah). Semuanya diperbaiki di rilis ini; tiap temuan yang terbukti repro punya test regresi di `test/hardening.test.js` (total suite: 61 test).
+
+**Kritis & tinggi**
+
+- **K1 — `edit_file` merusak file diam-diam bila isi baru mengandung pola `$`.** `String.replace(old, new)` menafsirkan `$&`, `$'`, `` $` ``, `$1` di teks baru sebagai pola substitusi. Sekarang semua penggantian bersifat literal (`split`/`join`) — di eksekusi tool, preview diff gate, dan ringkasan tree.
+- **T1 — Ctrl+C tidak menghentikan loop tool.** Sinyal abort sekarang dicek di kepala loop tool dan sebelum prompt izin; tool berikutnya tidak dieksekusi, tidak ada prompt izin baru, dan call yang dibatalkan tetap mendapat pesan `tool` penanda di riwayat (riwayat tetap valid untuk provider).
+- **T2 — Ctrl+C tidak membunuh proses `bash` yang sedang jalan.** `AbortSignal` diteruskan ke `exec` — proses anak mati seketika saat dibatalkan (timeout maks 300 dtk tetap berlaku).
+- **T3 — REPL linear tanpa busy-guard.** Baris yang diketik di tengah giliran sekarang **diantrekan** dan diproses berurutan sesudah giliran aktif selesai (pola pump TUI) — tidak ada lagi dua `runTurn` konkuren yang mengacak riwayat. Jawaban untuk pertanyaan izin tidak ikut masuk antrean.
+
+**Sedang**
+
+- **S1 — `fetchModels` & `/compact` bisa hang selamanya.** Timeout dulu dibersihkan begitu header tiba; sekarang berlaku sampai body selesai dibaca.
+- **S2 — `grep_search` regex katastrofik membekukan proses.** Mitigasi: pattern maks 200 char; pola kuantifier bersarang (mis. `(a+)+`) ditolak dengan pesan jelas; baris diuji maks 2000 char; file > 5MB dilewati (dicatat); batas waktu total 10 detik.
+- **S3 — `read_file`/`@file`/`grep_search` memuat file utuh ke memori.** Sekarang cek ukuran dulu: `read_file` penuh maks 10MB; file lebih besar hanya bisa dibaca per rentang `offset`/`limit` (maks 1000 baris, via stream, berhenti awal). `@file` membaca 32KB pertama via range. Grep melewati file > 5MB.
+- **S4 — batas 25 langkah berhenti diam.** Sekarang ditutup baris eksplisit: "Batas 25 langkah tercapai — tugas dihentikan di tengah jalan."
+- **S5 — `/diff` & `/revert` sekarang benar-benar sesi ini.** Entry undo disaring sejak penanda mulai sesi (dulu seluruh stack persisten lintas sesi ikut tampil dan bisa di-revert).
+- **S6 — TUI: antrean lama termakan sebagai jawaban izin.** `waitPermission` tidak lagi mengonsumsi antrean; baris yang diketik sebelum prompt izin tampil tetap menjadi prompt giliran berikutnya. Jawaban hanya dari input yang masuk selama prompt izin aktif.
+
+**Rendah**
+
+- **R1 — validasi argumen tool.** Field wajib per tool diperiksa sebelum eksekusi (`write_file` tanpa `content` = error jelas, bukan file kosong "OK"); argumen JSON rusak dari model = error eksplisit ke model, bukan `{}` diam-diam.
+- **R2 — izin file config.** `~/.keya/config.json` ditulis mode `0600`, direktori `~/.keya` `0700`; file lama yang longgar diperketat otomatis saat load.
+- **R3 — riwayat input menyaring kredensial.** Baris yang tampak seperti API key/token/password tidak disimpan ke `~/.keya/history`.
+- **R4 — id tool call fallback unik** (`call_<nama>_<indeks>`), tidak lagi duplikat untuk call sejenis.
+- **R5 — stream tool call tanpa `index`.** Delta tanpa index masuk slot anonim berjalan; nama tool tidak terkonkatenasi antar-call.
+- **R6 — GC backup undo yatim** saat stack dibaca (file `.bak` tak-terujuk untuk cwd itu dihapus).
+- **R7 — wizard provider:** sesudah field apiKey (tersembunyi), sisa paste multi-baris di-drain dari stdin sampai hening 150ms — tidak bocor jadi jawaban field berikutnya.
+- **R8 — cabang picker REPL dibungkus try/catch** (sama seperti cabang slash).
+- **R9 — dead code `loadLastSession` dihapus.**
+- **R10 — sticky bar saat terminal menyusut < 6 baris:** bar menonaktifkan diri dengan rapi (region direset, baris bar dibersihkan) dan tetap nonaktif sampai keya dijalankan ulang.
+- **R11 — preview diff di prompt izin** naik ke maks 200 baris, dan bila terpotong ditambah baris jujur: "⚠ N baris diff lain tidak ditampilkan — setujui untuk isi lengkap?"
+
 ## Tools
 
 | Tool | Fungsi |
