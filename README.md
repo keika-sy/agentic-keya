@@ -180,13 +180,31 @@ Default `keya` adalah REPL linear yang bersih: header ringkas tanpa box
 `You ❯`, jawaban berlabel `keya ❯`, streaming dengan markdown ringan, satu baris ringkas per tool call
 (`⚙ nama ringkasan` + hasil `→ …`), gate izin satu baris kuning tanpa panel,
 dan footer per giliran: garis tipis `─` + `provider · model · 39.616 tokens`.
-(Di terminal interaktif, footer ini digantikan status bar nempel — lihat
-sub-bab Status Bar di bawah; footer tetap tampil di output pipa/non-TTY
-dan bila `KEYA_NO_BAR=1`.)
+(Di terminal interaktif, footer ini digantikan status bar nempel — atau
+status line mengalir di Termux — lihat sub-bab Status Bar di bawah; footer
+tetap tampil di output pipa/non-TTY dan bila `KEYA_NO_BAR=1`.)
 
-### Status Bar (v0.8.0)
+### Status Bar (v0.8.0) + kompatibilitas Termux (v0.8.1)
 
-Di mode simpel pada terminal interaktif (TTY), baris terakhir layar menjadi
+> **Termux / ZeroTermux:** sticky bar di bawah ini **tidak dipakai** di
+> terminal keluarga Termux. Scroll region (DECSTBM) di Termux berinteraksi
+> buruk dengan resize saat keyboard buka-tutup: area chat yang terlihat
+> bisa kosong total walau sesi sebenarnya hidup (bug v0.8.0, diperbaiki di
+> v0.8.1). Di Termux, Keya otomatis memakai **status line**: satu baris
+> status ringkas yang sama isinya, dicetak sebagai baris biasa yang ikut
+> mengalir — sesudah header startup dan sesudah tiap giliran:
+>
+> ```
+> bansos · deepseek-v4.1-flash-1017 · mode=ask · sesi 8 pesan · total 24.247 tokens
+> ```
+>
+> Deteksinya otomatis (env `TERMUX_VERSION`, `PREFIX` mengandung
+> `com.termux`, atau `TERM_PROGRAM` mengandung `termux`). Override manual
+> untuk diagnosis: `KEYA_BAR=line` memaksa status line di terminal mana
+> pun, `KEYA_BAR=sticky` memaksa sticky bar (termasuk di Termux — hanya
+> untuk menguji). `KEYA_NO_BAR=1` tetap mematikan keduanya.
+
+Di mode simpel pada terminal interaktif (TTY) non-Termux, baris terakhir layar menjadi
 **status bar nempel** memakai scroll region (DECSTBM): area chat mengisi
 baris 1..(tinggi-1), status bar selalu terlihat di baris paling bawah:
 
