@@ -1,6 +1,6 @@
 # Agentic Keya
 
-Coding agent untuk terminal — versi *clean* dari OpenCode. Jalan di Termux dan Linux/VM biasa.
+Coding agent untuk terminal — ringan, clean, zero dependencies. Jalan di Termux dan Linux/VM biasa.
 Zero dependencies: cuma Node.js builtins + `fetch` bawaan (Node >= 18). Tanpa Bun, tanpa `.deb` khusus.
 
 ## Install
