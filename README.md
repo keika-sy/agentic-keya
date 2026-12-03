@@ -28,26 +28,61 @@ npm install -g .     # perintah `keya` masuk PATH
 
 ## Config
 
-File: `~/.keya/config.json` (dibuat manual; tanpa file ini pakai default di bawah)
+File: `~/.keya/config.json` — format v2 (multi-provider):
 
 ```json
 {
-  "baseURL": "http://127.0.0.1:20128/v1",
-  "apiKey": "ISI_KEY_KAMU",
-  "model": "cpa/kilo-auto/free"
+  "activeProvider": "9router",
+  "providers": {
+    "9router": {
+      "baseURL": "https://9router.keikanasygor.biz.id/v1",
+      "apiKey": "ISI_KEY_KAMU",
+      "model": "oc/deepseek-v4.1-flash-free"
+    }
+  }
 }
 ```
 
-Default menunjuk ke 9Router lokal (`127.0.0.1:20128`). Provider apa pun yang
-OpenAI-compatible bisa dipakai. Override tanpa edit file, lewat env:
+Config lama format flat (`{baseURL, apiKey, model}`) **dimigrasi otomatis** saat
+pertama dibaca: jadi provider bernama `default` (atau `9router` bila baseURL-nya
+mengandung "9router"), file lama dibackup ke `config.json.bak`.
+
+Override tanpa edit file, lewat env (prioritas tertinggi):
 
 ```sh
+export KEYA_PROVIDER=9router
 export KEYA_BASE_URL=http://127.0.0.1:20128/v1
 export KEYA_API_KEY=xxxx
 export KEYA_MODEL=cpa/kilo-auto/free
 ```
 
-Cek config aktif (apiKey tidak ditampilkan): `keya config`
+Cek semua provider (apiKey ter-mask): `keya config`
+
+## Custom Provider
+
+Provider apa pun yang OpenAI-compatible bisa ditambah, tanpa edit JSON manual:
+
+```sh
+keya provider                 # list provider, yang aktif ditandai *
+keya provider add             # wizard interaktif (ada preset baseURL)
+keya provider use nulla       # jadikan aktif
+keya provider remove nulla    # hapus (yang aktif butuh --force)
+```
+
+Non-interaktif (buat scripting):
+
+```sh
+keya provider add --name nulla --base-url https://nulla.us.ci/v1 \
+  --api-key ISI_KEY --model event/deepseek-v4.1-flash-uncensored
+keya provider add --name lokal --base-url http://127.0.0.1:20128/v1 \
+  --api-key ISI_KEY --model cpa/kilo-auto/free
+```
+
+Wizard `provider add` menawarkan preset baseURL: 9Router publik, 9Router lokal,
+Nulla, OpenRouter, Ollama, atau Manual — preset cuma prefill, tetap bisa diedit.
+
+Di REPL: `/provider` untuk list, `/provider <nama>` untuk ganti provider aktif
+(model ikut provider itu), `/model <nama>` tetap bisa override model sesi itu.
 
 ## Pakai
 
@@ -72,7 +107,7 @@ Semua path file dibatasi ke direktori kerja saat ini (cwd) — path keluar proje
 
 ### Slash commands (REPL)
 
-`/help` `/model [nama]` `/models` `/clear` `/plan` `/build` `/yolo` `/diff` `/save` `/resume` `/exit`
+`/help` `/provider [nama]` `/model [nama]` `/models` `/clear` `/plan` `/build` `/yolo` `/diff` `/save` `/resume` `/exit`
 
 Sesi otomatis tersimpan ke `~/.keya/sessions/<timestamp>.json`; `/resume` memuat sesi terakhir.
 `Ctrl+C` membatalkan request yang sedang berjalan, bukan keluar.
@@ -96,9 +131,10 @@ Kalau ada `AGENTS.md` / `KEYA.md` di folder project, isinya ikut dimasukkan ke s
 ## Struktur
 
 ```
-bin/keya.js     CLI + REPL + slash commands
-lib/config.js   Config file + env override
+bin/keya.js     CLI + REPL + slash commands + sub-command provider
+lib/config.js   Config v2 multi-provider + migrasi otomatis + env override
 lib/agent.js    Streaming SSE + loop tool-calling + permission gate
 lib/tools.js    Definisi + eksekusi tools
+lib/ui.js       Tampilan terminal (banner, spinner, markdown ringan, warna ANSI)
 install.sh      Installer Termux
 ```
