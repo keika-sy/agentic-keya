@@ -8,6 +8,7 @@ const { systemPrompt, runTurn, listModels } = require('../lib/agent');
 const { runBash } = require('../lib/tools');
 const ui = require('../lib/ui');
 const { C } = ui;
+const { Tui } = require('../lib/tui');
 
 const VERSION = require('../package.json').version;
 
@@ -28,10 +29,12 @@ Pakai:
 Opsi:
   --yolo                      Skip semua permission gate
   --plan                      Mode read-only (write/edit/bash ditolak)
+  --simple                    REPL linear klasik (tanpa dashboard TUI)
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_YOLO=1
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_YOLO=1 / KEYA_SIMPLE=1
+REPL default (TTY): dashboard TUI — MONITORING kiri, EKSEKUSI kanan, CHAT bawah. PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Slash di REPL: /help /provider [nama] /model [nama] /models /clear /plan /build /yolo /diff /save /resume /exit`;
 
 const SLASH_HELP = [
@@ -63,15 +66,16 @@ const PRESETS = [
   ['Manual', ''],
 ];
 
-function printProviders(store) {
+function providersText(store) {
   const names = Object.keys(store.providers);
-  if (!names.length) return console.log('(belum ada provider — keya provider add)');
-  for (const n of names) {
+  if (!names.length) return '(belum ada provider — keya provider add)';
+  return names.map(n => {
     const p = store.providers[n];
     const mark = n === store.activeProvider ? '*' : ' ';
-    console.log(`${mark} ${n}  model=${p.model}  ${p.baseURL}  apiKey=${maskKey(p.apiKey)}`);
-  }
+    return `${mark} ${n}  model=${p.model}  ${p.baseURL}  apiKey=${maskKey(p.apiKey)}`;
+  }).join('\n');
 }
+function printProviders(store) { console.log(providersText(store)); }
 
 function flagVal(args, flag) {
   const i = args.indexOf(flag);
@@ -155,11 +159,12 @@ async function cmdProvider(args) {
 }
 
 function parseFlags(argv) {
-  const flags = { yolo: process.env.KEYA_YOLO === '1', plan: false, model: null };
+  const flags = { yolo: process.env.KEYA_YOLO === '1', plan: false, model: null, simple: process.env.KEYA_SIMPLE === '1' };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--yolo') flags.yolo = true;
     else if (argv[i] === '--plan') flags.plan = true;
+    else if (argv[i] === '--simple') flags.simple = true;
     else if (argv[i] === '--model') flags.model = argv[++i];
     else rest.push(argv[i]);
   }
@@ -193,6 +198,42 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   }
 }
 
+// Proses satu slash command. ctx: { cfg, gate, cwd, getMessages, setMessages }
+// Return: { handled, exit, output }
+async function processSlash(input, ctx) {
+  const { cfg, gate, cwd } = ctx;
+  const [cmd, ...args] = input.slice(1).split(/\s+/);
+  if (cmd === 'exit' || cmd === 'quit') return { handled: true, exit: true, output: '' };
+  if (cmd === 'help') return { handled: true, output: slashHelpText() };
+  if (cmd === 'provider') {
+    if (!args[0]) return { handled: true, output: providersText(loadStore()) };
+    const store = loadStore();
+    const p = store.providers[args[0]];
+    if (!p) return { handled: true, output: 'Provider tidak ditemukan: ' + args[0] };
+    store.activeProvider = args[0];
+    saveStore(store);
+    cfg.provider = args[0]; cfg.activeProvider = args[0];
+    cfg.baseURL = p.baseURL; cfg.apiKey = p.apiKey || ''; cfg.model = p.model;
+    cfg.providers = store.providers;
+    return { handled: true, output: `[provider aktif: ${args[0]} · model ${p.model}]` };
+  }
+  if (cmd === 'model') { if (args[0]) cfg.model = args[0]; return { handled: true, output: 'model: ' + cfg.model }; }
+  if (cmd === 'models') return { handled: true, output: (await listModels(cfg)).join('\n') };
+  if (cmd === 'clear') { ctx.setMessages([{ role: 'system', content: systemPrompt(cwd) }]); return { handled: true, output: '[sesi dibersihkan]' }; }
+  if (cmd === 'plan') { gate.mode = 'plan'; return { handled: true, output: '[mode PLAN — read-only]' }; }
+  if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; return { handled: true, output: '[mode BUILD — ' + gate.mode + ']' }; }
+  if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; return { handled: true, output: '[yolo: ' + gate.mode + ']' }; }
+  if (cmd === 'diff') return { handled: true, output: await runBash(cwd, 'git diff --stat; git diff | head -c 4000') };
+  if (cmd === 'save') return { handled: true, output: '[tersimpan] ' + saveSession(ctx.getMessages()) };
+  if (cmd === 'resume') {
+    let last = null;
+    try { last = loadLastSession(); } catch {}
+    if (last) { ctx.setMessages(last); return { handled: true, output: '[sesi terakhir dimuat: ' + last.length + ' pesan]' }; }
+    return { handled: true, output: '[belum ada sesi tersimpan]' };
+  }
+  return { handled: true, output: 'Slash tidak dikenal: /' + cmd };
+}
+
 async function repl(cfg, flags, cwd) {
   const gate = {
     mode: flags.plan ? 'plan' : flags.yolo ? 'yolo' : 'ask',
@@ -224,39 +265,10 @@ async function repl(cfg, flags, cwd) {
     const input = line.trim();
     if (!input) return rl.prompt();
     if (input.startsWith('/')) {
-      const [cmd, ...args] = input.slice(1).split(/\s+/);
       try {
-        if (cmd === 'exit' || cmd === 'quit') return rl.close();
-        else if (cmd === 'help') console.log(slashHelpText());
-        else if (cmd === 'provider') {
-          if (!args[0]) printProviders(loadStore());
-          else {
-            const store = loadStore();
-            const p = store.providers[args[0]];
-            if (!p) console.log('Provider tidak ditemukan: ' + args[0]);
-            else {
-              store.activeProvider = args[0];
-              saveStore(store);
-              cfg.provider = args[0]; cfg.activeProvider = args[0];
-              cfg.baseURL = p.baseURL; cfg.apiKey = p.apiKey || ''; cfg.model = p.model;
-              cfg.providers = store.providers;
-              console.log(`[provider aktif: ${args[0]} · model ${p.model}]`);
-            }
-          }
-        }
-        else if (cmd === 'model') { if (args[0]) { cfg.model = args[0]; } console.log('model: ' + cfg.model); }
-        else if (cmd === 'models') console.log((await listModels(cfg)).join('\n'));
-        else if (cmd === 'clear') { messages = [{ role: 'system', content: systemPrompt(cwd) }]; console.log('[sesi dibersihkan]'); }
-        else if (cmd === 'plan') { gate.mode = 'plan'; console.log('[mode PLAN — read-only]'); }
-        else if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; console.log('[mode BUILD — ' + gate.mode + ']'); }
-        else if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; console.log('[yolo: ' + gate.mode + ']'); }
-        else if (cmd === 'diff') console.log(await runBash(cwd, 'git diff --stat; git diff | head -c 4000'));
-        else if (cmd === 'save') console.log('[tersimpan] ' + saveSession(messages));
-        else if (cmd === 'resume') {
-          const last = loadLastSession();
-          if (last) { messages = last; console.log('[sesi terakhir dimuat: ' + last.length + ' pesan]'); }
-          else console.log('[belum ada sesi tersimpan]');
-        } else console.log('Slash tidak dikenal: /' + cmd);
+        const r = await processSlash(input, { cfg, gate, cwd, getMessages: () => messages, setMessages: m => { messages = m; } });
+        if (r.exit) return rl.close();
+        if (r.output) console.log(r.output);
       } catch (e) { console.error('Error: ' + e.message); }
       return rl.prompt();
     }
@@ -271,6 +283,59 @@ async function repl(cfg, flags, cwd) {
     rl.prompt();
   });
   rl.on('close', () => process.exit(0));
+}
+
+async function replTui(cfg, flags, cwd) {
+  const gate = { mode: flags.plan ? 'plan' : flags.yolo ? 'yolo' : 'ask', interactive: true, auto: false, ask: null };
+  let messages = [{ role: 'system', content: systemPrompt(cwd) }];
+  let ctrl = null;
+  let exited = false;
+  const tui = new Tui({
+    version: VERSION,
+    cfg,
+    cwd,
+    getMode: () => gate.mode,
+    onCtrlC: () => {
+      if (ctrl) { ctrl.abort(); tui.addChat('system', '[dibatalkan]'); }
+      else { tui.stop(); process.exit(0); }
+    },
+    onExit: () => { exited = true; },
+    onLine: async (input) => {
+      if (input.startsWith('/')) {
+        try {
+          const r = await processSlash(input, { cfg, gate, cwd, getMessages: () => messages, setMessages: m => { messages = m; } });
+          if (r.exit) return 'exit';
+          if (r.output) tui.addChat('system', r.output);
+        } catch (e) { tui.addChat('system', 'Error: ' + e.message); }
+        return;
+      }
+      tui.addChat('user', input);
+      messages.push({ role: 'user', content: input });
+      ctrl = new AbortController();
+      try {
+        await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, renderer: tui });
+        saveSession(messages);
+      } catch (e) {
+        if (e.name !== 'AbortError') tui.addChat('system', 'Error: ' + e.message);
+        tui.setStatus('idle');
+      } finally { ctrl = null; }
+    },
+  });
+  gate.ask = async (summary) => {
+    const raw = await tui.waitPermission(summary);
+    const a = String(raw).trim().toLowerCase();
+    return a === 'a' ? 'a' : a === 'y' || a === 'ya' ? 'y' : 'n';
+  };
+  tui.addChat('system', '/help untuk slash commands · PgUp/PgDn scroll chat · Ctrl+C batal/keluar');
+  try {
+    tui.start();
+    // Tahan proses sampai /exit atau Ctrl+C (keduanya memanggil process.exit / onExit).
+    await new Promise(resolve => {
+      const iv = setInterval(() => { if (exited || tui.stopped) { clearInterval(iv); resolve(); } }, 100);
+    });
+  } finally {
+    tui.stop();
+  }
 }
 
 async function main() {
@@ -295,6 +360,7 @@ async function main() {
     return cmdRun(prompt, cfg, flags, cwd);
   }
   if (rest.length) { console.error('Perintah tidak dikenal. Lihat keya --help'); process.exitCode = 1; return; }
+  if (!flags.simple && process.stdout.isTTY && process.stdin.isTTY) return replTui(cfg, flags, cwd);
   return repl(cfg, flags, cwd);
 }
 
