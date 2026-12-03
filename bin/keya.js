@@ -15,7 +15,7 @@ const VERSION = require('../package.json').version;
 const HELP = `Agentic Keya v${VERSION} — coding agent clean untuk terminal (Termux/Linux)
 
 Pakai:
-  keya                        REPL interaktif
+  keya                        REPL interaktif (tampilan simpel)
   keya run "<prompt>"         Sekali jalan (non-interaktif; write/bash butuh --yolo)
   keya models                 List model dari provider aktif
   keya config                 Tampilkan semua provider (apiKey ter-mask)
@@ -29,12 +29,13 @@ Pakai:
 Opsi:
   --yolo                      Skip semua permission gate
   --plan                      Mode read-only (write/edit/bash ditolak)
-  --simple                    REPL linear klasik (tanpa dashboard TUI)
+  --dashboard                 Dashboard TUI full-screen (opsional)
+  --simple                    Sama seperti default sekarang (diterima, no-op)
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_YOLO=1 / KEYA_SIMPLE=1
-REPL default (TTY): dashboard TUI — MONITORING kiri, EKSEKUSI kanan, CHAT bawah. PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1
+REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Slash di REPL: /help /provider [nama] /model [nama] /models /clear /plan /build /yolo /diff /save /resume /exit`;
 
 const SLASH_HELP = [
@@ -159,11 +160,12 @@ async function cmdProvider(args) {
 }
 
 function parseFlags(argv) {
-  const flags = { yolo: process.env.KEYA_YOLO === '1', plan: false, model: null, simple: process.env.KEYA_SIMPLE === '1' };
+  const flags = { yolo: process.env.KEYA_YOLO === '1', plan: false, model: null, simple: process.env.KEYA_SIMPLE === '1', dashboard: process.env.KEYA_DASHBOARD === '1' };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--yolo') flags.yolo = true;
     else if (argv[i] === '--plan') flags.plan = true;
+    else if (argv[i] === '--dashboard') flags.dashboard = true;
     else if (argv[i] === '--simple') flags.simple = true;
     else if (argv[i] === '--model') flags.model = argv[++i];
     else rest.push(argv[i]);
@@ -244,8 +246,9 @@ async function repl(cfg, flags, cwd) {
   const promptStr = ui.enabled ? C.boldCyan('keya ❯ ') : 'keya> ';
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: promptStr });
   gate.ask = summary => new Promise(resolve => {
-    console.log('\n' + ui.panel('⚠ Izin diperlukan', summary));
-    rl.question('[y]a / [n]o / [a]uto sesi ini > ', a => {
+    const first = String(summary).split('\n')[0].replace(/^(\w+): /, '$1 — ');
+    console.log('\n' + C.yellow('⚠ izin: ' + first));
+    rl.question('[y]a/[n]o/[a]uto > ', a => {
       a = a.trim().toLowerCase();
       resolve(a === 'a' ? 'a' : a === 'y' || a === 'ya' ? 'y' : 'n');
     });
@@ -258,7 +261,6 @@ async function repl(cfg, flags, cwd) {
   });
 
   console.log(ui.banner({ version: VERSION, provider: cfg.provider, model: cfg.model, mode: gate.mode, cwd }));
-  console.log(C.dim('/help untuk slash commands'));
   rl.prompt();
 
   rl.on('line', async line => {
@@ -269,7 +271,7 @@ async function repl(cfg, flags, cwd) {
         const r = await processSlash(input, { cfg, gate, cwd, getMessages: () => messages, setMessages: m => { messages = m; } });
         if (r.exit) return rl.close();
         if (r.output) console.log(r.output);
-      } catch (e) { console.error('Error: ' + e.message); }
+      } catch (e) { console.error(C.red('✗ ' + e.message)); }
       return rl.prompt();
     }
     messages.push({ role: 'user', content: input });
@@ -278,8 +280,9 @@ async function repl(cfg, flags, cwd) {
       await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal });
       saveSession(messages);
     } catch (e) {
-      if (e.name !== 'AbortError') console.error('Error: ' + e.message);
+      if (e.name !== 'AbortError') console.error(C.red('✗ ' + e.message));
     } finally { ctrl = null; }
+    console.log('');
     rl.prompt();
   });
   rl.on('close', () => process.exit(0));
@@ -360,7 +363,8 @@ async function main() {
     return cmdRun(prompt, cfg, flags, cwd);
   }
   if (rest.length) { console.error('Perintah tidak dikenal. Lihat keya --help'); process.exitCode = 1; return; }
-  if (!flags.simple && process.stdout.isTTY && process.stdin.isTTY) return replTui(cfg, flags, cwd);
+  // v0.4.0 "Simpel": default = REPL linear simpel. Dashboard opt-in saja.
+  if (flags.dashboard && process.stdout.isTTY && process.stdin.isTTY) return replTui(cfg, flags, cwd);
   return repl(cfg, flags, cwd);
 }
 
