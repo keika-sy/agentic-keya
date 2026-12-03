@@ -157,6 +157,22 @@ keya --simple                          # diterima, no-op (simpel memang default 
   kolom teks, baris kosong bersih. Label cuma tampilan; isi sesi/history
   tetap teks asli tanpa label.
 
+## Hardening v0.6.0
+
+- **Symlink tidak bisa membobol batas project:** `guardPath` menyelesaikan
+  `realpath` target (untuk file baru: realpath direktori induk terdekat) —
+  symlink ke luar ditolak, symlink ke dalam tetap jalan.
+- **`/undo` sadar konflik:** hash isi setelah Keya menulis dicatat; file yang
+  berubah/dihapus manual sesudahnya tidak ditimpa — undo dibatalkan dan
+  entry dipertahankan di stack.
+- **Config rusak tidak lagi diam-diam diganti default:** JSON config yang
+  tidak valid / gagal dibaca menghentikan proses dengan pesan jelas
+  (`✗ Config rusak di ~/.keya/config.json: ...`), file tidak diubah.
+- **Peringatan yolo mencolok** di header mode simpel, banner dashboard,
+  teks `--help`, dan sub-bab peringatan di Mode izin (di bawah).
+- **Test otomatis:** `npm test` (node:test builtin) — guard/symlink, undo,
+  config, diff, @file.
+
 ## Tampilan Simpel (v0.4.0 "Simpel")
 
 Default `keya` adalah REPL linear yang bersih: header ringkas tanpa box
@@ -199,7 +215,9 @@ lewat flag `--dashboard` atau env `KEYA_DASHBOARD=1`:
 | `--plan` | Read-only: write/edit/bash ditolak |
 | `run` non-interaktif | write/edit/bash **ditolak** kecuali `--yolo` (aman untuk scripting) |
 
-Semua path file dibatasi ke direktori kerja saat ini (cwd) — path keluar project ditolak.
+Semua path file dibatasi ke direktori kerja saat ini (cwd) — path keluar project ditolak. Sejak v0.6.0 batas ini juga sadar symlink: target path diselesaikan lewat `realpath`, jadi symlink di dalam project yang menunjuk keluar tetap ditolak (symlink yang targetnya masih di dalam project tetap boleh).
+
+> **⚠ Peringatan `--yolo`:** mode yolo mematikan semua gate izin, dan tool `bash` adalah **akses shell penuh** — setara menjalankan perintah sendiri sebagai user kamu (bisa menyentuh apa pun di luar project). Batas project di atas **hanya berlaku untuk tool file** (`read_file`/`write_file`/`edit_file`/`list_dir`/`glob`/`grep_search`), **bukan** untuk `bash`. `/undo` juga **tidak** mencakup perintah `bash`. Pakai `--yolo` hanya di project dan prompt yang kamu percaya.
 
 ### Slash commands (REPL)
 
@@ -238,4 +256,13 @@ lib/undo.js     Stack undo write/edit per-cwd (~/.keya/undo/)
 lib/atfile.js   Ekspansi @file di prompt
 lib/clipboard.js Penyalinan clipboard (termux/pbcopy/xclip/xsel)
 install.sh      Installer Termux
+test/           Test otomatis (node:test, builtin — tetap zero deps)
 ```
+
+## Test
+
+```sh
+npm test
+```
+
+Menjalankan suite `node:test` di folder `test/`: guard path & symlink, siklus + konflik `/undo`, config rusak/tidak ada/valid, diff, dan ekspansi `@file`. Semua test memakai folder temp — tidak menyentuh `~/.keya` asli.
