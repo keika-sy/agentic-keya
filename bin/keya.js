@@ -38,7 +38,7 @@ Opsi:
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000)
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000)
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks.
 Slash di REPL: /help /provider [nama] /model [nama] /models /theme [nama] /undo /copy /clear /plan /build /yolo /diff /save /resume /exit`;
@@ -416,11 +416,11 @@ async function repl(cfg, flags, cwd) {
     ask: null, // diisi setelah rl dibuat
   };
   let messages = [{ role: 'system', content: systemPrompt(cwd) }];
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: ui.promptStr() });
+  let rl = null; // dibuat setelah animasi startup (playStartup pegang stdin mentah dulu)
   const ctx = {
     cfg, gate, cwd, picker: null, modelCache: null, sessionStats: { total: 0 },
     getMessages: () => messages, setMessages: m => { messages = m; },
-    onTheme: () => { try { rl.setPrompt(ui.promptStr()); } catch {} },
+    onTheme: () => { try { if (rl) rl.setPrompt(ui.promptStr()); } catch {} },
   };
   gate.ask = summary => new Promise(resolve => {
     const lines = String(summary).split('\n');
@@ -443,6 +443,10 @@ async function repl(cfg, flags, cwd) {
     else { console.log('\nSampai jumpa.'); process.exit(0); }
   });
 
+  // Animasi startup v0.7.0 (logo KEYA + sapuan gradasi) — no-op total bila
+  // non-TTY / NO_COLOR / TERM=dumb / KEYA_NO_ANIM=1.
+  await ui.playStartup();
+  rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: ui.promptStr() });
   console.log(ui.banner({ version: VERSION, provider: cfg.provider, model: cfg.model, mode: gate.mode, cwd }));
   rl.prompt();
 
