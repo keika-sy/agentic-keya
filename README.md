@@ -70,6 +70,7 @@ Provider apa pun yang OpenAI-compatible bisa ditambah, tanpa edit JSON manual:
 keya provider                 # list provider, yang aktif ditandai *
 keya provider add             # wizard interaktif (ada preset baseURL)
 keya provider use nulla       # jadikan aktif
+keya provider rename 6 bansos # ganti nama provider (yang aktif ikut pindah)
 keya provider remove nulla    # hapus (yang aktif butuh --force)
 ```
 
@@ -82,8 +83,11 @@ keya provider add --name lokal --base-url http://127.0.0.1:20128/v1 \
   --api-key ISI_KEY --model cpa/kilo-auto/free
 ```
 
-Wizard `provider add` menawarkan preset baseURL: 9Router publik, 9Router lokal,
-Nulla, OpenRouter, Ollama, atau Manual — preset cuma prefill, tetap bisa diedit.
+Wizard `provider add` urutannya: **(1) Nama provider, (2) pilih preset,
+(3) baseURL, (4) apiKey, (5) model** — lalu ringkasan 3 baris sebelum disimpan.
+Preset baseURL: 9Router publik, 9Router lokal, Nulla, OpenRouter, Ollama, atau
+Manual — preset cuma prefill, tetap bisa diedit. **Input apiKey tersembunyi**
+(di terminal cuma muncul `•` per karakter; karakter asli tidak pernah tampil).
 
 Di REPL: `/provider` untuk list, `/provider <nama>` untuk ganti provider aktif
 (model ikut provider itu), `/model <nama>` tetap bisa override model sesi itu.
@@ -137,11 +141,27 @@ keya --simple                          # diterima, no-op (simpel memang default 
   `sesi: N pesan · total X tokens` (satu baris bila muat). Header startup
   menampilkan `sesi dimuat: N pesan` bila sesi benar-benar dimuat (`/resume`).
 
+## Perapihan v0.5.1 "Rapih"
+
+- Wizard `provider add` dibalik urutannya (nama dulu, baru preset) + input
+  apiKey tersembunyi + ringkasan sebelum simpan; tambah `provider rename`.
+- Header: folder home tampil sebagai `~` / `~/project` (bukan path penuh).
+- Baris tool tidak pernah menampilkan `{}` kosong — `list_dir` tanpa path
+  tampil sebagai `list_dir .`, tool tanpa argumen tampil tanpa kurung.
+- `keya provider` tampil ringkas dua baris per provider (nama — model, lalu
+  baseURL · status key); picker `/provider` juga format "nama — model".
+- `/models` (dan `keya models`) diawali header: `N model · provider <nama>:`.
+- Format giliran chat mode simpel: prompt user berlabel `You ❯`, jawaban
+  assistant diawali `keya ❯` (bold, warna tema) dan baris lanjutannya
+  di-indent 7 spasi sejajar kolom teks; blok kode tetap indent relatif ke
+  kolom teks, baris kosong bersih. Label cuma tampilan; isi sesi/history
+  tetap teks asli tanpa label.
+
 ## Tampilan Simpel (v0.4.0 "Simpel")
 
 Default `keya` adalah REPL linear yang bersih: header ringkas tanpa box
 (nama + versi, lalu provider · model · mode · cwd dalam teks dim), prompt
-`keya ❯`, streaming dengan markdown ringan, satu baris ringkas per tool call
+`You ❯`, jawaban berlabel `keya ❯`, streaming dengan markdown ringan, satu baris ringkas per tool call
 (`⚙ nama ringkasan` + hasil `→ …`), gate izin satu baris kuning tanpa panel,
 dan footer per giliran: garis tipis `─` + `provider · model · 39.616 tokens`.
 
@@ -159,13 +179,13 @@ lewat flag `--dashboard` atau env `KEYA_DASHBOARD=1`:
 ├─────────────────┴──────────────────────────────────────┤
 │ CHAT (transcript, streaming live)                      │
 ├────────────────────────────────────────────────────────┤
-│ keya ❯ input...                                        │
+│ You ❯ input...                                        │
 └────────────────────────────────────────────────────────┘
 ```
 
 - **Kiri — MONITORING:** status (idle/berpikir/menjalankan tool/menunggu izin), provider, model, mode, cwd, jam, token sesi kumulatif + giliran terakhir, jumlah tool calls, daftar file yang ditulis/diedit sesi ini.
 - **Kanan — EKSEKUSI:** log tool calls (nama + argumen ringkas + hasil). Gate izin tampil mencolok di panel ini; jawab `y`/`n`/`a` di baris input bawah (prompt berubah jadi pertanyaan izin).
-- **Bawah — CHAT:** transcript kamu/keya, streaming token masuk live, word-wrap rapi.
+- **Bawah — CHAT:** transcript You/keya, streaming token masuk live, word-wrap rapi.
 - Tombol: `PgUp`/`PgDn` scroll chat (atau `Shift+↑/↓`), `↑`/`↓` riwayat prompt, `←/→`/`Home`/`End` edit input, `Ctrl+L` redraw, `Ctrl+C` batalkan request berjalan (saat idle = keluar), `/exit` keluar rapi — terminal selalu direstore.
 - Terminal sempit (< 60 kolom): panel ditumpuk vertikal otomatis.
 - Tanpa `--dashboard`, semua mode (TTY, non-TTY/pipe, `keya run`) memakai tampilan simpel linear.
