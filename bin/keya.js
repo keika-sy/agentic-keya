@@ -39,7 +39,7 @@ Opsi:
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000)
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BOX=1 (matikan tampilan kotak per giliran, kembali ke label You ❯ / keya ❯) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000)
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
@@ -423,6 +423,7 @@ function doResumeSession(ctx, item) {
   if (!Array.isArray(msgs) || !msgs.length) return '[resume] file sesi kosong/rusak: ' + item.file;
   ctx.setMessages(msgs);
   ctx.sessionFile = item.path;
+  ctx.resumedMessages = msgs; // REPL linear me-render ulang riwayat dalam kotak (v0.12.0)
   return `[sesi dimuat: ${item.date} · ${msgs.filter(m => m.role !== 'system').length} pesan]`;
 }
 
@@ -431,6 +432,8 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   const gate = { mode: flags.plan ? 'plan' : flags.yolo ? 'yolo' : 'ask', interactive: false, auto: false, ask: async () => 'n' };
   const { text, notes } = expandAtFiles(prompt, cwd);
   for (const n of notes) console.log('⚠ @file: ' + n);
+  // Mode kotak (TTY): prompt tampil sebagai kotak "You" sebelum kotak keya.
+  if (ui.boxEnabled(process.stdout)) console.log(ui.renderBox('You', prompt, ui.boxWidth(process.stdout)));
   const messages = [{ role: 'system', content: systemPrompt(cwd) }, { role: 'user', content: text }];
   const ctrl = new AbortController();
   process.on('SIGINT', () => ctrl.abort());
@@ -727,14 +730,29 @@ async function repl(cfg, flags, cwd) {
   // rl.question TIDAK boleh ikut masuk antrean input REPL (rl.question
   // berbagi event 'line' yang sama) — dipakai handler 'line' di bawah.
   let questionPending = false;
+  let activeRenderer = null; // renderer giliran berjalan (kotak izin nested di dalamnya)
+  // Tampilan kotak (v0.12.0): hanya TTY dua arah; pipa = perilaku lama persis.
+  const boxOn = () => ui.boxEnabled(process.stdout) && !!process.stdin.isTTY;
+  const printBox = (label, text, opts) => console.log(ui.renderBox(label, text, ui.boxWidth(process.stdout), opts));
   gate.ask = summary => new Promise(resolve => {
     const lines = String(summary).split('\n');
     const first = lines[0].replace(/^(\w+): /, '$1 — ');
-    console.log('\n' + C.yellow('⚠ izin: ' + first));
-    for (const l of lines.slice(1)) {
-      if (l.startsWith('- ')) console.log(C.red(l));
-      else if (l.startsWith('+ ')) console.log(C.green(l));
-      else console.log(C.dim(l));
+    if (boxOn()) {
+      // Kotak pertanyaan "? keya bertanya": isi = ringkasan tool + diff
+      // preview (batas 200 baris + peringatan terpotong dari summarize()).
+      // Bila kotak keya sedang terbuka, kotak izin nested di dalamnya
+      // supaya satu giliran tetap satu kotak keya.
+      if (activeRenderer && activeRenderer.box && activeRenderer._boxOpen) {
+        const innerW = Math.max(24, ui.boxWidth(process.stdout) - 4);
+        activeRenderer._writeContent(ui.permissionBox(summary, innerW) + '\n');
+      } else console.log(ui.permissionBox(summary, ui.boxWidth(process.stdout)));
+    } else {
+      console.log('\n' + C.yellow('⚠ izin: ' + first));
+      for (const l of lines.slice(1)) {
+        if (l.startsWith('- ')) console.log(C.red(l));
+        else if (l.startsWith('+ ')) console.log(C.green(l));
+        else console.log(C.dim(l));
+      }
     }
     questionPending = true;
     rl.question('[y]a/[n]o/[a]uto > ', a => {
@@ -748,7 +766,7 @@ async function repl(cfg, flags, cwd) {
   let bar = null; // StatusBar (sticky) / LineStatus (Termux) — dibuat setelah animasi startup
   const stopBar = () => { if (bar) { try { bar.stop(); } catch {} } };
   process.on('SIGINT', () => {
-    if (ctrl) { ctrl.abort(); console.log('\n[dibatalkan]'); }
+    if (ctrl) { ctrl.abort(); if (!boxOn()) console.log('\n[dibatalkan]'); } // mode kotak: separator "berhenti" yang bicara
     else { stopBar(); console.log('\nSampai jumpa.'); process.exit(0); }
   });
   // Jaring pengaman: proses berakhir lewat jalur mana pun (error fatal,
@@ -821,6 +839,35 @@ async function repl(cfg, flags, cwd) {
     pendingLines.push(line);
     pumpLines();
   });
+  // Render ulang riwayat sesi /resume dalam kotak (v0.12.0): maks 12 pesan
+  // terakhir non-system; pesan tool dilewati (tool call-nya tampil di kotak
+  // keya pemiliknya); isi user panjang dipotong supaya tidak membanjiri.
+  function renderHistoryBoxes(msgs) {
+    const rest = msgs.filter(m => m.role !== 'system' && m.role !== 'tool');
+    const shown = rest.slice(-12);
+    if (rest.length > shown.length) console.log(C.dim(`… ${rest.length - shown.length} pesan lebih lama tidak ditampilkan`));
+    for (const m of shown) {
+      if (m.role === 'user') {
+        let t = String(m.content || '');
+        if (t.length > 600) t = t.slice(0, 600) + '…';
+        printBox('You', t);
+      } else if (m.role === 'assistant') {
+        const parts = [];
+        if (m.content) {
+          const md = new ui.Markdown({ gutter: false });
+          const rendered = (md.push(String(m.content) + '\n') + md.flush()).replace(/\n$/, '');
+          if (rendered) parts.push(rendered);
+        }
+        for (const c of m.tool_calls || []) {
+          const fn = c.function || {};
+          let a = String(fn.arguments || '').replace(/\s+/g, ' ');
+          if (a.length > 60) a = a.slice(0, 59) + '…';
+          parts.push(`${C.yellow('⚙')} ${C.bold(fn.name || '?')}${a && a !== '{}' ? ' ' + C.dim(a) : ''}`);
+        }
+        if (parts.length) printBox('keya', parts.join('\n'));
+      }
+    }
+  }
   async function handleLine(line) {
     appendHistory(hist, line); // riwayat persisten: simpan tiap baris baru
     const input = line.trim();
@@ -828,9 +875,15 @@ async function repl(cfg, flags, cwd) {
     if (ctx.picker && !input.startsWith('/')) {
       // Audit R8: cabang picker dibungkus try/catch sama seperti cabang
       // slash — throw tak terduga tidak boleh jadi unhandled rejection.
+      const label = { model: 'model', provider: 'provider', theme: 'theme', session: 'resume', 'confirm-resume': 'resume' }[ctx.picker.type] || 'picker';
       try {
         const out = await resolvePicker(ctx, input);
-        if (out) console.log(out);
+        if (out) { if (boxOn()) printBox(label, out); else console.log(out); }
+        if (ctx.resumedMessages) {
+          const msgs = ctx.resumedMessages;
+          ctx.resumedMessages = null;
+          if (boxOn()) renderHistoryBoxes(msgs);
+        }
       } catch (e) { console.error(C.red('✗ ' + e.message)); }
       return showPrompt();
     }
@@ -838,19 +891,35 @@ async function repl(cfg, flags, cwd) {
       try {
         const r = await processSlash(input, ctx);
         if (r.exit) return rl.close();
-        if (r.output) console.log(r.output);
+        if (r.output) {
+          // Output slash/picker dikotakkan berlabel nama perintahnya;
+          // interaksi picker (ketik nomor) tidak berubah.
+          if (boxOn()) printBox(input.slice(1).split(/\s+/)[0] || 'keya', r.output);
+          else console.log(r.output);
+        }
       } catch (e) { console.error(C.red('✗ ' + e.message)); }
       syncBar();
       return showPrompt();
     }
     const { text, notes } = expandAtFiles(input, cwd);
     for (const n of notes) console.log(C.dim('⚠ @file: ' + n));
+    if (boxOn()) {
+      // Ganti echo prompt "You ❯ <input>" dengan kotak "You": hapus baris
+      // prompt yang baru ter-echo (perkiraan baris dari lebar terminal),
+      // lalu cetak kotak berisi teks asli user.
+      const cols = process.stdout.columns || 80;
+      const rows = Math.max(1, Math.ceil((ui.LABEL_W + [...input].length + 1) / cols));
+      process.stdout.write(`\x1b[${rows}A\r\x1b[J`);
+      printBox('You', input);
+      if (bar && bar.active) bar.draw();
+    }
     messages.push({ role: 'user', content: text });
     ctrl = new AbortController();
     // Renderer eksplisit supaya status bar (bila aktif) ikut mengemudi footer/fase.
     const renderer = new LinearRenderer(process.stdout, bar);
     renderer.sessionStats = ctx.sessionStats;
     renderer.getMessageCount = () => messages.filter(m => m.role !== 'system').length;
+    activeRenderer = renderer;
     try {
       await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer });
       saveCtxSession(ctx, messages);
@@ -860,7 +929,7 @@ async function repl(cfg, flags, cwd) {
         console.error(C.red('✗ ' + e.message));
         if (notifyOn()) notify('Keya', 'Gagal: ' + e.message);
       }
-    } finally { ctrl = null; }
+    } finally { ctrl = null; activeRenderer = null; }
     syncBar();
     console.log('');
     showPrompt();

@@ -354,6 +354,52 @@ Audit menyeluruh atas v0.10.0 menemukan 21 bug (1 kritis, 3 tinggi, 6 sedang, 11
 - **R10 — sticky bar saat terminal menyusut < 6 baris:** bar menonaktifkan diri dengan rapi (region direset, baris bar dibersihkan) dan tetap nonaktif sampai keya dijalankan ulang.
 - **R11 — preview diff di prompt izin** naik ke maks 200 baris, dan bila terpotong ditambah baris jujur: "⚠ N baris diff lain tidak ditampilkan — setujui untuk isi lengkap?"
 
+## Tampilan Kotak per Giliran (v0.12.0)
+
+Di mode simpel (TTY), tiap giliran sekarang tampil sebagai **kotak border
+membulat** berlabel di border atas — lebar mengikuti terminal, maks 100 kolom:
+
+```
+╭─ You ────────────────────────────────────────────────╮
+│ Buat file kotak.txt berisi persis KOTAK-OK            │
+╰───────────────────────────────────────────────────────╯
+╭─ keya ───────────────────────────────────────────────╮
+│ ╭─ ? keya bertanya ────────────────────────────────╮ │
+│ │ ⚠ izin: write_file — kotak.txt (file baru)       │ │
+│ │ + KOTAK-OK                                       │ │
+│ ╰──────────────────────────────────────────────────╯ │
+│ └─ ⚙ write_file kotak.txt ✓ 0.0s                     │
+│    └─ +1 −0 baris                                    │
+│ Beres, isinya: KOTAK-OK.                             │
+╰───────────────────────────────────────────────────────╯
+────────── selesai · 4.8s · 3 langkah · model ──────────
+```
+
+- **Kotak `You`** berisi teks prompt aslimu (echo prompt diganti kotak);
+  **kotak `keya`** satu kotak per giliran berisi berurutan: teks jawaban
+  streaming, **tree eksekusi** (tetap `├─`/`└─` + anak ringkasan, sekarang
+  di dalam kotak), dan teks lanjutan. Teks di-wrap sadar lebar + ANSI;
+  spinner fase (berpikir/eksekusi + timer) tampil in-place di dalam kotak.
+- **Kotak izin** berlabel `? keya bertanya`, nested di dalam kotak keya,
+  berisi ringkasan tool + diff preview (batas 200 baris + peringatan
+  terpotong tetap). Interaksi `[y]a/[n]o/[a]uto` tidak berubah.
+- **Garis pemisah** sesudah tiap giliran:
+  `selesai · <durasi>s · <n> langkah · <model>` (giliran gagal/batal:
+  `berhenti · …`). Output slash command dan picker (`/model`, `/provider`,
+  `/theme`, `/help`, `/diff`, …) juga dikotakkan berlabel nama perintahnya;
+  riwayat yang dimuat `/resume` dirender ulang dalam kotak.
+- **Status** berformat `keya · <model> · <fase/timer>` saat sibuk
+  (berpikir/menulis/eksekusi/menunggu izin + detik); info provider, mode,
+  sesi, dan token tetap tampil saat idle — sticky bar di terminal biasa,
+  status line mengalir di Termux (deteksi Termux + `KEYA_BAR` tidak berubah).
+- Warna border/label mengikuti tema aktif (`default`/`matrix`/`mono`/`sunset`;
+  mono tanpa warna). Dashboard `--dashboard` tidak berubah.
+- **Fallback tampilan lama** (label `You ❯` / `keya ❯`, persis v0.11.0):
+  `KEYA_NO_BOX=1`, terminal lebih sempit dari 40 kolom, `NO_COLOR`,
+  `TERM=dumb`, dan pipa/non-TTY (termasuk `keya run` yang di-pipe — output
+  pipa nol karakter kotak, bersih untuk scripting). Resize di tengah
+  giliran: baris berikutnya mengikuti lebar baru.
+
 ## Tools
 
 | Tool | Fungsi |

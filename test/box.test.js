@@ -1,0 +1,179 @@
+'use strict';
+// Test tampilan kotak per giliran v0.12.0: wrap/border murni, keputusan
+// aktif/nonaktif (sempit/KEYA_NO_BOX/pipa), render giliran mock dengan tree
+// di dalam kotak keya, kotak izin, separator, format status.
+const test = require('node:test');
+const assert = require('node:assert');
+const ui = require('../lib/ui');
+const { LinearRenderer } = require('../lib/agent');
+
+const fakeOut = (columns, isTTY = true) => {
+  const chunks = [];
+  return { isTTY, columns, rows: 24, chunks, write(s) { chunks.push(String(s)); }, text() { return ui.strip(chunks.join('')); } };
+};
+
+test('wrap: teks panjang terwrap sadar kata, tidak melebihi lebar', () => {
+  const lines = ui.wrapStyled('satu dua tiga empat lima enam tujuh delapan sembilan sepuluh', 20);
+  assert.ok(lines.length > 1);
+  for (const l of lines) assert.ok(ui.visLen(l) <= 20, l);
+  assert.strictEqual(lines.join(' '), 'satu dua tiga empat lima enam tujuh delapan sembilan sepuluh');
+});
+
+test('wrap: kata sangat panjang dipotong paksa', () => {
+  const lines = ui.wrapStyled('x'.repeat(55), 20);
+  assert.deepStrictEqual(lines.map(l => l.length), [20, 20, 15]);
+});
+
+test('wrap: ANSI tidak mengacaukan hitungan lebar', () => {
+  const styled = '\x1b[36m' + 'kata '.repeat(12).trim() + '\x1b[0m';
+  const lines = ui.wrapStyled(styled, 24);
+  for (const l of lines) assert.ok(ui.visLen(l) <= 24, JSON.stringify(l));
+  assert.strictEqual(ui.strip(lines.join(' ')).replace(/\s+/g, ' '), 'kata '.repeat(12).trim());
+});
+
+test('wrap: indent awal dipertahankan di baris lanjutan; baris muat apa adanya', () => {
+  assert.deepStrictEqual(ui.wrapStyled('   └─ pendek', 40), ['   └─ pendek']);
+  const lines = ui.wrapStyled('   └─ ' + 'isi '.repeat(15).trim(), 24);
+  assert.ok(lines.length > 1);
+  for (const l of lines) { assert.ok(l.startsWith('   '), l); assert.ok(ui.visLen(l) <= 24); }
+});
+
+test('renderBox: label di border atas, semua baris tepat selebar kotak', () => {
+  const out = ui.strip(ui.renderBox('You', 'halo\ndunia yang cukup panjang untuk diwrap di kotak ini ya', 40));
+  const lines = out.split('\n');
+  assert.match(lines[0], /^╭─ You ─+╮$/);
+  assert.match(lines[lines.length - 1], /^╰─+╯$/);
+  for (const l of lines) assert.strictEqual(ui.visLen(l), 40, l);
+  assert.ok(lines[1].startsWith('│ halo'));
+});
+
+test('boxEnabled: TTY lebar aktif; sempit/KEYA_NO_BOX/NO_COLOR/dumb/pipa nonaktif', () => {
+  assert.strictEqual(ui.boxEnabled({ isTTY: true, columns: 80 }, {}), true);
+  assert.strictEqual(ui.boxEnabled({ isTTY: true, columns: 40 }, {}), true);
+  assert.strictEqual(ui.boxEnabled({ isTTY: true, columns: 39 }, {}), false);
+  assert.strictEqual(ui.boxEnabled({ isTTY: true, columns: 80 }, { KEYA_NO_BOX: '1' }), false);
+  assert.strictEqual(ui.boxEnabled({ isTTY: true, columns: 80 }, { NO_COLOR: '1' }), false);
+  assert.strictEqual(ui.boxEnabled({ isTTY: true, columns: 80 }, { TERM: 'dumb' }), false);
+  assert.strictEqual(ui.boxEnabled({ isTTY: false, columns: 80 }, {}), false);
+  assert.strictEqual(ui.boxWidth({ columns: 200 }), 100);
+  assert.strictEqual(ui.boxWidth({ columns: 60 }), 60);
+});
+
+test('separator: label di tengah, lebar tepat', () => {
+  const s = ui.strip(ui.turnSeparator('selesai · 3.6s · 1 langkah · model-x', 60));
+  assert.strictEqual(ui.visLen(s), 60);
+  assert.match(s, /^─+ selesai · 3\.6s · 1 langkah · model-x ─+$/);
+});
+
+test('kotak izin: label "? keya bertanya" + diff preview + peringatan terpotong', () => {
+  const summary = 'edit_file: lib/ui.js\n- baris lama\n+ baris baru\n⚠ 5 baris diff lain tidak ditampilkan — setujui untuk isi lengkap?';
+  const out = ui.strip(ui.permissionBox(summary, 60));
+  const lines = out.split('\n');
+  assert.match(lines[0], /^╭─ \? keya bertanya ─+╮$/);
+  assert.ok(out.includes('⚠ izin: edit_file — lib/ui.js'));
+  assert.ok(out.includes('- baris lama'));
+  assert.ok(out.includes('+ baris baru'));
+  assert.ok(out.includes('tidak ditampilkan'));
+  for (const l of lines) assert.strictEqual(ui.visLen(l), 60, l);
+});
+
+test('markdown tanpa gutter: tidak ada label keya ❯', () => {
+  const md = new ui.Markdown({ gutter: false });
+  assert.strictEqual(md.push('halo dunia\n'), 'halo dunia\n');
+});
+
+async function mockTurn(out, opts) {
+  const r = new LinearRenderer(out, null, opts);
+  r.setStatus('berpikir');
+  r.beginResponse();
+  r.text('Siap, aku kerjakan.\n');
+  r.endResponse();
+  r.toolStart('write_file', { path: 'a.txt', content: 'isi' }, {});
+  r.toolResult('write_file', 'OK', false, { path: 'a.txt', content: 'isi' }, { oldContent: null });
+  r.beginResponse();
+  r.text('Beres, file sudah dibuat.\n');
+  r.endResponse();
+  await r.usage({ total_tokens: 42 }, { provider: 'prov', model: 'model-x' }, { messageCount: 4, sessionTotal: 100, steps: 2, durationMs: 3600 });
+  return r;
+}
+
+test('giliran kotak: border atas -> teks -> tree di dalam -> teks -> border bawah -> separator', async () => {
+  const out = fakeOut(60);
+  const r = await mockTurn(out, { env: {} });
+  assert.strictEqual(r.box, true);
+  const text = out.text();
+  const lines = text.split('\n').filter(Boolean);
+  const idx = (re) => lines.findIndex(l => re.test(l));
+  const iTop = idx(/^╭─ keya ─+╮$/);
+  const iText1 = idx(/Siap, aku kerjakan\./);
+  const iTree = idx(/└─ ⚙ write_file a\.txt ✓/);
+  const iChild = idx(/└─ \+1 −0 baris/);
+  const iText2 = idx(/Beres, file sudah dibuat\./);
+  const iBot = idx(/^╰─+╯$/);
+  const iSep = idx(/selesai · 3\.6s · 2 langkah · model-x/);
+  for (const [name, i] of Object.entries({ iTop, iText1, iTree, iChild, iText2, iBot, iSep })) {
+    assert.ok(i >= 0, name + ' tidak ditemukan:\n' + text);
+  }
+  assert.ok(iTop < iText1 && iText1 < iTree && iTree < iChild && iChild < iText2 && iText2 < iBot && iBot < iSep, text);
+  // Tree benar-benar di dalam kotak: barisnya berbordir kiri-kanan.
+  assert.ok(lines[iTree].startsWith('│ └─'), lines[iTree]);
+  assert.ok(lines[iTree].endsWith('│'), lines[iTree]);
+  assert.ok(!text.includes('keya ❯'));
+  for (const l of lines) assert.ok(ui.visLen(l) <= 60, l);
+});
+
+test('giliran gagal: kotak ditutup separator berhenti', async () => {
+  const out = fakeOut(60);
+  const r = new LinearRenderer(out, null, { env: {} });
+  r.setStatus('berpikir');
+  r.beginResponse();
+  r.text('sebagian\n');
+  r.endResponse();
+  r.setStatus('idle');
+  const text = out.text();
+  assert.match(text, /╰─+╯/);
+  assert.match(text, /berhenti · [\d.]+s · 1 langkah/);
+});
+
+test('terminal sempit <40: fallback label lama, nol kotak', async () => {
+  const out = fakeOut(39);
+  const r = await mockTurn(out, { env: {} });
+  assert.strictEqual(r.box, false);
+  const text = out.text();
+  assert.ok(text.includes('keya ❯ Siap, aku kerjakan.'));
+  assert.ok(!/[╭╰]/.test(text));
+});
+
+test('KEYA_NO_BOX=1: tampilan lama persis, nol kotak', async () => {
+  const out = fakeOut(80);
+  const r = await mockTurn(out, { env: { KEYA_NO_BOX: '1' } });
+  assert.strictEqual(r.box, false);
+  const text = out.text();
+  assert.ok(text.includes('keya ❯'));
+  assert.ok(!/[╭╰]/.test(text));
+  assert.ok(!text.includes('selesai ·'));
+});
+
+test('pipa non-TTY: nol karakter kotak, footer lama tetap', async () => {
+  const out = fakeOut(80, false);
+  const r = await mockTurn(out, { env: {} });
+  assert.strictEqual(r.box, false);
+  const text = out.text();
+  assert.ok(!/[╭╰│]/.test(text.replace(/│ {2}└─/g, '')), text);
+  assert.ok(text.includes('keya ❯ Siap, aku kerjakan.'));
+  assert.ok(text.includes('prov · model-x · 42 tokens'));
+});
+
+test('status: format keya · model · fase; info sesi/token tetap', () => {
+  const line = new ui.LineStatus(fakeOut(120));
+  line.start({ provider: 'prov', model: 'model-x', mode: 'ask', messages: 4, total: 1234 });
+  assert.match(line.text(), /^keya · model-x · prov · mode=ask · sesi 4 · total 1\.234 tok$/);
+  const bar = new ui.StatusBar(fakeOut(100));
+  bar.info = { provider: 'prov', model: 'model-x', mode: 'ask', messages: 4, total: 1234, phase: 'eksekusi 1.2s' };
+  const busy = bar._plainLine().text;
+  assert.ok(busy.startsWith('keya · model-x'), busy);
+  assert.ok(busy.endsWith('eksekusi 1.2s'), busy);
+  bar.info.phase = null;
+  const idle = bar._plainLine().text;
+  assert.ok(idle.includes('prov · mode=ask · sesi 4 pesan · total 1.234 tokens'), idle);
+});
