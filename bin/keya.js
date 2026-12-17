@@ -595,7 +595,7 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   for (const n of notes) console.log('⚠ @file: ' + n);
   // Mode kotak (TTY): prompt tampil sebagai kotak "You" sebelum kotak keya.
   if (ui.boxEnabled(process.stdout)) console.log(ui.renderBox('You', prompt, ui.boxWidth(process.stdout)));
-  const messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) }, { role: 'user', content: text }];
+  const messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: cfg.webSearch }) }, { role: 'user', content: text }];
   const ctrl = new AbortController();
   process.on('SIGINT', () => ctrl.abort());
   try {
@@ -864,7 +864,7 @@ async function processSlash(input, ctx) {
     if (!last) return { handled: true, output: '[copy] belum ada jawaban assistant' };
     return { handled: true, output: copyText(last) ? `jawaban terakhir tersalin (${last.length} char)` : 'clipboard tidak tersedia di perangkat ini' };
   }
-  if (cmd === 'clear') { ctx.setMessages([{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) }]); ctx.sessionStart = Date.now(); return { handled: true, output: '[sesi dibersihkan]' }; }
+  if (cmd === 'clear') { ctx.setMessages([{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: ctx.cfg && ctx.cfg.webSearch }) }]); ctx.sessionStart = Date.now(); return { handled: true, output: '[sesi dibersihkan]' }; }
   if (cmd === 'plan') { gate.mode = 'plan'; return { handled: true, output: '[mode PLAN — read-only]' }; }
   if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; return { handled: true, output: '[mode BUILD — ' + gate.mode + ']' }; }
   if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; return { handled: true, output: gate.mode === 'yolo' ? '[yolo: yolo — shell penuh, tanpa izin]' : '[yolo: ask]' }; }
@@ -948,7 +948,7 @@ async function repl(cfg, flags, cwd) {
     interactive: true, auto: false,
     ask: null, // diisi setelah rl dibuat
   };
-  let messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) }];
+  let messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: cfg.webSearch }) }];
   let rl = null; // dibuat setelah animasi startup (playStartup pegang stdin mentah dulu)
   const hist = loadHistory();
   const ctx = {
@@ -1261,7 +1261,7 @@ async function repl(cfg, flags, cwd) {
     // Indeks skill disegarkan tiap giliran: skill yang baru dipasang
     // (install_skill / CLI) langsung dikenal model tanpa restart.
     if (messages[0] && messages[0].role === 'system') {
-      messages[0] = { role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) };
+      messages[0] = { role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: cfg.webSearch }) };
     }
     messages.push({ role: 'user', content: text });
     ctrl = new AbortController();
@@ -1290,7 +1290,7 @@ async function repl(cfg, flags, cwd) {
 
 async function replTui(cfg, flags, cwd) {
   const gate = { mode: flags.plan ? 'plan' : flags.yolo ? 'yolo' : 'ask', interactive: true, auto: false, ask: null };
-  let messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) }];
+  let messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: cfg.webSearch }) }];
   let ctrl = null;
   let exited = false;
   const ctx = {
@@ -1329,7 +1329,7 @@ async function replTui(cfg, flags, cwd) {
       for (const n of notes) tui.addChat('system', '⚠ @file: ' + n);
       tui.addChat('user', input);
       if (messages[0] && messages[0].role === 'system') {
-        messages[0] = { role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) };
+        messages[0] = { role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: cfg.webSearch }) };
       }
       messages.push({ role: 'user', content: text });
       ctrl = new AbortController();

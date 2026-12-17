@@ -2,7 +2,7 @@
 
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
-[![Versi](https://img.shields.io/badge/versi-0.18.0-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.19.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -24,6 +24,7 @@ Tidak ada `npm install` paket pihak ketiga, tidak ada binary khusus.
 - [Mulai cepat](#mulai-cepat)
 - [Perintah](#perintah)
 - [Skills](#skills)
+- [Search internet](#search-internet)
 - [Konfigurasi](#konfigurasi)
 - [Mode izin & keamanan](#mode-izin--keamanan)
 - [Arsitektur](#arsitektur)
@@ -104,6 +105,9 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   `/undo` mundur selangkah, `/diff` + `/revert` mengembalikan file ke isi
   sebelum sesi ini, dengan cek konflik hash.
 - Instruksi project dari `AGENTS.md` / `KEYA.md` ikut masuk system prompt.
+- **Search internet** — tool `web_search` + `web_fetch` tanpa API key:
+  keya bisa mencari info terkini/dokumentasi dan mengambil isi halaman,
+  lalu mengutip URL sumbernya (lihat [Search internet](#search-internet)).
 - **Skills** — instruksi khusus tersimpan sebagai folder `SKILL.md`; indeks
   ringkasnya dikenal model, isi penuhnya dimuat hanya saat tugasnya cocok
   (lihat [Skills](#skills)). Keya juga bisa **disuruh memasang skill
@@ -309,6 +313,35 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
 - Isi skill adalah konteks/instruksi kerja dari file lokalmu sendiri —
   bukan izin tool. Gate `ask`/`plan`/`yolo` tetap berlaku apa adanya.
 
+## Search internet
+
+Keya punya akses internet lewat dua tool, tanpa API key dan tanpa
+dependensi tambahan:
+
+- **`web_search`** — mencari di web dan mengembalikan daftar hasil
+  (judul, URL asli, snippet). Pakai untuk info terkini, dokumentasi,
+  atau mencari sumber skill/repo, misalnya: *"search skill caveman di
+  internet lalu pasang"*.
+- **`web_fetch`** — mengambil isi halaman `http`/`https` sebagai teks
+  terbaca (script/style/navigasi dibuang, maks ~12.000 karakter dengan
+  penanda bila terpotong).
+
+Keya mengutip URL sumber di jawabannya, dan bila pencarian gagal ia
+melaporkan kegagalannya apa adanya — hasil tidak dikarang.
+
+- **Izin** — di mode `ask` setiap panggilan `web_search`/`web_fetch`
+  meminta persetujuanmu dulu (query/URL tampil di prompt izin); mode
+  `plan` boleh (read-only), `yolo` langsung jalan.
+- **Matikan** — `"webSearch": false` di `config.json` atau
+  `KEYA_WEB_SEARCH=0`; kedua tool hilang dari daftar dan keya tidak
+  lagi mengaku punya akses internet.
+- **Batas jujur** — pencarian memakai endpoint HTML publik mesin pencari
+  (Bing, lalu DuckDuckGo sebagai fallback), bukan API resmi. Format
+  halaman hasil bisa berubah dan akses bisa diblokir/dibatasi
+  sewaktu-waktu oleh penyedianya; dari jaringan tertentu endpoint bisa
+  tidak terjangkau sama sekali. Halaman yang butuh JavaScript/login
+  mungkin tidak menghasilkan teks terbaca lewat `web_fetch`.
+
 ## Konfigurasi
 
 Semua state lokal ada di `~/.keya/`:
@@ -359,6 +392,7 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_MARKDOWN=0` | Matikan render markdown (pipa selalu markdown mentah) |
 | `KEYA_MAX_STEPS` | Batas langkah model per giliran |
 | `KEYA_STRIP_REASONING=0` | Jangan saring blok `<think>` yang bocor ke jawaban |
+| `KEYA_WEB_SEARCH=0` | Matikan tool `web_search`/`web_fetch` |
 | `KEYA_NOTIFY=0\|1` | Paksa notifikasi Termux sesi ini |
 | `KEYA_IDLE_TIMEOUT_MS` | Timeout diam provider (default 60000) |
 
@@ -465,6 +499,9 @@ otomatis statis.
 
 ## Sorotan riwayat versi
 
+- **v0.19.0** — search internet: tool `web_search` + `web_fetch` tanpa
+  API key (izin ask per panggilan, plan boleh); parser frontmatter skill
+  mendukung block scalar `description: >`/`|`.
 - **v0.18.0** — fitur Skills: discovery global + project, indeks hemat
   token, `load_skill` on-demand, `/skills` menu panah, pasang dari
   folder/git — termasuk disuruh pasang sendiri di tengah sesi.
