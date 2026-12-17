@@ -18,6 +18,7 @@ const { providerMenu } = require('../lib/provider-menu');
 const { Tui } = require('../lib/tui');
 const { renderMarkdown } = require('../lib/markdown');
 const skillsLib = require('../lib/skills');
+const highlightLib = require('../lib/highlight');
 
 const VERSION = require('../package.json').version;
 
@@ -48,11 +49,11 @@ Opsi:
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BOX=1 (matikan tampilan kotak per giliran, kembali ke label You ❯ / keya ❯) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000) / KEYA_MAX_STEPS (batas langkah model per giliran, default 50, maks 500; mentok di REPL ditanya lanjut) / KEYA_DIFF=side|stack (paksa diff izin berdampingan kiri-merah kanan-hijau atau bertumpuk; default auto: side bila terminal >= 100 kolom) / KEYA_STRIP_REASONING=0 (jangan saring blok <think> yang bocor ke jawaban) / KEYA_MARKDOWN=0 (matikan render markdown penuh, kembali highlight ringan lama; pipa selalu markdown mentah)
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BOX=1 (matikan tampilan kotak per giliran, kembali ke label You ❯ / keya ❯) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000) / KEYA_MAX_STEPS (batas langkah model per giliran, default 50, maks 500; mentok di REPL ditanya lanjut) / KEYA_DIFF=side|stack (paksa diff izin berdampingan kiri-merah kanan-hijau atau bertumpuk; default auto: side bila terminal >= 100 kolom) / KEYA_STRIP_REASONING=0 (jangan saring blok <think> yang bocor ke jawaban) / KEYA_MARKDOWN=0 (matikan render markdown penuh, kembali tampilan lama; pipa selalu markdown mentah) / KEYA_SYNTAX=0 (matikan syntax highlighting blok kode + diff)
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
-Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
+Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
@@ -65,7 +66,8 @@ const SLASH_HELP = [
   ['/skill [nama]', 'Muat skill manual untuk giliran berikut (tanpa nama = /skills)'],
   ['/theme [nama]', 'Ganti tema: default / matrix / mono / sunset'],
   ['/steps [n]', 'Batas langkah model per giliran (default 50, 1-500; mentok ditanya lanjut)'],
-  ['/markdown [on|off]', 'Render markdown penuh di jawaban (default on; off = highlight ringan lama)'],
+  ['/markdown [on|off]', 'Render markdown penuh di jawaban (default on; off = tampilan lama)'],
+  ['/syntax [on|off]', 'Syntax highlighting blok kode + diff (default on)'],
   ['/undo', 'Pulihkan perubahan file terakhir (write/edit)'],
   ['/copy', 'Salin jawaban terakhir ke clipboard'],
   ['/clear', 'Bersihkan sesi'],
@@ -380,7 +382,11 @@ async function cmdSkill(args) {
     }
     const { body } = skillsLib.loadSkillBody(skill);
     console.log(`[skill: ${skill.name} (${skill.source})${skill.description ? ' — ' + skill.description : ''}]`);
-    console.log(body);
+    let syntax = true;
+    try { syntax = loadStore().syntaxHighlight !== false; } catch {}
+    console.log(highlightLib.highlightBlock(body, 'markdown', {
+      theme: ui.getTheme(), color: ui.enabled, enabled: syntax,
+    }));
     return;
   }
   if (sub === 'add') {
@@ -562,7 +568,7 @@ function makeCompleter(ctx) {
         const saved = (loadStore().providers[ctx.cfg.provider] || {}).models;
         pool = Array.isArray(saved) && saved.length ? saved : (ctx.modelCache ? ctx.modelCache.list : []);
       } else if (cmd === '/theme') pool = [...ui.THEMES];
-      else if (cmd === '/notify') pool = ['on', 'off'];
+      else if (cmd === '/notify' || cmd === '/markdown' || cmd === '/syntax') pool = ['on', 'off'];
       else if (cmd === '/skill') pool = skillsLib.discoverSkills({ cwd: ctx.cwd }).skills.map(s => s.name);
     } catch {}
     if (!pool.length) return [[], line];
@@ -837,10 +843,20 @@ async function processSlash(input, ctx) {
     if (arg === 'on' || arg === 'off') {
       cfg.markdown = arg === 'on';
       try { const store = loadStore(); store.markdown = cfg.markdown; saveStore(store); } catch {}
-      return { handled: true, output: `[markdown ${arg}] render markdown penuh ${arg === 'on' ? 'aktif' : 'mati (highlight ringan lama)'} — tersimpan di config` + (process.env.KEYA_MARKDOWN ? ' (catatan: env KEYA_MARKDOWN sesi ini tetap menang saat start berikut)' : '') };
+      return { handled: true, output: `[markdown ${arg}] render markdown penuh ${arg === 'on' ? 'aktif' : 'mati (tampilan lama)'} — tersimpan di config` + (process.env.KEYA_MARKDOWN ? ' (catatan: env KEYA_MARKDOWN sesi ini tetap menang saat start berikut)' : '') };
     }
     if (arg) return { handled: true, output: 'Pakai: /markdown [on|off]' };
-    return { handled: true, output: `[markdown] ${cfg.markdown !== false ? 'ON — render markdown penuh' : 'OFF — highlight ringan lama'}${process.env.KEYA_MARKDOWN ? ' (dari env KEYA_MARKDOWN)' : ''} — ubah dengan /markdown on|off` };
+    return { handled: true, output: `[markdown] ${cfg.markdown !== false ? 'ON — render markdown penuh' : 'OFF — tampilan lama'}${process.env.KEYA_MARKDOWN ? ' (dari env KEYA_MARKDOWN)' : ''} — ubah dengan /markdown on|off` };
+  }
+  if (cmd === 'syntax') {
+    const arg = (args[0] || '').toLowerCase();
+    if (arg === 'on' || arg === 'off') {
+      cfg.syntaxHighlight = arg === 'on';
+      try { const store = loadStore(); store.syntaxHighlight = cfg.syntaxHighlight; saveStore(store); } catch {}
+      return { handled: true, output: `[syntax ${arg}] syntax highlighting blok kode + diff ${arg === 'on' ? 'aktif' : 'mati (kode polos)'} — tersimpan di config` + (process.env.KEYA_SYNTAX ? ' (catatan: env KEYA_SYNTAX sesi ini tetap menang saat start berikut)' : '') };
+    }
+    if (arg) return { handled: true, output: 'Pakai: /syntax [on|off]' };
+    return { handled: true, output: `[syntax] ${cfg.syntaxHighlight !== false ? 'ON — blok kode + diff ter-highlight' : 'OFF — kode polos'}${process.env.KEYA_SYNTAX ? ' (dari env KEYA_SYNTAX)' : ''} — ubah dengan /syntax on|off` };
   }
   if (cmd === 'undo') {
     const r = popUndo(cwd);
@@ -995,17 +1011,17 @@ async function repl(cfg, flags, cwd) {
       // supaya satu giliran tetap satu kotak keya.
       const nested = !!(activeRenderer && activeRenderer.box && activeRenderer._boxOpen);
       const innerW = nested ? Math.max(24, ui.boxWidth(process.stdout) - 4) : ui.boxWidth(process.stdout);
-      const pOpts = { open: true, termWidth: process.stdout.columns || innerW };
+      const pOpts = { open: true, termWidth: process.stdout.columns || innerW, syntax: cfg.syntaxHighlight !== false };
       if (nested) activeRenderer._writeContent(ui.permissionBox(summary, innerW, pOpts) + '\n');
       else console.log(ui.permissionBox(summary, innerW, pOpts));
       boxCtx = { nested, innerW, prompt: ui.permissionPrompt(innerW, nested) };
     } else {
       console.log('\n' + C.yellow('⚠ izin: ' + first));
-      for (const l of lines.slice(1)) {
-        if (l.startsWith('- ')) console.log(C.red(l));
-        else if (l.startsWith('+ ')) console.log(C.green(l));
-        else console.log(C.dim(l));
-      }
+      const pathMatch = first.match(/^(?:write_file|edit_file) — (\S+)/);
+      const diffLines = ui.diffStackLines(lines.slice(1), process.stdout.columns || 80, {
+        path: pathMatch && pathMatch[1], syntax: cfg.syntaxHighlight !== false,
+      });
+      for (const l of diffLines) console.log(l);
     }
     questionPending = true;
     unmuteInput(); // prompt izin harus terlihat + echo jawaban normal
@@ -1159,9 +1175,9 @@ async function repl(cfg, flags, cwd) {
           // Riwayat ikut ter-render markdown penuh (v0.16.0) selebar kotak.
           let rendered;
           if (cfg.markdown !== false) {
-            rendered = renderMarkdown(String(m.content), { width: ui.boxWidth(process.stdout) - 4 }).join('\n');
+            rendered = renderMarkdown(String(m.content), { width: ui.boxWidth(process.stdout) - 4, syntax: cfg.syntaxHighlight !== false }).join('\n');
           } else {
-            const md = new ui.Markdown({ gutter: false });
+            const md = new ui.Markdown({ gutter: false, syntax: cfg.syntaxHighlight !== false });
             rendered = (md.push(String(m.content) + '\n') + md.flush()).replace(/\n$/, '');
           }
           if (rendered) parts.push(rendered);
@@ -1266,7 +1282,7 @@ async function repl(cfg, flags, cwd) {
     messages.push({ role: 'user', content: text });
     ctrl = new AbortController();
     // Renderer eksplisit supaya status bar (bila aktif) ikut mengemudi footer/fase.
-    const renderer = new LinearRenderer(process.stdout, bar, { markdown: cfg.markdown !== false });
+    const renderer = new LinearRenderer(process.stdout, bar, { markdown: cfg.markdown !== false, syntax: cfg.syntaxHighlight !== false });
     renderer.sessionStats = ctx.sessionStats;
     renderer.getMessageCount = () => messages.filter(m => m.role !== 'system').length;
     activeRenderer = renderer;

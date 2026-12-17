@@ -2,7 +2,7 @@
 
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
-[![Versi](https://img.shields.io/badge/versi-0.19.0-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.20.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -75,9 +75,18 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   dengan anak ringkasan hasil (`+n −n baris`, output terakhir, hitungan
   cocok), bukan baris lepas.
 - **Render markdown penuh** — heading, bold/italic/coret, kode inline,
-  blok kode berlabel bahasa + highlight, daftar bullet/nomor/checkbox
-  bersarang, kutipan, garis pemisah, tautan, dan tabel yang kolomnya
-  disejajarkan (menyusut, lalu menumpuk, di layar sempit).
+  blok kode berlabel bahasa, daftar bullet/nomor/checkbox bersarang,
+  kutipan, garis pemisah, tautan, dan tabel yang kolomnya disejajarkan
+  (menyusut, lalu menumpuk, di layar sempit).
+- **Syntax highlighting penuh** — tokenizer sendiri (zero deps) untuk
+  JavaScript/TypeScript, Python, Bash, JSON, HTML, CSS, Go, Rust, PHP,
+  SQL, YAML, TOML, Markdown, C/C++, Java, dan Kotlin: kata kunci, string,
+  angka, komentar, fungsi, tipe, properti, dan dekorator masing-masing
+  berwarna mengikuti tema. Berlaku di blok kode jawaban (mode simpel +
+  dashboard), preview diff izin (token di atas latar merah/hijau gelap),
+  dan riwayat sesi. Komentar blok/template literal lintas baris tetap
+  benar saat streaming. Matikan dengan `/syntax off` atau
+  `KEYA_SYNTAX=0`; bahasa asing tampil polos apa adanya.
 - **Animasi menulis kode** — pena + penghitung baris saat `write_file` /
   `edit_file` berjalan; spinner fase berpikir/menulis disapu gradasi tema.
 - **Diff izin yang jujur** — preview diff berwarna sebelum kamu menyetujui
@@ -248,6 +257,7 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/theme [nama]` | Tema: `default` / `matrix` / `mono` / `sunset` |
 | `/steps [n]` | Batas langkah model per giliran (default 50, 1–500) |
 | `/markdown [on\|off]` | Render markdown penuh di jawaban |
+| `/syntax [on\|off]` | Syntax highlighting blok kode + diff |
 | `/undo` | Pulihkan perubahan file terakhir |
 | `/diff` | Daftar file berubah sesi ini |
 | `/revert <nomor\|path>` | Kembalikan file ke isi sebelum sesi ini |
@@ -373,7 +383,8 @@ Contoh `config.json`:
 ```
 
 Kunci opsional: `theme`, `notify` (boolean), `maxSteps` (1–500),
-`stripReasoning` (boolean), `markdown` (boolean). Config format lama
+`stripReasoning` (boolean), `markdown` (boolean), `syntaxHighlight`
+(boolean). Config format lama
 (flat) dimigrasi otomatis dengan backup `.bak`; config rusak menghentikan
 proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 
@@ -390,6 +401,7 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_BAR=sticky\|line` | Paksa mode status (default: line di Termux, sticky di terminal lain) |
 | `KEYA_DIFF=side\|stack` | Paksa diff izin berdampingan / bertumpuk |
 | `KEYA_MARKDOWN=0` | Matikan render markdown (pipa selalu markdown mentah) |
+| `KEYA_SYNTAX=0` | Matikan syntax highlighting (kode tampil polos) |
 | `KEYA_MAX_STEPS` | Batas langkah model per giliran |
 | `KEYA_STRIP_REASONING=0` | Jangan saring blok `<think>` yang bocor ke jawaban |
 | `KEYA_WEB_SEARCH=0` | Matikan tool `web_search`/`web_fetch` |
@@ -431,6 +443,7 @@ lib/agent.js           Streaming SSE, loop tool-calling, gate izin, renderer lin
 lib/tools.js           Definisi + eksekusi tool, ringkasan gate berisi diff
 lib/ui.js              Tema, gradasi, kotak, status bar/line, spinner, animasi
 lib/markdown.js        Render markdown streaming (mode simpel + dashboard)
+lib/highlight.js       Syntax highlighting tokenizer per bahasa (blok kode + diff)
 lib/tui.js             Dashboard full-screen opsional
 lib/prompt.js          Prompt interaktif zero-deps (panah, filter, input tersembunyi)
 lib/provider-menu.js   Menu interaktif provider
@@ -497,8 +510,16 @@ model. Render markdown hanya untuk terminal interaktif.
 Bisa: `KEYA_NO_ANIM=1`. `NO_COLOR`, `TERM=dumb`, dan output non-TTY juga
 otomatis statis.
 
+**Syntax highlighting bisa dimatikan?**
+Bisa: `/syntax off` di REPL (tersimpan di config) atau `KEYA_SYNTAX=0`.
+Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
+
 ## Sorotan riwayat versi
 
+- **v0.20.0** — syntax highlighting penuh: tokenizer sendiri 18 bahasa di
+  blok kode markdown (simpel + dashboard), preview diff izin berlatar
+  merah/hijau gelap, dan riwayat; palet per tema, toggle `/syntax` +
+  `KEYA_SYNTAX=0`.
 - **v0.19.0** — search internet: tool `web_search` + `web_fetch` tanpa
   API key (izin ask per panggilan, plan boleh); parser frontmatter skill
   mendukung block scalar `description: >`/`|`.
