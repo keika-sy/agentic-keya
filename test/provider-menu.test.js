@@ -100,8 +100,7 @@ test('menu: tambah provider lewat wizard lalu kembali ke menu', async () => {
   h.send(
     DOWN, ENTER,                       // Tambah provider
     'tiga', ENTER,                     // nama
-    DOWN, ENTER,                       // preset 9Router lokal
-    ENTER,                             // baseURL preset
+    'https://api.example.com/v1', ENTER, // baseURL langsung
     ENTER,                             // apiKey kosong
     DOWN, ENTER,                       // model manual
     'model-tiga', ENTER,
@@ -111,6 +110,7 @@ test('menu: tambah provider lewat wizard lalu kembali ke menu', async () => {
   h.send(ESC);
   await p;
   h.session.close();
+  assert.strictEqual(h.store.providers.tiga.baseURL, 'https://api.example.com/v1');
   assert.strictEqual(h.store.providers.tiga.model, 'model-tiga');
   assert.ok(h.logs.some(l => l.includes('Provider "tiga" tersimpan')));
   fs.rmSync(h.dir, { recursive: true, force: true });

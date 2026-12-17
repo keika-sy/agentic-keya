@@ -13,7 +13,7 @@ const { notify, notifyEnabled } = require('../lib/notify');
 const ui = require('../lib/ui');
 const { C } = ui;
 const { PromptSession, CancelError, interactiveEnabled } = require('../lib/prompt');
-const { PRESETS, providerAddInteractive, pickProviderInteractive, promptFrame } = require('../lib/provider-wizard');
+const { BASE_URL_EXAMPLE, validateBaseURL, providerAddInteractive, pickProviderInteractive, promptFrame } = require('../lib/provider-wizard');
 const { providerMenu } = require('../lib/provider-menu');
 const { Tui } = require('../lib/tui');
 const { renderMarkdown } = require('../lib/markdown');
@@ -275,7 +275,7 @@ async function cmdProvider(args) {
     let apiKey = flagVal(args, '--api-key');
     let model = flagVal(args, '--model');
     let fetchedModels = null; // daftar model hasil fetch wizard (disimpan ke config)
-    if ((!name || !baseURL || !model) && interactiveEnabled()) {
+    if ((!name || !baseURL || validateBaseURL(baseURL) || !model) && interactiveEnabled()) {
       // v0.13.0: wizard interaktif penuh di TTY (panah/filter/konfirmasi).
       let hasil;
       try {
@@ -291,21 +291,23 @@ async function cmdProvider(args) {
       }
       if (!hasil || hasil.cancelled) { console.log('Dibatalkan — provider tidak disimpan.'); return; }
       ({ name, baseURL, apiKey, model, fetchedModels } = hasil);
-    } else if (!name || !baseURL || !model) {
-      // Urutan wizard (v0.5.1): (1) Nama, (2) Preset, (3) baseURL,
-      // (4) apiKey TERSEMBUNYI, (5) Model. Dulu preset tampil sebelum nama
-      // -> user mengira angka preset adalah nama (provider keburu bernama "6").
+    } else if (!name || !baseURL || validateBaseURL(baseURL) || !model) {
+      // Urutan wizard teks: nama -> baseURL langsung -> apiKey tersembunyi
+      // -> model. Tidak ada langkah preset; contoh yang ditampilkan generik.
       const asker = createAsker();
       try {
         if (!name) name = (await asker.ask('Nama provider: ')).trim();
-        if (!baseURL) {
-          console.log('Preset baseURL:');
-          PRESETS.forEach(([label, url], i) => console.log(`  ${i + 1}) ${label}${url ? ' — ' + url : ''}`));
-          const pick = (await asker.ask(`Pilih preset (1-${PRESETS.length}): `)).trim();
-          const preset = PRESETS[parseInt(pick, 10) - 1] || PRESETS[PRESETS.length - 1];
-          const presetUrl = preset[1];
-          const bu = (await asker.ask(`baseURL (Enter = pakai preset${presetUrl ? ': ' + presetUrl : ' — isi manual di sini'}): `)).trim();
-          baseURL = bu || presetUrl;
+        let baseURLAttempts = 0;
+        while ((!baseURL || validateBaseURL(baseURL)) && baseURLAttempts < 5) {
+          if (baseURL) console.log(validateBaseURL(baseURL));
+          baseURL = (await asker.ask(`baseURL (mis. ${BASE_URL_EXAMPLE}): `)).trim();
+          baseURLAttempts++;
+          if (!baseURL) console.log(validateBaseURL(baseURL));
+        }
+        if (validateBaseURL(baseURL)) {
+          console.error(validateBaseURL(baseURL));
+          process.exitCode = 1;
+          return;
         }
         if (apiKey === undefined) apiKey = await asker.ask('apiKey (boleh kosong): ', true);
         if (!model) {
@@ -329,6 +331,8 @@ async function cmdProvider(args) {
       } finally { asker.close(); }
     }
     if (!name || !baseURL || !model) { console.error('name, baseURL, dan model wajib diisi.'); process.exitCode = 1; return; }
+    const baseURLError = validateBaseURL(baseURL);
+    if (baseURLError) { console.error(baseURLError); process.exitCode = 1; return; }
     apiKey = apiKey || '';
     baseURL = String(baseURL).replace(/\/+$/, '');
     console.log('Ringkasan:');

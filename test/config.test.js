@@ -40,8 +40,9 @@ test('config: file tidak ada -> default wajar', () => {
   const r = runWithHome(home);
   assert.strictEqual(r.status, 0, r.stderr);
   const cfg = JSON.parse(r.stdout.trim());
-  assert.strictEqual(cfg.model, 'cpa/kilo-auto/free');
-  assert.strictEqual(cfg.provider, '9router');
+  assert.strictEqual(cfg.baseURL, 'https://api.example.com/v1');
+  assert.strictEqual(cfg.model, 'nama-model');
+  assert.strictEqual(cfg.provider, 'default');
 });
 
 test('config: file valid v2 terbaca apa adanya', () => {

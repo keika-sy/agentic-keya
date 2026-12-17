@@ -32,13 +32,13 @@ File: `~/.keya/config.json` — format v2 (multi-provider):
 
 ```json
 {
-  "activeProvider": "9router",
+  "activeProvider": "utama",
   "theme": "default",
   "providers": {
-    "9router": {
-      "baseURL": "https://9router.example.com/v1",
+    "utama": {
+      "baseURL": "https://api.example.com/v1",
       "apiKey": "ISI_KEY_KAMU",
-      "model": "oc/deepseek-v4.1-flash-free"
+      "model": "nama-model"
     }
   }
 }
@@ -48,16 +48,16 @@ File: `~/.keya/config.json` — format v2 (multi-provider):
 (bisa juga diganti dari REPL lewat `/theme`, tersimpan otomatis).
 
 Config lama format flat (`{baseURL, apiKey, model}`) **dimigrasi otomatis** saat
-pertama dibaca: jadi provider bernama `default` (atau `9router` bila baseURL-nya
-mengandung "9router"), file lama dibackup ke `config.json.bak`.
+pertama dibaca: jadi provider bernama `default`, file lama dibackup ke
+`config.json.bak`.
 
 Override tanpa edit file, lewat env (prioritas tertinggi):
 
 ```sh
-export KEYA_PROVIDER=9router
-export KEYA_BASE_URL=http://127.0.0.1:20128/v1
+export KEYA_PROVIDER=utama
+export KEYA_BASE_URL=https://api.example.com/v1
 export KEYA_API_KEY=xxxx
-export KEYA_MODEL=cpa/kilo-auto/free
+export KEYA_MODEL=nama-model
 ```
 
 Cek semua provider (apiKey ter-mask): `keya config`
@@ -69,25 +69,26 @@ Provider apa pun yang OpenAI-compatible bisa ditambah, tanpa edit JSON manual:
 ```sh
 keya provider                 # MENU interaktif provider (panah ↑↓, lihat di bawah)
 keya provider list            # list provider, yang aktif ditandai *
-keya provider add             # wizard interaktif panah/filter (ada preset baseURL)
-keya provider use nulla       # jadikan aktif (tanpa nama: pilih pakai panah ↑↓)
-keya provider rename 6 bansos # ganti nama provider (yang aktif ikut pindah)
-keya provider remove nulla    # hapus (yang aktif butuh --force; tanpa nama: panah + konfirmasi)
+keya provider add             # wizard interaktif: nama → baseURL → apiKey → model
+keya provider use utama       # jadikan aktif (tanpa nama: pilih pakai panah ↑↓)
+keya provider rename lama baru # ganti nama provider (yang aktif ikut pindah)
+keya provider remove utama    # hapus (yang aktif butuh --force; tanpa nama: panah + konfirmasi)
 ```
 
 Non-interaktif (buat scripting):
 
 ```sh
-keya provider add --name nulla --base-url https://nulla.us.ci/v1 \
-  --api-key ISI_KEY --model event/deepseek-v4.1-flash-uncensored
-keya provider add --name lokal --base-url http://127.0.0.1:20128/v1 \
-  --api-key ISI_KEY --model cpa/kilo-auto/free
+keya provider add --name utama --base-url https://api.example.com/v1 \
+  --api-key ISI_KEY --model nama-model
+keya provider add --name lokal --base-url http://127.0.0.1:11434/v1 \
+  --api-key ISI_KEY --model nama-model-lokal
 ```
 
-Wizard `provider add` urutannya: **(1) Nama provider, (2) pilih preset,
-(3) baseURL, (4) apiKey, (5) model** — lalu ringkasan 3 baris sebelum disimpan.
-Preset baseURL: 9Router publik, 9Router lokal, Nulla, OpenRouter, Ollama, atau
-Manual — preset cuma prefill, tetap bisa diedit. **Input apiKey tersembunyi**
+Wizard `provider add` urutannya: **(1) Nama provider, (2) baseURL,
+(3) apiKey, (4) model** — lalu ringkasan sebelum disimpan. baseURL langsung
+ketik alamat endpoint OpenAI-compatible, mis. `https://api.example.com/v1`
+atau `http://127.0.0.1:11434/v1` untuk layanan lokal; URL harus `http://`
+atau `https://` yang valid. **Input apiKey tersembunyi**
 (di terminal cuma muncul `•` per karakter; karakter asli tidak pernah tampil).
 
 **Menu provider (v0.14.0)** — `keya provider` tanpa subcommand di terminal
@@ -106,6 +107,15 @@ subcommand seperti biasa.
 Di REPL: `/provider` untuk list, `/provider <nama>` untuk ganti provider aktif
 (model ikut provider itu), `/model <nama>` tetap bisa override model sesi itu.
 `/provider` dan `/model` **tanpa nama** membuka picker bernomor (lihat bawah).
+
+## Wizard Provider Tanpa Preset v0.16.1
+
+Wizard `provider add` tidak lagi menampilkan pilihan preset. Sesudah nama
+provider, **baseURL langsung diisi** sebagai alamat endpoint
+OpenAI-compatible, mis. `https://api.example.com/v1`. Berlaku di wizard
+interaktif TTY, wizard teks non-TTY, dan menu `keya provider`. URL harus
+`http://` atau `https://` yang valid; isian salah ditolak dengan pesan
+jelas dan bisa diperbaiki di prompt yang sama.
 
 ## Render Markdown v0.16.0
 
@@ -178,7 +188,7 @@ keya                                   # REPL interaktif (tampilan simpel — de
 keya run "tambah fungsi halo di app.js dan tes" --yolo
 keya models                            # list model dari provider
 keya --plan                            # REPL read-only
-keya --model cpa/kilo-auto/free        # override model
+keya --model nama-model                # override model
 keya --dashboard                       # dashboard TUI full-screen (opsional)
 keya --simple                          # diterima, no-op (simpel memang default sekarang)
 ```
@@ -221,8 +231,8 @@ keya --simple                          # diterima, no-op (simpel memang default 
 
 ## Perapihan v0.5.1 "Rapih"
 
-- Wizard `provider add` dibalik urutannya (nama dulu, baru preset) + input
-  apiKey tersembunyi + ringkasan sebelum simpan; tambah `provider rename`.
+- Wizard `provider add`: nama dulu, lalu baseURL langsung + input apiKey
+  tersembunyi + ringkasan sebelum simpan; tambah `provider rename`.
 - Header: folder home tampil sebagai `~` / `~/project` (bukan path penuh).
 - Baris tool tidak pernah menampilkan `{}` kosong — `list_dir` tanpa path
   tampil sebagai `list_dir .`, tool tanpa argumen tampil tanpa kurung.
@@ -273,7 +283,7 @@ tetap tampil di output pipa/non-TTY dan bila `KEYA_NO_BAR=1`.)
 > mengalir — sesudah header startup dan sesudah tiap giliran:
 >
 > ```
-> bansos · deepseek-v4.1-flash-1017 · mode=ask · sesi 8 pesan · total 24.247 tokens
+> utama · nama-model · mode=ask · sesi 8 pesan · total 24.247 tokens
 > ```
 >
 > Deteksinya otomatis (env `TERMUX_VERSION`, `PREFIX` mengandung
@@ -287,7 +297,7 @@ Di mode simpel pada terminal interaktif (TTY) non-Termux, baris terakhir layar m
 baris 1..(tinggi-1), status bar selalu terlihat di baris paling bawah:
 
 ```
-9router · cpa/kilo-auto/free        mode=ask · sesi 6 pesan · total 14.614 tokens
+utama · nama-model                  mode=ask · sesi 6 pesan · total 14.614 tokens
 ```
 
 - Kiri: `provider · model` (bold terang di atas latar redup; tema `mono`
@@ -505,9 +515,9 @@ berlabel `provider` konsisten dengan tampilan v0.12.0:
 
 - **Nama provider**: ketik biasa (kosong ditolak); nama yang sudah ada
   ditanya dulu mau ditimpa atau batal.
-- **Preset baseURL**: pilih pakai **panah ↑↓** (atau `j`/`k`) + Enter —
-  baseURL tiap preset terlihat di barisnya. baseURL hasil preset tetap
-  bisa diedit sebelum lanjut.
+- **baseURL**: langsung ketik alamat endpoint, mis.
+  `https://api.example.com/v1`. URL tidak valid atau skema selain
+  `http://`/`https://` ditolak dengan pesan jelas, prompt tetap lanjut.
 - **apiKey**: input tersembunyi, tampil `•` per karakter, ringkasannya
   `*** (ter-set)` — karakter asli tidak pernah tampil di layar.
 - **Model**: pilih ambil daftar dari provider atau ketik manual. Daftar
@@ -530,8 +540,8 @@ berlabel `provider` konsisten dengan tampilan v0.12.0:
   sebelumnya (antrean input REPL tidak disentuh).
 
 **Fallback non-TTY**: pipa, redirect, atau `TERM=dumb` memakai wizard
-teks lama persis (prompt berurutan, preset angka 1-6) — scripting tidak
-berubah. `NO_COLOR` tetap interaktif, hanya tanpa warna/kotak.
+teks berurutan dengan urutan yang sama: nama → baseURL → apiKey → model.
+`NO_COLOR` tetap interaktif, hanya tanpa warna/kotak.
 
 ## Tools
 

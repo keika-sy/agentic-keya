@@ -36,10 +36,10 @@ const DOWN = '\x1b[B', UP = '\x1b[A', ENTER = '\r', ESC = '\x1b', CTRLC = '\x03'
 
 test('selectList: panah bawah/atas + Enter memilih; j/k juga jalan', async () => {
   const { session, send } = fakeIO();
-  const p = session.selectList({ title: 'Preset', items: ['a', 'b', 'c'] });
+  const p = session.selectList({ title: 'Pilihan', items: ['a', 'b', 'c'] });
   send(DOWN, DOWN, UP, ENTER);
   assert.strictEqual(await p, 'b');
-  const p2 = session.selectList({ title: 'Preset', items: ['a', 'b', 'c'] });
+  const p2 = session.selectList({ title: 'Pilihan', items: ['a', 'b', 'c'] });
   send('j', 'j', 'k', ENTER);
   assert.strictEqual(await p2, 'b');
   session.close();
@@ -69,7 +69,7 @@ test('selectList: daftar 71 item = jendela scroll + indikator posisi', async () 
 
 test('selectList: Esc membatalkan + raw mode dipulihkan + kursor tampil', async () => {
   const { session, send, input, output } = fakeIO();
-  const p = session.selectList({ title: 'Preset', items: ['a', 'b'] });
+  const p = session.selectList({ title: 'Pilihan', items: ['a', 'b'] });
   send(ESC);
   await assert.rejects(p, (e) => e instanceof CancelError && e.ctrlC === false);
   session.close();
@@ -79,7 +79,7 @@ test('selectList: Esc membatalkan + raw mode dipulihkan + kursor tampil', async 
 
 test('selectList: Ctrl+C membatalkan dengan ctrlC=true', async () => {
   const { session, send, input } = fakeIO();
-  const p = session.selectList({ title: 'Preset', items: ['a', 'b'] });
+  const p = session.selectList({ title: 'Pilihan', items: ['a', 'b'] });
   send(CTRLC);
   await assert.rejects(p, (e) => e instanceof CancelError && e.ctrlC === true);
   session.close();
@@ -88,36 +88,36 @@ test('selectList: Ctrl+C membatalkan dengan ctrlC=true', async () => {
 
 test('filterSelect: ketik menyaring live, panah + Enter memilih hasil', async () => {
   const { session, send } = fakeIO();
-  const p = session.filterSelect({ title: 'Pilih model', items: ['gpt-5', 'deepseek-v4', 'deepseek-r1', 'glm-5'] });
-  send('d', 'e', 'e', 'p', DOWN, ENTER);
-  assert.strictEqual(await p, 'deepseek-r1');
+  const p = session.filterSelect({ title: 'Pilih model', items: ['model-a', 'model-beta', 'model-gamma', 'model-delta'] });
+  send('gamma', ENTER);
+  assert.strictEqual(await p, 'model-gamma');
   session.close();
 });
 
 test('filterSelect: hasil kosong + Enter = teks filter jadi nilai manual', async () => {
   const { session, send } = fakeIO();
-  const p = session.filterSelect({ title: 'Pilih model', items: ['gpt-5', 'glm-5'] });
-  send('n', 'o', 'u', 's', 'e', 'C', 'M', ENTER);
-  assert.strictEqual(await p, 'nouseCM');
+  const p = session.filterSelect({ title: 'Pilih model', items: ['model-a', 'model-b'] });
+  send('model-manual', ENTER);
+  assert.strictEqual(await p, 'model-manual');
   session.close();
 });
 
 test('filterSelect: backspace melonggarkan filter lagi', async () => {
   const { session, send } = fakeIO();
-  const p = session.filterSelect({ title: 'Pilih model', items: ['gpt-5', 'glm-5'] });
-  send('g', 'p', 'x', '\x7f', ENTER); // "gpx" kosong -> backspace -> "gp" cocok gpt-5
-  assert.strictEqual(await p, 'gpt-5');
+  const p = session.filterSelect({ title: 'Pilih model', items: ['model-a', 'model-b'] });
+  send('model-ax', '\x7f', ENTER); // hasil kosong -> backspace -> cocok model-a
+  assert.strictEqual(await p, 'model-a');
   session.close();
 });
 
 test('textInput: ketik + backspace + panah kiri sisip di tengah', async () => {
   const { session, send } = fakeIO();
   const p = session.textInput({ label: 'Nama' });
-  send('n', 'o', 'u', 'x', '\x7f', 's', 'e', ENTER);
-  assert.strictEqual(await p, 'nouse');
-  const p2 = session.textInput({ label: 'Nama', initial: 'nuse' });
-  send('\x1b[D', '\x1b[D', '\x1b[D', 'o', ENTER); // sisip 'o' sesudah n
-  assert.strictEqual(await p2, 'nouse');
+  send('provider-contox', '\x7f', 'h', ENTER);
+  assert.strictEqual(await p, 'provider-contoh');
+  const p2 = session.textInput({ label: 'Nama', initial: 'provider-ontoh' });
+  send('\x1b[D', '\x1b[D', '\x1b[D', '\x1b[D', '\x1b[D', 'c', ENTER); // sisip 'c' sebelum ontoh
+  assert.strictEqual(await p2, 'provider-contoh');
   session.close();
 });
 
@@ -153,43 +153,70 @@ test('interactiveEnabled: hanya TTY dua sisi + TERM bukan dumb', () => {
 
 // Wizard end-to-end dengan tombol terskrip dalam SATU kiriman (antrean
 // tombol sesi harus menyalurkan sisa ketikan ke langkah berikutnya).
-test('wizard interaktif e2e: nama→preset panah→baseURL→key→fetch→filter→simpan', async () => {
+test('wizard interaktif e2e: nama→baseURL langsung→key→fetch→filter→simpan, tanpa preset', async () => {
   const { session, send, output } = fakeIO();
   const store = { activeProvider: null, providers: {}, theme: 'default' };
   const fetchModels = async ({ baseURL, apiKey }) => {
-    assert.strictEqual(baseURL, 'http://127.0.0.1:20128/v1');
+    assert.strictEqual(baseURL, 'https://api.example.com/v1');
     assert.strictEqual(apiKey, 'kunci-123');
-    return ['cpa/kilo-auto/free', 'oc/deepseek-v4.1-flash-free', 'mvy/glm-5.3-flash'];
+    return ['model-alpha', 'model-beta', 'model-gamma'];
   };
   const p = providerAddInteractive(store, {}, { session, fetchModels, log: () => {} });
   send(
-    'nouse', ENTER,          // nama
-    DOWN, ENTER,             // preset: 9Router lokal
-    ENTER,                   // baseURL pakai preset
-    'kunci-123', ENTER,      // apiKey mask
-    ENTER,                   // Model: ambil daftar dari provider
+    'provider-contoh', ENTER,       // nama
+    'https://api.example.com/v1', ENTER, // baseURL langsung diisi
+    'kunci-123', ENTER,             // apiKey mask
+    ENTER,                          // Model: ambil daftar dari provider
   );
   // fetch async: tunggu filterSelect aktif sebelum kirim filter
   await new Promise(r => setTimeout(r, 20));
-  send('deepseek', ENTER,    // filter -> oc/deepseek-v4.1-flash-free
-    ENTER);                  // Ringkasan: Simpan
+  send('beta', ENTER,               // filter -> model-beta
+    ENTER);                         // Ringkasan: Simpan
   const hasil = await p;
   session.close();
   assert.deepStrictEqual(hasil, {
-    name: 'nouse',
-    baseURL: 'http://127.0.0.1:20128/v1',
+    name: 'provider-contoh',
+    baseURL: 'https://api.example.com/v1',
     apiKey: 'kunci-123',
-    model: 'oc/deepseek-v4.1-flash-free',
-    fetchedModels: ['cpa/kilo-auto/free', 'oc/deepseek-v4.1-flash-free', 'mvy/glm-5.3-flash'],
+    model: 'model-beta',
+    fetchedModels: ['model-alpha', 'model-beta', 'model-gamma'],
   });
   assert.ok(!output.text().includes('kunci-123'), 'apiKey tidak tampil di layar wizard');
+  assert.ok(!/preset/i.test(output.text()), 'langkah preset tidak tampil');
+});
+
+test('wizard interaktif: baseURL tidak valid ditolak, lalu URL valid diterima', async () => {
+  const { session, send, output } = fakeIO();
+  const store = { activeProvider: null, providers: {}, theme: 'default' };
+  const p = providerAddInteractive(store, {}, { session, fetchModels: async () => [], log: () => {} });
+  send(
+    'provider-contoh', ENTER,
+    'bukan-url', ENTER,              // ditolak dengan pesan validasi
+    '\x15',                          // Ctrl+U: bersihkan isian salah
+    'ftp://api.example.com/v1', ENTER, // skema selain http/https juga ditolak
+    '\x15',
+    'https://api.example.com/v1', ENTER,
+    ENTER,                           // apiKey kosong
+    DOWN, ENTER,                     // model manual
+    'model-contoh', ENTER,
+    ENTER,                           // Simpan
+  );
+  const hasil = await p;
+  session.close();
+  assert.strictEqual(hasil.baseURL, 'https://api.example.com/v1');
+  assert.ok(output.text().includes('baseURL harus URL http:// atau https:// yang valid'), output.text());
+  assert.ok(!/preset/i.test(output.text()), 'langkah preset tidak tampil');
 });
 
 test('wizard interaktif: nama sudah ada -> pilih tidak = batal, tidak ada nilai', async () => {
   const { session, send } = fakeIO();
-  const store = { activeProvider: 'nouse', providers: { nouse: { baseURL: 'x', apiKey: '', model: 'm' } }, theme: 'default' };
+  const store = {
+    activeProvider: 'provider-contoh',
+    providers: { 'provider-contoh': { baseURL: 'https://api.example.com/v1', apiKey: '', model: 'model-contoh' } },
+    theme: 'default',
+  };
   const p = providerAddInteractive(store, {}, { session, fetchModels: async () => [], log: () => {} });
-  send('nouse', ENTER, ENTER); // nama sama -> "Tidak, batalkan" (default)
+  send('provider-contoh', ENTER, ENTER); // nama sama -> "Tidak, batalkan" (default)
   assert.deepStrictEqual(await p, { cancelled: true });
   session.close();
 });
@@ -200,19 +227,19 @@ test('wizard interaktif: fetch gagal -> manual; Ubah model mengulang langkah mod
   const fetchModels = async () => { throw new Error('HTTP 401'); };
   const logs = [];
   const p = providerAddInteractive(store, {}, { session, fetchModels, log: (s) => logs.push(ui.strip(s)) });
-  send('bansos', ENTER, DOWN, DOWN, DOWN, DOWN, DOWN, ENTER, // preset Manual
-    'https://bansos.gratis/v1', ENTER, ENTER, // baseURL manual, apiKey kosong
+  send('provider-lain', ENTER,
+    'https://api.example.net/v1', ENTER, ENTER, // baseURL langsung, apiKey kosong
     ENTER); // ambil daftar -> gagal
   await new Promise(r => setTimeout(r, 20));
   send('model-salah', ENTER,   // manual (sesudah fetch gagal)
     DOWN, ENTER,               // Ringkasan: Ubah model
     DOWN, ENTER,               // Model: ketik manual
-    'deepseek-v4.1-flash-1017', ENTER,
+    'model-benar', ENTER,
     ENTER);                    // Simpan
   const hasil = await p;
   session.close();
-  assert.strictEqual(hasil.model, 'deepseek-v4.1-flash-1017');
-  assert.strictEqual(hasil.baseURL, 'https://bansos.gratis/v1');
+  assert.strictEqual(hasil.model, 'model-benar');
+  assert.strictEqual(hasil.baseURL, 'https://api.example.net/v1');
   assert.strictEqual(hasil.fetchedModels, null);
   assert.ok(logs.some(l => l.includes('Gagal ambil model: HTTP 401')));
 });
@@ -221,24 +248,27 @@ test('wizard interaktif: Ctrl+C di tengah melempar CancelError, store utuh', asy
   const { session, send } = fakeIO();
   const store = { activeProvider: null, providers: {}, theme: 'default' };
   const p = providerAddInteractive(store, {}, { session, fetchModels: async () => [], log: () => {} });
-  send('nouse', ENTER, CTRLC); // batal di langkah preset
+  send('provider-contoh', ENTER, CTRLC); // batal di langkah baseURL
   await assert.rejects(p, (e) => e instanceof CancelError && e.ctrlC === true);
   session.close();
   assert.deepStrictEqual(store.providers, {});
 });
 
-// Non-TTY: wizard teks lama persis (pipa stdin), config tersimpan 0600.
-test('pipa: wizard teks lama tetap jalan (provider add via stdin)', () => {
+// Non-TTY: wizard teks langsung isi baseURL (pipa stdin), config 0600.
+test('pipa: wizard teks tanpa preset + baseURL invalid ditolak lalu diperbaiki', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'keya-wiz-'));
-  const input = ['pipaprovider', '6', 'https://contoh.test/v1', 'kunci-pipa', 'n', 'model-pipa', ''].join('\n');
+  const input = ['pipaprovider', 'bukan-url', 'https://api.example.com/v1', 'kunci-pipa', 'n', 'model-pipa', ''].join('\n');
   const out = execFileSync(process.execPath, [path.join(__dirname, '..', 'bin', 'keya.js'), 'provider', 'add'], {
     input, env: { ...process.env, HOME: home }, encoding: 'utf8',
   });
   assert.ok(out.includes('Nama provider:'), out);
-  assert.ok(out.includes('Pilih preset (1-6):'), out);
+  assert.ok(out.includes('baseURL (mis. https://api.example.com/v1):'), out);
+  assert.ok(out.includes('baseURL harus URL http:// atau https:// yang valid'), out);
+  assert.ok(!/preset/i.test(out), out);
   assert.ok(out.includes('Provider "pipaprovider" tersimpan'), out);
   const cfgPath = path.join(home, '.keya', 'config.json');
   const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+  assert.strictEqual(cfg.providers.pipaprovider.baseURL, 'https://api.example.com/v1');
   assert.strictEqual(cfg.providers.pipaprovider.model, 'model-pipa');
   assert.strictEqual(cfg.providers.pipaprovider.apiKey, 'kunci-pipa');
   assert.strictEqual(fs.statSync(cfgPath).mode & 0o777, 0o600);
