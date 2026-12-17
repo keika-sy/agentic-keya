@@ -780,15 +780,23 @@ async function repl(cfg, flags, cwd) {
   gate.ask = summary => new Promise(resolve => {
     const lines = String(summary).split('\n');
     const first = lines[0].replace(/^(\w+): /, '$1 — ');
+    // Mode kotak (v0.13.1): kotak izin dicetak TERBUKA (tanpa border
+    // bawah), prompt rl.question hidup di dalam kotak itu, dan sesudah
+    // dijawab baris prompt ditimpa ringkasan ✓/✗ lalu kotak ditutup —
+    // tidak ada baris giliran yang bocor ke tepi kiri di luar border.
+    // Interaksi tetap ketik y/n/a + Enter lewat rl.question (bukan raw
+    // mode) demi antrean REPL T3.
+    let boxCtx = null; // { nested, innerW, prompt }
     if (boxOn()) {
       // Kotak pertanyaan "? keya bertanya": isi = ringkasan tool + diff
       // preview (batas 200 baris + peringatan terpotong dari summarize()).
       // Bila kotak keya sedang terbuka, kotak izin nested di dalamnya
       // supaya satu giliran tetap satu kotak keya.
-      if (activeRenderer && activeRenderer.box && activeRenderer._boxOpen) {
-        const innerW = Math.max(24, ui.boxWidth(process.stdout) - 4);
-        activeRenderer._writeContent(ui.permissionBox(summary, innerW) + '\n');
-      } else console.log(ui.permissionBox(summary, ui.boxWidth(process.stdout)));
+      const nested = !!(activeRenderer && activeRenderer.box && activeRenderer._boxOpen);
+      const innerW = nested ? Math.max(24, ui.boxWidth(process.stdout) - 4) : ui.boxWidth(process.stdout);
+      if (nested) activeRenderer._writeContent(ui.permissionBox(summary, innerW, { open: true }) + '\n');
+      else console.log(ui.permissionBox(summary, innerW, { open: true }));
+      boxCtx = { nested, innerW, prompt: ui.permissionPrompt(innerW, nested) };
     } else {
       console.log('\n' + C.yellow('⚠ izin: ' + first));
       for (const l of lines.slice(1)) {
@@ -798,10 +806,25 @@ async function repl(cfg, flags, cwd) {
       }
     }
     questionPending = true;
-    rl.question('[y]a/[n]o/[a]uto > ', a => {
+    rl.question(boxCtx ? boxCtx.prompt : 'Izinkan? [y] ya · [n] tidak · [a] auto › ', a => {
       questionPending = false;
       a = a.trim().toLowerCase();
-      resolve(a === 'a' ? 'a' : a === 'y' || a === 'ya' ? 'y' : 'n');
+      const ans = a === 'a' ? 'a' : a === 'y' || a === 'ya' ? 'y' : 'n';
+      if (boxCtx) {
+        // Kursor ada di baris sesudah prompt (Enter readline). Naik ke
+        // baris prompt, bersihkan, tulis ringkasan + border bawah kotak
+        // izin — prompt mentah tidak tertinggal di scrollback.
+        const cols = process.stdout.columns || 80;
+        const rows = Math.max(1, Math.ceil((ui.visLen(boxCtx.prompt) + a.length + 1) / cols));
+        let seq = `\x1b[${rows}A`;
+        for (let i = 0; i < rows; i++) seq += '\r\x1b[K' + (i < rows - 1 ? '\x1b[1B' : '');
+        if (rows > 1) seq += `\x1b[${rows - 1}A`;
+        process.stdout.write(seq + '\r');
+        const tail = ui.permissionResultLine(ans, boxCtx.innerW) + '\n' + ui.boxBottom(boxCtx.innerW, { borderColor: C.yellow }) + '\n';
+        if (boxCtx.nested && activeRenderer && activeRenderer._boxOpen) activeRenderer._writeContent(tail);
+        else process.stdout.write(tail);
+      }
+      resolve(ans);
     });
   });
 

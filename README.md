@@ -401,6 +401,24 @@ membulat** berlabel di border atas — lebar mengikuti terminal, maks 100 kolom:
   giliran: baris berikutnya mengikuti lebar baru.
 
 
+## Rapihan Izin + Tree (v0.13.1)
+
+Segmen izin di tengah giliran sekarang serapi teks jawaban akhir — satu
+kotak `keya` dengan border kontinu dari buka sampai tutup:
+
+- **Prompt izin di dalam kotak** `? keya bertanya` (nested di kotak keya),
+  label bersih `Izinkan? [y] ya · [n] tidak · [a] auto ›`. Sesudah
+  dijawab, baris prompt ditimpa ringkasan `✓ diizinkan` / `✗ ditolak` /
+  `✓ auto — izin berikutnya otomatis`, lalu kotak izin ditutup. Tidak ada
+  lagi baris `[y]a/[n]o/[a]uto >` yang bocor ke tepi kiri di luar border.
+  Interaksi tetap ketik `y`/`n`/`a` + Enter.
+- **Anak tree menjorok sejajar di bawah nama tool**, dan ringkasan
+  panjang dipotong di batas kata (token panjang di kotak izin putus
+  sesudah pemisah alami `-`/`/`/`_`/`.`), tidak lagi terbelah di tengah
+  suku kata.
+- Fallback `KEYA_NO_BOX=1`/pipa/sempit tetap tampilan lama, dengan label
+  prompt izin yang sama bersihnya.
+
 ## Wizard Provider Interaktif (v0.13.0)
 
 Di terminal (TTY), `keya provider add` sekarang **interaktif penuh** —

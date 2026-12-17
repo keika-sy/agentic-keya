@@ -159,7 +159,7 @@ test('pipa non-TTY: nol karakter kotak, footer lama tetap', async () => {
   const r = await mockTurn(out, { env: {} });
   assert.strictEqual(r.box, false);
   const text = out.text();
-  assert.ok(!/[╭╰│]/.test(text.replace(/│ {2}└─/g, '')), text);
+  assert.ok(!/[╭╰│]/.test(text.replace(/│ {4}└─/g, '')), text);
   assert.ok(text.includes('keya ❯ Siap, aku kerjakan.'));
   assert.ok(text.includes('prov · model-x · 42 tokens'));
 });
@@ -176,4 +176,62 @@ test('status: format keya · model · fase; info sesi/token tetap', () => {
   bar.info.phase = null;
   const idle = bar._plainLine().text;
   assert.ok(idle.includes('prov · mode=ask · sesi 4 pesan · total 1.234 tokens'), idle);
+});
+
+test('izin v0.13.1: kotak terbuka + prompt di dalam + ringkasan jawaban, nol baris bocor', async () => {
+  const out = fakeOut(70);
+  const r = new LinearRenderer(out, null, { env: {} });
+  r.setStatus('berpikir');
+  r.beginResponse();
+  r.text('Siap.\n');
+  r.endResponse();
+  // Segmen izin persis seperti gate.ask mode kotak nested: kotak terbuka,
+  // (prompt rl.question hidup di baris berikutnya di dalam kotak), lalu
+  // ringkasan jawaban + border bawah.
+  const innerW = 70 - 4;
+  r._writeContent(ui.permissionBox('bash: echo halo\n+ baris diff', innerW, { open: true }) + '\n');
+  const prompt = ui.strip(ui.permissionPrompt(innerW, true));
+  assert.strictEqual(prompt, '│ │ Izinkan? [y] ya · [n] tidak · [a] auto › ');
+  r._writeContent(ui.permissionResultLine('y', innerW) + '\n' + ui.boxBottom(innerW, { borderColor: ui.C.yellow }) + '\n');
+  r.toolStart('bash', { command: 'echo halo' }, {});
+  r.toolResult('bash', 'halo', false, { command: 'echo halo' }, {});
+  r.beginResponse();
+  r.text('Beres.\n');
+  r.endResponse();
+  await r.usage({ total_tokens: 10 }, { provider: 'prov', model: 'model-x' }, { messageCount: 4, sessionTotal: 10, steps: 2, durationMs: 1000 });
+  const lines = out.text().split('\n').filter(Boolean);
+  const iTop = lines.findIndex(l => /^╭─ keya ─+╮$/.test(l));
+  const iBot = lines.findIndex(l => /^╰─+╯$/.test(l));
+  assert.ok(iTop >= 0 && iBot > iTop, out.text());
+  // Setiap baris di dalam kotak keya berbordir kiri+kanan — tidak ada
+  // baris segmen izin/tree yang bocor ke tepi kiri.
+  for (const l of lines.slice(iTop + 1, iBot)) {
+    assert.ok(l.startsWith('│') && l.endsWith('│'), 'baris bocor: ' + JSON.stringify(l));
+    assert.strictEqual(ui.visLen(l), 70, l);
+  }
+  assert.ok(lines.some(l => l.includes('│ ╭─ ? keya bertanya')), out.text());
+  assert.ok(lines.some(l => l.includes('│ │ ✓ diizinkan')), out.text());
+  assert.ok(lines.some(l => /│ {6}└─ halo/.test(l)), out.text()); // anak tree menjorok di bawah nama tool
+  assert.ok(!out.text().includes('[y]a/[n]o/[a]uto'), out.text());
+});
+
+test('izin v0.13.1: prompt sempit pakai label pendek; ringkasan n/a benar', () => {
+  assert.strictEqual(ui.strip(ui.permissionPrompt(44, true)), '│ │ Izinkan? [y]/[n]/[a] › ');
+  assert.strictEqual(ui.strip(ui.permissionPrompt(66, false)), '│ Izinkan? [y] ya · [n] tidak · [a] auto › ');
+  const n = ui.strip(ui.permissionResultLine('n', 50));
+  assert.ok(n.startsWith('│ ✗ ditolak') && n.endsWith('│') && ui.visLen(n) === 50, n);
+  const a = ui.strip(ui.permissionResultLine('a', 50));
+  assert.ok(a.includes('✓ auto — izin berikutnya otomatis') && ui.visLen(a) === 50, a);
+  // Kotak terbuka: tidak ada border bawah, lebar tepat.
+  const open = ui.strip(ui.permissionBox('bash: ls', 50, { open: true })).split('\n');
+  assert.ok(!open.some(l => l.startsWith('╰')), open.join('\n'));
+  for (const l of open) assert.strictEqual(ui.visLen(l), 50, l);
+});
+
+test('wrap: token panjang putus sesudah pemisah alami, bukan tengah suku kata', () => {
+  const lines = ui.wrapStyled('echo halo-dunia-ini-output-yang-cukup-panjang-untuk-dipotong', 30);
+  assert.ok(lines.length > 1);
+  for (const l of lines) assert.ok(ui.visLen(l) <= 30, l);
+  assert.ok(lines.some(l => l.endsWith('-')), lines.join(' / '));
+  assert.strictEqual(lines.join('').replace(/ /g, ''), 'echohalo-dunia-ini-output-yang-cukup-panjang-untuk-dipotong');
 });

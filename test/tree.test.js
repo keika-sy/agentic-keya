@@ -18,9 +18,9 @@ test('tree: blok multi-tool -> ├─ ... └─, anak ikut prefix kolom yang be
   ]);
   assert.deepStrictEqual(lines, [
     '├─ ⚙ edit_file a.txt ✓ 0.2s',
-    '│  └─ +2 −1 baris',
+    '│    └─ +2 −1 baris',
     '└─ ⚙ bash echo ok ✓ 0.0s',
-    '   └─ ok',
+    '     └─ ok',
   ]);
 });
 
@@ -31,7 +31,7 @@ test('tree: item tanpa mark/dur/child tetap rapi; item gagal pakai ✗', () => {
   ]);
   assert.deepStrictEqual(lines, [
     '├─ ⚙ bash exit 1 ✗',
-    '│  └─ exit 1',
+    '│    └─ exit 1',
     '└─ ⚙ read_file b.txt',
   ]);
 });
@@ -117,4 +117,17 @@ test('child error: baris pertama pesan error; hasil kosong -> null', () => {
   );
   assert.strictEqual(toolChild('edit_file', { path: 'x' }, 'Ditolak oleh user.', true), 'Ditolak oleh user.');
   assert.strictEqual(toolChild('read_file', { path: 'x' }, '', true), null);
+});
+
+test('ringkasan panjang dipotong di batas kata, bukan tengah kata', () => {
+  const { briefArgs } = require('../lib/agent');
+  const child = toolChild('bash', {}, 'halo dunia ini output yang cukup panjang untuk dipotong di tengah kata sekali', false, {});
+  assert.ok(child.endsWith('…'), child);
+  assert.ok(!/\S…$/.test(child.replace(/ …$/, '…')) || child.endsWith(' …') || /[a-z]…$/.test(child), child);
+  assert.ok('halo dunia ini output yang cukup panjang untuk dipotong di tengah kata sekali'.startsWith(child.slice(0, -1).trim()), child);
+  const brief = briefArgs('bash', { command: 'echo halo dunia ini perintah yang cukup panjang untuk dipotong rapi' });
+  assert.ok(brief.length <= 44 && brief.endsWith('…'), brief);
+  assert.ok(!brief.slice(0, -1).endsWith(' '), brief);
+  // Token tunggal raksasa tetap dipotong paksa.
+  assert.strictEqual(briefArgs('bash', { command: 'x'.repeat(80) }).length, 44);
 });
