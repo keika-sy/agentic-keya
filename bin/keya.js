@@ -12,6 +12,8 @@ const { copyText } = require('../lib/clipboard');
 const { notify, notifyEnabled } = require('../lib/notify');
 const ui = require('../lib/ui');
 const { C } = ui;
+const { PromptSession, CancelError, interactiveEnabled } = require('../lib/prompt');
+const { PRESETS, providerAddInteractive, pickProviderInteractive, promptFrame } = require('../lib/provider-wizard');
 const { Tui } = require('../lib/tui');
 
 const VERSION = require('../package.json').version;
@@ -24,10 +26,10 @@ Pakai:
   keya models                 List model dari provider aktif
   keya config                 Tampilkan semua provider (apiKey ter-mask)
   keya provider               List provider (aktif ditandai *)
-  keya provider add           Tambah provider (wizard / flag --name --base-url --api-key --model)
-  keya provider use <nama>    Jadikan provider aktif
+  keya provider add           Tambah provider (wizard interaktif panah/filter di TTY; flag --name --base-url --api-key --model untuk non-interaktif)
+  keya provider use [nama]    Jadikan provider aktif (tanpa nama: pilih pakai panah ↑↓)
   keya provider rename <lama> <baru>  Ganti nama provider
-  keya provider remove <nama> Hapus provider (--force untuk yang aktif)
+  keya provider remove [nama] Hapus provider (--force untuk yang aktif; tanpa nama: pilih pakai panah ↑↓ + konfirmasi)
   keya --help                 Bantuan ini
   keya --version              Versi
 
@@ -73,14 +75,6 @@ function slashHelpText() {
   return SLASH_HELP.map(([c, d]) => `  ${c.padEnd(w)}  ${d}`).join('\n');
 }
 
-const PRESETS = [
-  ['9Router publik', 'https://9router.example.com/v1'],
-  ['9Router lokal', 'http://127.0.0.1:20128/v1'],
-  ['Nulla', 'https://nulla.us.ci/v1'],
-  ['OpenRouter', 'https://openrouter.ai/api/v1'],
-  ['Ollama', 'http://127.0.0.1:11434/v1'],
-  ['Manual', ''],
-];
 
 function providersText(store) {
   const names = Object.keys(store.providers);
@@ -192,15 +186,48 @@ async function cmdProvider(args) {
   const store = loadStore();
   if (!sub || sub === 'list') return printProviders(store);
   if (sub === 'use') {
-    const name = args[1];
+    let name = args[1];
+    if (!name && interactiveEnabled() && Object.keys(store.providers).length) {
+      try { ui.setTheme(store.theme);
+      name = await pickProviderInteractive(store, 'Provider aktif'); }
+      catch (e) {
+        if (e instanceof CancelError) { console.log('Dibatalkan.'); process.exitCode = e.ctrlC ? 130 : 1; return; }
+        throw e;
+      }
+    }
     if (!name || !store.providers[name]) { console.error('Provider tidak ditemukan: ' + (name || '')); process.exitCode = 1; return; }
     store.activeProvider = name;
     saveStore(store);
     return console.log('Provider aktif: ' + name);
   }
   if (sub === 'remove') {
-    const name = args[1];
+    let name = args[1];
     const force = args.includes('--force');
+    if (!name && interactiveEnabled() && Object.keys(store.providers).length) {
+      try {
+        ui.setTheme(store.theme);
+        name = await pickProviderInteractive(store, 'Hapus provider');
+        const aktif = name === store.activeProvider;
+        ui.setTheme(store.theme);
+        const session = new PromptSession({ frame: promptFrame('provider') });
+        let yakin;
+        try {
+          yakin = await session.selectList({
+            title: aktif ? `Hapus "${name}"? (sedang aktif)` : `Hapus "${name}"?`,
+            items: [{ label: 'Tidak, batalkan', value: false }, { label: 'Ya, hapus', value: true }],
+          });
+        } finally { session.close(); }
+        if (!yakin) { console.log('Dibatalkan.'); return; }
+        // Konfirmasi interaktif eksplisit = setara --force untuk yang aktif.
+        delete store.providers[name];
+        if (store.activeProvider === name) store.activeProvider = Object.keys(store.providers)[0] || null;
+        saveStore(store);
+        return console.log('Provider dihapus: ' + name);
+      } catch (e) {
+        if (e instanceof CancelError) { console.log('Dibatalkan.'); process.exitCode = e.ctrlC ? 130 : 1; return; }
+        throw e;
+      }
+    }
     if (!name || !store.providers[name]) { console.error('Provider tidak ditemukan: ' + (name || '')); process.exitCode = 1; return; }
     if (name === store.activeProvider && !force) { console.error(`Provider "${name}" sedang aktif — pakai --force untuk menghapus.`); process.exitCode = 1; return; }
     delete store.providers[name];
@@ -227,7 +254,23 @@ async function cmdProvider(args) {
     let apiKey = flagVal(args, '--api-key');
     let model = flagVal(args, '--model');
     let fetchedModels = null; // daftar model hasil fetch wizard (disimpan ke config)
-    if (!name || !baseURL || !model) {
+    if ((!name || !baseURL || !model) && interactiveEnabled()) {
+      // v0.13.0: wizard interaktif penuh di TTY (panah/filter/konfirmasi).
+      let hasil;
+      try {
+        ui.setTheme(store.theme);
+        hasil = await providerAddInteractive(store, { name, baseURL, apiKey, model }, { fetchModels });
+      } catch (e) {
+        if (e instanceof CancelError) {
+          console.log('Dibatalkan — provider tidak disimpan.');
+          process.exitCode = e.ctrlC ? 130 : 1;
+          return;
+        }
+        throw e;
+      }
+      if (!hasil || hasil.cancelled) { console.log('Dibatalkan — provider tidak disimpan.'); return; }
+      ({ name, baseURL, apiKey, model, fetchedModels } = hasil);
+    } else if (!name || !baseURL || !model) {
       // Urutan wizard (v0.5.1): (1) Nama, (2) Preset, (3) baseURL,
       // (4) apiKey TERSEMBUNYI, (5) Model. Dulu preset tampil sebelum nama
       // -> user mengira angka preset adalah nama (provider keburu bernama "6").

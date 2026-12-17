@@ -68,10 +68,10 @@ Provider apa pun yang OpenAI-compatible bisa ditambah, tanpa edit JSON manual:
 
 ```sh
 keya provider                 # list provider, yang aktif ditandai *
-keya provider add             # wizard interaktif (ada preset baseURL)
-keya provider use nulla       # jadikan aktif
+keya provider add             # wizard interaktif panah/filter (ada preset baseURL)
+keya provider use nulla       # jadikan aktif (tanpa nama: pilih pakai panah ↑↓)
 keya provider rename 6 bansos # ganti nama provider (yang aktif ikut pindah)
-keya provider remove nulla    # hapus (yang aktif butuh --force)
+keya provider remove nulla    # hapus (yang aktif butuh --force; tanpa nama: panah + konfirmasi)
 ```
 
 Non-interaktif (buat scripting):
@@ -400,6 +400,43 @@ membulat** berlabel di border atas — lebar mengikuti terminal, maks 100 kolom:
   pipa nol karakter kotak, bersih untuk scripting). Resize di tengah
   giliran: baris berikutnya mengikuti lebar baru.
 
+
+## Wizard Provider Interaktif (v0.13.0)
+
+Di terminal (TTY), `keya provider add` sekarang **interaktif penuh** —
+zero-deps, raw mode + ANSI manual (`lib/prompt.js`), dibungkus kotak
+berlabel `provider` konsisten dengan tampilan v0.12.0:
+
+- **Nama provider**: ketik biasa (kosong ditolak); nama yang sudah ada
+  ditanya dulu mau ditimpa atau batal.
+- **Preset baseURL**: pilih pakai **panah ↑↓** (atau `j`/`k`) + Enter —
+  baseURL tiap preset terlihat di barisnya. baseURL hasil preset tetap
+  bisa diedit sebelum lanjut.
+- **apiKey**: input tersembunyi, tampil `•` per karakter, ringkasannya
+  `*** (ter-set)` — karakter asli tidak pernah tampil di layar.
+- **Model**: pilih ambil daftar dari provider atau ketik manual. Daftar
+  dari provider dibuka sebagai **filter live**: ketik untuk menyaring
+  (substring, tidak peduli huruf besar/kecil), panah ↑↓ + Enter memilih,
+  daftar panjang bergeser sebagai jendela scroll dengan indikator posisi
+  (`21/71`). Kalau tidak ada yang cocok, Enter memakai teks filter
+  sebagai nama model manual. Fetch gagal/kosong = pesan jujur lalu isi
+  manual, tidak pernah crash.
+- **Ringkasan + konfirmasi**: nama, baseURL, model, dan status key
+  ditampilkan sebelum simpan — pilihan **Simpan / Ubah model / Batal**.
+- **Esc** membatalkan di langkah mana pun (tidak ada yang disimpan),
+  **Ctrl+C** keluar dengan exit code 130. Terminal selalu dipulihkan
+  (raw mode mati, kursor tampil lagi).
+- `keya provider use` dan `keya provider remove` **tanpa nama** di TTY
+  membuka daftar provider pakai panah ↑↓ (remove ditambah konfirmasi
+  Ya/Tidak; konfirmasi eksplisit itu setara `--force` untuk provider
+  aktif). Dengan nama, perilakunya persis seperti sebelumnya.
+- Picker `/model` dan `/provider` di dalam REPL tetap bernomor seperti
+  sebelumnya (antrean input REPL tidak disentuh).
+
+**Fallback non-TTY**: pipa, redirect, atau `TERM=dumb` memakai wizard
+teks lama persis (prompt berurutan, preset angka 1-6) — scripting tidak
+berubah. `NO_COLOR` tetap interaktif, hanya tanpa warna/kotak.
+
 ## Tools
 
 | Tool | Fungsi |
@@ -428,6 +465,8 @@ lib/undo.js     Stack undo write/edit per-cwd (~/.keya/undo/)
 lib/atfile.js   Ekspansi @file di prompt
 lib/clipboard.js Penyalinan clipboard (termux/pbcopy/xclip/xsel)
 lib/notify.js   Notifikasi Termux (termux-notification/vibrate) — fire-and-forget
+lib/prompt.js   Prompt interaktif zero-deps (selectList panah, filterSelect, textInput mask)
+lib/provider-wizard.js  Alur wizard provider interaktif di atas lib/prompt.js
 install.sh      Installer Termux
 test/           Test otomatis (node:test, builtin — tetap zero deps)
 ```
