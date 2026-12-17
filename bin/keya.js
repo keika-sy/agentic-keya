@@ -14,6 +14,7 @@ const ui = require('../lib/ui');
 const { C } = ui;
 const { PromptSession, CancelError, interactiveEnabled } = require('../lib/prompt');
 const { PRESETS, providerAddInteractive, pickProviderInteractive, promptFrame } = require('../lib/provider-wizard');
+const { providerMenu } = require('../lib/provider-menu');
 const { Tui } = require('../lib/tui');
 
 const VERSION = require('../package.json').version;
@@ -25,7 +26,7 @@ Pakai:
   keya run "<prompt>"         Sekali jalan (non-interaktif; write/bash butuh --yolo)
   keya models                 List model dari provider aktif
   keya config                 Tampilkan semua provider (apiKey ter-mask)
-  keya provider               List provider (aktif ditandai *)
+  keya provider               Menu interaktif provider (daftar/tambah/pakai/model/hapus/nama/key/tes/segarkan/cari/backup/restore/validasi); non-TTY: list + bantuan subcommand
   keya provider add           Tambah provider (wizard interaktif panah/filter di TTY; flag --name --base-url --api-key --model untuk non-interaktif)
   keya provider use [nama]    Jadikan provider aktif (tanpa nama: pilih pakai panah ↑↓)
   keya provider rename <lama> <baru>  Ganti nama provider
@@ -184,7 +185,24 @@ function createAsker() {
 async function cmdProvider(args) {
   const sub = args[0];
   const store = loadStore();
-  if (!sub || sub === 'list') return printProviders(store);
+  if (!sub) {
+    // v0.14.0: tanpa subcommand di TTY = menu interaktif provider.
+    // Non-TTY/pipa: daftar + bantuan subcommand, tidak menggantung.
+    if (interactiveEnabled()) {
+      ui.setTheme(store.theme);
+      try {
+        await providerMenu({ store, fetchModels, reloadStore: loadStore });
+      } catch (e) {
+        if (e instanceof CancelError) { console.log('Dibatalkan.'); process.exitCode = e.ctrlC ? 130 : 1; return; }
+        throw e;
+      }
+      return;
+    }
+    printProviders(store);
+    console.log('\nSubcommand: keya provider add | use [nama] | rename <lama> <baru> | remove [nama] | list');
+    return;
+  }
+  if (sub === 'list') return printProviders(store);
   if (sub === 'use') {
     let name = args[1];
     if (!name && interactiveEnabled() && Object.keys(store.providers).length) {

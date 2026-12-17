@@ -67,7 +67,8 @@ Cek semua provider (apiKey ter-mask): `keya config`
 Provider apa pun yang OpenAI-compatible bisa ditambah, tanpa edit JSON manual:
 
 ```sh
-keya provider                 # list provider, yang aktif ditandai *
+keya provider                 # MENU interaktif provider (panah ↑↓, lihat di bawah)
+keya provider list            # list provider, yang aktif ditandai *
 keya provider add             # wizard interaktif panah/filter (ada preset baseURL)
 keya provider use nulla       # jadikan aktif (tanpa nama: pilih pakai panah ↑↓)
 keya provider rename 6 bansos # ganti nama provider (yang aktif ikut pindah)
@@ -88,6 +89,19 @@ Wizard `provider add` urutannya: **(1) Nama provider, (2) pilih preset,
 Preset baseURL: 9Router publik, 9Router lokal, Nulla, OpenRouter, Ollama, atau
 Manual — preset cuma prefill, tetap bisa diedit. **Input apiKey tersembunyi**
 (di terminal cuma muncul `•` per karakter; karakter asli tidak pernah tampil).
+
+**Menu provider (v0.14.0)** — `keya provider` tanpa subcommand di terminal
+membuka menu interaktif berkotak (panah ↑↓ + Enter, Esc keluar, sesudah tiap
+aksi kembali ke menu): **Daftar provider & model**, **Tambah provider**
+(wizard yang sama), **Pakai provider**, **Ganti model** (filter dari daftar
+tersimpan, ada opsi segarkan dari provider), **Hapus provider**, **Ganti nama
+provider**, **Ganti API key** (tersembunyi), **Tes koneksi** (latensi +
+jumlah model), **Segarkan daftar model**, **Cari model** di semua provider,
+**Backup config** ke `~/.keya/backups/` (0600), **Restore backup** (config
+sekarang di-backup otomatis dulu, JSON divalidasi sebelum menimpa), dan
+**Validasi config** (provider aktif, baseURL, model, peringatan key kosong).
+Di luar TTY (pipa/script) `keya provider` mencetak daftar + bantuan
+subcommand seperti biasa.
 
 Di REPL: `/provider` untuk list, `/provider <nama>` untuk ganti provider aktif
 (model ikut provider itu), `/model <nama>` tetap bisa override model sesi itu.
@@ -485,6 +499,7 @@ lib/clipboard.js Penyalinan clipboard (termux/pbcopy/xclip/xsel)
 lib/notify.js   Notifikasi Termux (termux-notification/vibrate) — fire-and-forget
 lib/prompt.js   Prompt interaktif zero-deps (selectList panah, filterSelect, textInput mask)
 lib/provider-wizard.js  Alur wizard provider interaktif di atas lib/prompt.js
+lib/provider-menu.js    Menu interaktif `keya provider` (daftar/tambah/pakai/model/hapus/nama/key/tes/segarkan/cari/backup/restore/validasi)
 install.sh      Installer Termux
 test/           Test otomatis (node:test, builtin — tetap zero deps)
 ```
