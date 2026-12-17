@@ -17,6 +17,7 @@ const { BASE_URL_EXAMPLE, validateBaseURL, providerAddInteractive, pickProviderI
 const { providerMenu } = require('../lib/provider-menu');
 const { Tui } = require('../lib/tui');
 const { renderMarkdown } = require('../lib/markdown');
+const skillsLib = require('../lib/skills');
 
 const VERSION = require('../package.json').version;
 
@@ -32,6 +33,10 @@ Pakai:
   keya provider use [nama]    Jadikan provider aktif (tanpa nama: pilih pakai panah ↑↓)
   keya provider rename <lama> <baru>  Ganti nama provider
   keya provider remove [nama] Hapus provider (--force untuk yang aktif; tanpa nama: pilih pakai panah ↑↓ + konfirmasi)
+  keya skill list             Daftar skill terpasang (global ~/.keya/skills + project .keya/skills)
+  keya skill show <nama>      Tampilkan isi skill
+  keya skill add <folder|url-git> [--force]  Pasang skill ke ~/.keya/skills (repo banyak skill: pilih pakai panah di TTY)
+  keya skill remove <nama> [--force]  Hapus skill global (konfirmasi di TTY)
   keya --help                 Bantuan ini
   keya --version              Versi
 
@@ -47,7 +52,7 @@ Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_T
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
-Slash di REPL: /help /provider [nama] /model [nama] /models /theme [nama] /steps [n] /markdown [on|off] /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
+Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
@@ -56,6 +61,8 @@ const SLASH_HELP = [
   ['/model', 'Pilih model (picker bernomor; ada opsi ambil dari provider)'],
   ['/model <nama>', 'Override model provider aktif'],
   ['/models', 'List model dari provider aktif'],
+  ['/skills', 'Daftar skill terpasang (menu panah; Enter = muat)'],
+  ['/skill [nama]', 'Muat skill manual untuk giliran berikut (tanpa nama = /skills)'],
   ['/theme [nama]', 'Ganti tema: default / matrix / mono / sunset'],
   ['/steps [n]', 'Batas langkah model per giliran (default 50, 1-500; mentok ditanya lanjut)'],
   ['/markdown [on|off]', 'Render markdown penuh di jawaban (default on; off = highlight ringan lama)'],
@@ -348,6 +355,91 @@ async function cmdProvider(args) {
   process.exitCode = 1;
 }
 
+// --- Skill CLI (v0.18.0): keya skill list|show|add|remove ---
+async function cmdSkill(args) {
+  const sub = args[0];
+  const cwd = process.cwd();
+  const force = args.includes('--force');
+  const positional = args.slice(1).filter(a => a !== '--force');
+  try { ui.setTheme(loadStore().theme); } catch {}
+  if (!sub || sub === 'list') {
+    console.log(skillsLib.formatSkillList(skillsLib.discoverSkills({ cwd })));
+    if (!sub) console.log('\nSubcommand: keya skill list | show <nama> | add <folder|url-git> [--force] | remove <nama> [--force]');
+    return;
+  }
+  if (sub === 'show') {
+    const name = positional[0];
+    if (!name) { console.error('Pakai: keya skill show <nama>'); process.exitCode = 1; return; }
+    const result = skillsLib.discoverSkills({ cwd });
+    const skill = skillsLib.findSkill(result, name);
+    if (!skill) {
+      const saran = skillsLib.suggestSkills(result, name);
+      console.error(`Skill tidak ditemukan: ${name}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''}`);
+      process.exitCode = 1;
+      return;
+    }
+    const { body } = skillsLib.loadSkillBody(skill);
+    console.log(`[skill: ${skill.name} (${skill.source})${skill.description ? ' — ' + skill.description : ''}]`);
+    console.log(body);
+    return;
+  }
+  if (sub === 'add') {
+    const source = positional[0];
+    if (!source) { console.error('Pakai: keya skill add <folder|url-git> [--force]'); process.exitCode = 1; return; }
+    // Repo berisi banyak skill: di TTY pilih pakai menu panah; non-TTY
+    // installSkill melempar error berisi daftar nama (gagal jelas).
+    const choose = interactiveEnabled() ? async (candidates) => {
+      const session = new PromptSession({ frame: promptFrame('skill') });
+      try {
+        return await session.selectList({
+          title: 'Pilih skill dari repo',
+          items: candidates.map(c => ({ label: c.name, value: c, hint: c.description ? c.description.slice(0, 60) : '' })),
+        });
+      } finally { session.close(); }
+    } : null;
+    try {
+      const installed = await skillsLib.installSkill(source, { cwd, force, choose });
+      console.log(`Skill "${installed.name}" terpasang di ${installed.dest}${installed.description ? ' — ' + installed.description : ''}`);
+      console.log('Pakai di sesi: /skill ' + installed.name + ' (atau biarkan keya memuatnya sendiri saat tugasnya cocok).');
+    } catch (e) {
+      if (e instanceof CancelError) { console.log('Dibatalkan — skill tidak dipasang.'); process.exitCode = e.ctrlC ? 130 : 1; return; }
+      console.error('Gagal pasang skill: ' + e.message);
+      process.exitCode = 1;
+    }
+    return;
+  }
+  if (sub === 'remove') {
+    const name = positional[0];
+    if (!name) { console.error('Pakai: keya skill remove <nama> [--force]'); process.exitCode = 1; return; }
+    if (!force) {
+      if (!interactiveEnabled()) {
+        console.error('Hapus skill butuh konfirmasi: jalankan di terminal interaktif, atau tambahkan --force.');
+        process.exitCode = 1;
+        return;
+      }
+      const session = new PromptSession({ frame: promptFrame('skill') });
+      let yakin;
+      try {
+        yakin = await session.selectList({
+          title: `Hapus skill global "${name}"?`,
+          items: [{ label: 'Tidak, batalkan', value: false }, { label: 'Ya, hapus', value: true }],
+        });
+      } catch (e) {
+        if (e instanceof CancelError) { console.log('Dibatalkan.'); process.exitCode = e.ctrlC ? 130 : 1; return; }
+        throw e;
+      } finally { session.close(); }
+      if (!yakin) { console.log('Dibatalkan.'); return; }
+    }
+    try {
+      const removed = skillsLib.removeSkill(name);
+      console.log('Skill dihapus: ' + removed.name);
+    } catch (e) { console.error(e.message); process.exitCode = 1; }
+    return;
+  }
+  console.error('Sub-perintah skill tidak dikenal: ' + sub + ' (list|show|add|remove)');
+  process.exitCode = 1;
+}
+
 function parseFlags(argv) {
   const flags = { yolo: process.env.KEYA_YOLO === '1', plan: false, model: null, simple: process.env.KEYA_SIMPLE === '1', dashboard: process.env.KEYA_DASHBOARD === '1' };
   const rest = [];
@@ -471,6 +563,7 @@ function makeCompleter(ctx) {
         pool = Array.isArray(saved) && saved.length ? saved : (ctx.modelCache ? ctx.modelCache.list : []);
       } else if (cmd === '/theme') pool = [...ui.THEMES];
       else if (cmd === '/notify') pool = ['on', 'off'];
+      else if (cmd === '/skill') pool = skillsLib.discoverSkills({ cwd: ctx.cwd }).skills.map(s => s.name);
     } catch {}
     if (!pool.length) return [[], line];
     return [pool.filter(x => x.startsWith(partial)).map(x => cmd + ' ' + x), line];
@@ -502,7 +595,7 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   for (const n of notes) console.log('⚠ @file: ' + n);
   // Mode kotak (TTY): prompt tampil sebagai kotak "You" sebelum kotak keya.
   if (ui.boxEnabled(process.stdout)) console.log(ui.renderBox('You', prompt, ui.boxWidth(process.stdout)));
-  const messages = [{ role: 'system', content: systemPrompt(cwd) }, { role: 'user', content: text }];
+  const messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) }, { role: 'user', content: text }];
   const ctrl = new AbortController();
   process.on('SIGINT', () => ctrl.abort());
   try {
@@ -566,6 +659,32 @@ function saveProviderModels(name, models) {
   } catch {}
 }
 
+// Muat skill manual (/skill <nama> / menu /skills): isi skill masuk
+// sebagai konteks giliran berikutnya dengan penanda asal yang jelas —
+// riwayat lama tidak diubah diam-diam. Return teks hasil untuk user.
+function loadManualSkill(ctx, name) {
+  const result = skillsLib.discoverSkills({ cwd: ctx.cwd });
+  const skill = skillsLib.findSkill(result, name);
+  if (!skill) {
+    const saran = skillsLib.suggestSkills(result, name);
+    const names = result.skills.map(s => s.name);
+    return `Skill tidak ditemukan: ${name}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''}${names.length ? '\nYang tersedia: ' + names.join(', ') : '\n(belum ada skill terpasang — keya skill add <folder|url-git>)'}`;
+  }
+  let body;
+  try { body = skillsLib.loadSkillBody(skill).body; }
+  catch (e) { return '[skill] gagal memuat: ' + e.message; }
+  const msgs = ctx.getMessages();
+  msgs.push({
+    role: 'user',
+    content: `[Skill dimuat manual oleh user: ${skill.name} (${skill.source})${skill.description ? ' — ' + skill.description : ''}]\nIkuti instruksi skill berikut untuk tugas-tugas berikutnya:\n\n${body}`,
+  });
+  ctx.setMessages(msgs);
+  if (ctx.skillCache instanceof Map) {
+    try { const st = fs.statSync(skill.path); ctx.skillCache.set(skill.name, { mtimeMs: st.mtimeMs, size: st.size }); } catch {}
+  }
+  return `[skill ${skill.name} dimuat (${body.split('\n').length} baris) — berlaku mulai giliran berikut]`;
+}
+
 // Selesaikan input saat picker aktif (nomor / nama langsung / q).
 async function resolvePicker(ctx, raw) {
   const p = ctx.picker;
@@ -619,6 +738,10 @@ async function resolvePicker(ctx, raw) {
     ctx.picker = null;
     return applyTheme(item, ctx);
   }
+  if (p.type === 'skill') {
+    ctx.picker = null;
+    return loadManualSkill(ctx, item);
+  }
   ctx.picker = null;
   return null;
 }
@@ -666,6 +789,26 @@ async function processSlash(input, ctx) {
     const models = await listModels(cfg);
     const head = C.dim(`${models.length} model · provider ${cfg.provider || '-'}:`);
     return { handled: true, output: head + (models.length ? '\n' + models.join('\n') : '') };
+  }
+  if (cmd === 'skills' || (cmd === 'skill' && !args[0])) {
+    // REPL linear TTY mengintersep ini jadi menu panah (lihat handleLine);
+    // jalur ini untuk dashboard + pipa: daftar bernomor, ketik nomor/nama
+    // untuk memuat, q batal.
+    const result = skillsLib.discoverSkills({ cwd });
+    if (!result.skills.length) {
+      return { handled: true, output: skillsLib.formatSkillList(result) };
+    }
+    ctx.picker = { type: 'skill', items: result.skills.map(s => s.name) };
+    const lines = ['Pilih skill untuk dimuat — ketik nomor, nama langsung, atau q untuk batal:'];
+    result.skills.forEach((s, i) => lines.push(`  ${i + 1}. ${s.name} [${s.source}] — ${s.description ? s.description.slice(0, 80) : '(tanpa deskripsi)'}`));
+    if (result.problems.length) {
+      lines.push('Bermasalah (dilewati):');
+      for (const p of result.problems) lines.push(`  ⚠ ${p.name} [${p.source}]: ${p.reason}`);
+    }
+    return { handled: true, output: lines.join('\n') };
+  }
+  if (cmd === 'skill') {
+    return { handled: true, output: loadManualSkill(ctx, args[0]) };
   }
   if (cmd === 'theme') {
     if (args[0]) {
@@ -721,7 +864,7 @@ async function processSlash(input, ctx) {
     if (!last) return { handled: true, output: '[copy] belum ada jawaban assistant' };
     return { handled: true, output: copyText(last) ? `jawaban terakhir tersalin (${last.length} char)` : 'clipboard tidak tersedia di perangkat ini' };
   }
-  if (cmd === 'clear') { ctx.setMessages([{ role: 'system', content: systemPrompt(cwd) }]); ctx.sessionStart = Date.now(); return { handled: true, output: '[sesi dibersihkan]' }; }
+  if (cmd === 'clear') { ctx.setMessages([{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) }]); ctx.sessionStart = Date.now(); return { handled: true, output: '[sesi dibersihkan]' }; }
   if (cmd === 'plan') { gate.mode = 'plan'; return { handled: true, output: '[mode PLAN — read-only]' }; }
   if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; return { handled: true, output: '[mode BUILD — ' + gate.mode + ']' }; }
   if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; return { handled: true, output: gate.mode === 'yolo' ? '[yolo: yolo — shell penuh, tanpa izin]' : '[yolo: ask]' }; }
@@ -805,13 +948,14 @@ async function repl(cfg, flags, cwd) {
     interactive: true, auto: false,
     ask: null, // diisi setelah rl dibuat
   };
-  let messages = [{ role: 'system', content: systemPrompt(cwd) }];
+  let messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) }];
   let rl = null; // dibuat setelah animasi startup (playStartup pegang stdin mentah dulu)
   const hist = loadHistory();
   const ctx = {
     cfg, gate, cwd, picker: null, modelCache: null, sessionStats: { total: 0 },
     sessionFile: null, lastDiff: null, sessionStart: Date.now(), log: (m) => console.log(m),
     readCache: new Map(), // deteksi baca-ulang read_file satu sesi (v0.15.0)
+    skillCache: new Map(), // cache load_skill satu sesi (v0.18.0)
     getMessages: () => messages, setMessages: m => { messages = m; },
     onTheme: () => { try { if (rl) rl.setPrompt(ui.promptStr()); } catch {} },
   };
@@ -1039,7 +1183,7 @@ async function repl(cfg, flags, cwd) {
     if (ctx.picker && !input.startsWith('/')) {
       // Audit R8: cabang picker dibungkus try/catch sama seperti cabang
       // slash — throw tak terduga tidak boleh jadi unhandled rejection.
-      const label = { model: 'model', provider: 'provider', theme: 'theme', session: 'resume', 'confirm-resume': 'resume' }[ctx.picker.type] || 'picker';
+      const label = { model: 'model', provider: 'provider', theme: 'theme', session: 'resume', 'confirm-resume': 'resume', skill: 'skills' }[ctx.picker.type] || 'picker';
       try {
         muteInput(); // fetch picker bisa lama: echo ditahan (item 4)
         const out = await resolvePicker(ctx, input);
@@ -1053,6 +1197,39 @@ async function repl(cfg, flags, cwd) {
       return showPrompt();
     }
     if (input.startsWith('/')) {
+      // /skills di TTY = menu panah (v0.18.0): readline di-pause selama
+      // PromptSession memegang stdin raw, lalu dilanjutkan lagi.
+      if ((input === '/skills' || input === '/skill') && interactiveEnabled()) {
+        const result = skillsLib.discoverSkills({ cwd });
+        if (!result.skills.length) {
+          if (boxOn()) printBox('skills', skillsLib.formatSkillList(result));
+          else console.log(skillsLib.formatSkillList(result));
+          return showPrompt();
+        }
+        rl.pause();
+        const session = new PromptSession({ frame: promptFrame('skills') });
+        try {
+          const name = await session.selectList({
+            title: 'Pilih skill untuk dimuat',
+            items: result.skills.map(s => ({
+              label: s.name,
+              value: s.name,
+              hint: `[${s.source}] ${s.description ? s.description.slice(0, 60) : ''}`,
+            })),
+          });
+          const out = loadManualSkill(ctx, name);
+          if (boxOn()) printBox('skills', out); else console.log(out);
+        } catch (e) {
+          if (e instanceof CancelError) console.log(C.dim('[skills dibatalkan]'));
+          else console.error(C.red('✗ ' + e.message));
+        } finally {
+          session.close();
+          rl.resume();
+          if (process.stdin.resume) process.stdin.resume();
+        }
+        syncBar();
+        return showPrompt();
+      }
       try {
         muteInput(); // slash async (/compact, /model fetch): echo ditahan
         const r = await processSlash(input, ctx);
@@ -1081,6 +1258,11 @@ async function repl(cfg, flags, cwd) {
       printBox('You', input);
       if (bar && bar.active) bar.draw();
     }
+    // Indeks skill disegarkan tiap giliran: skill yang baru dipasang
+    // (install_skill / CLI) langsung dikenal model tanpa restart.
+    if (messages[0] && messages[0].role === 'system') {
+      messages[0] = { role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) };
+    }
     messages.push({ role: 'user', content: text });
     ctrl = new AbortController();
     // Renderer eksplisit supaya status bar (bila aktif) ikut mengemudi footer/fase.
@@ -1090,7 +1272,7 @@ async function repl(cfg, flags, cwd) {
     activeRenderer = renderer;
     muteInput(); // echo ketikan di tengah giliran ditahan (item 4)
     try {
-      await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache });
+      await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache });
       saveCtxSession(ctx, messages);
       if (notifyOn()) notify('Keya', 'Selesai menjawab');
     } catch (e) {
@@ -1108,13 +1290,14 @@ async function repl(cfg, flags, cwd) {
 
 async function replTui(cfg, flags, cwd) {
   const gate = { mode: flags.plan ? 'plan' : flags.yolo ? 'yolo' : 'ask', interactive: true, auto: false, ask: null };
-  let messages = [{ role: 'system', content: systemPrompt(cwd) }];
+  let messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) }];
   let ctrl = null;
   let exited = false;
   const ctx = {
     cfg, gate, cwd, picker: null, modelCache: null, sessionStats: { total: 0 },
     sessionFile: null, lastDiff: null, sessionStart: Date.now(), log: null,
     readCache: new Map(),
+    skillCache: new Map(),
     getMessages: () => messages, setMessages: m => { messages = m; },
     onTheme: null, // dashboard: aksen header mengikuti palet C dinamis otomatis
   };
@@ -1145,12 +1328,16 @@ async function replTui(cfg, flags, cwd) {
       const { text, notes } = expandAtFiles(input, cwd);
       for (const n of notes) tui.addChat('system', '⚠ @file: ' + n);
       tui.addChat('user', input);
+      if (messages[0] && messages[0].role === 'system') {
+        messages[0] = { role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd })) };
+      }
       messages.push({ role: 'user', content: text });
       ctrl = new AbortController();
       try {
         await runTurn(cfg, messages, {
           cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
           readCache: ctx.readCache,
+          skillCache: ctx.skillCache,
           askContinue: async ({ limit }) => {
             tui.addChat('system', `Batas ${limit} langkah tercapai. Lanjut ${limit} langkah lagi? [y] lanjut · [n] berhenti`);
             const raw = await tui.waitPermission(`Batas ${limit} langkah tercapai — lanjut ${limit} lagi?`);
@@ -1191,6 +1378,7 @@ async function main() {
   if (argv.includes('--help') || argv.includes('-h')) return console.log(HELP);
   if (argv.includes('--version') || argv.includes('-v')) return console.log(VERSION);
   if (argv[0] === 'provider') return cmdProvider(argv.slice(1));
+  if (argv[0] === 'skill') return cmdSkill(argv.slice(1));
   const { flags, rest } = parseFlags(argv);
   const cfg = loadConfig();
   ui.setTheme(cfg.theme);

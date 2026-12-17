@@ -2,7 +2,7 @@
 
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
-[![Versi](https://img.shields.io/badge/versi-0.17.0-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.18.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -23,6 +23,7 @@ Tidak ada `npm install` paket pihak ketiga, tidak ada binary khusus.
 - [Instalasi](#instalasi)
 - [Mulai cepat](#mulai-cepat)
 - [Perintah](#perintah)
+- [Skills](#skills)
 - [Konfigurasi](#konfigurasi)
 - [Mode izin & keamanan](#mode-izin--keamanan)
 - [Arsitektur](#arsitektur)
@@ -103,6 +104,10 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   `/undo` mundur selangkah, `/diff` + `/revert` mengembalikan file ke isi
   sebelum sesi ini, dengan cek konflik hash.
 - Instruksi project dari `AGENTS.md` / `KEYA.md` ikut masuk system prompt.
+- **Skills** — instruksi khusus tersimpan sebagai folder `SKILL.md`; indeks
+  ringkasnya dikenal model, isi penuhnya dimuat hanya saat tugasnya cocok
+  (lihat [Skills](#skills)). Keya juga bisa **disuruh memasang skill
+  sendiri** dari folder lokal atau URL git di tengah sesi.
 
 ### Provider
 
@@ -210,6 +215,10 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `keya provider use [nama]` | Jadikan provider aktif (tanpa nama: pilih pakai panah) |
 | `keya provider rename <lama> <baru>` | Ganti nama provider |
 | `keya provider remove [nama]` | Hapus provider (`--force` untuk yang aktif) |
+| `keya skill list` | Daftar skill terpasang (global + project) |
+| `keya skill show <nama>` | Tampilkan isi skill |
+| `keya skill add <folder\|url-git> [--force]` | Pasang skill ke `~/.keya/skills` |
+| `keya skill remove <nama> [--force]` | Hapus skill global |
 | `keya models` | Daftar model dari provider aktif |
 | `keya config` | Tampilkan semua provider (API key ter-mask) |
 | `keya --help` / `keya --version` | Bantuan / versi |
@@ -230,6 +239,8 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/provider [nama]` | Pilih / ganti provider aktif |
 | `/model [nama]` | Pilih / override model |
 | `/models` | Daftar model provider aktif |
+| `/skills` | Menu skill terpasang (panah ↑↓, Enter = muat) |
+| `/skill [nama]` | Muat skill manual untuk giliran berikut |
 | `/theme [nama]` | Tema: `default` / `matrix` / `mono` / `sunset` |
 | `/steps [n]` | Batas langkah model per giliran (default 50, 1–500) |
 | `/markdown [on\|off]` | Render markdown penuh di jawaban |
@@ -248,6 +259,56 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 `Ctrl+C` membatalkan request yang sedang berjalan (termasuk membunuh proses
 `bash` yang sedang jalan), bukan langsung keluar.
 
+## Skills
+
+Skill adalah instruksi kerja tersimpan yang bisa dipakai ulang: satu folder
+berisi `SKILL.md` dengan frontmatter sederhana.
+
+```markdown
+---
+name: rapikan-commit
+description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ulang.
+---
+
+# Rapikan commit
+
+1. Baca `git status` dan `git diff` dulu.
+2. Kelompokkan perubahan per topik, satu commit per topik.
+3. Pesan commit: awalan jenis perubahan + ringkasan satu baris.
+```
+
+- **Lokasi** — global di `~/.keya/skills/<nama>/SKILL.md`, khusus project
+  di `.keya/skills/<nama>/SKILL.md` (project menang bila nama sama).
+  Maks 200 skill terindeks, `SKILL.md` maks 256KB; yang bermasalah
+  (terlalu besar, symlink menunjuk keluar folder skills) dilewati dan
+  dilaporkan di daftar skill.
+- **Muat hemat token** — system prompt hanya memuat indeks ringkas
+  (nama + deskripsi pendek). Bila tugasmu cocok dengan deskripsi sebuah
+  skill, keya memanggil tool `load_skill` sebelum bekerja dan mengikuti
+  isinya; skill yang sama tidak dimuat ulang dalam satu sesi. Kamu juga
+  bisa memuat manual lewat `/skills` (menu panah) atau `/skill <nama>`.
+- **Pasang skill** — dari CLI:
+
+  ```sh
+  keya skill add ./folder-skill-saya
+  keya skill add https://example.com/repo-skill.git
+  keya skill list
+  keya skill remove rapikan-commit
+  ```
+
+  Repo git yang berisi banyak skill (di root atau subfolder satu level)
+  akan menawarkan pilihan. Folder `.git`/`node_modules` tidak ikut
+  tersalin, total maks 5MB, nama duplikat ditolak kecuali `--force`.
+- **Disuruh pasang sendiri** — di dalam sesi kamu juga bisa menyuruh keya
+  langsung, misalnya: *"pasang skill dari folder `./skill-baru` lalu
+  pakai untuk tugas ini"* atau *"pasang skill dari
+  https://example.com/repo-skill.git"*. Keya memakai tool
+  `install_skill` (tunduk gate izin seperti tool tulis lain: mode `ask`
+  meminta persetujuanmu dulu, `--plan` menolak), lalu skill barunya
+  langsung bisa dimuat tanpa restart.
+- Isi skill adalah konteks/instruksi kerja dari file lokalmu sendiri —
+  bukan izin tool. Gate `ask`/`plan`/`yolo` tetap berlaku apa adanya.
+
 ## Konfigurasi
 
 Semua state lokal ada di `~/.keya/`:
@@ -259,6 +320,8 @@ Semua state lokal ada di `~/.keya/`:
 | `~/.keya/backups/` | Backup config dari menu provider |
 | `~/.keya/undo/` | Stack undo write/edit per folder project |
 | `~/.keya/history` | Riwayat input REPL (maks 500 baris) |
+| `~/.keya/skills/` | Skill global (satu folder per skill, berisi `SKILL.md`) |
+| `.keya/skills/` | Skill khusus project (menang atas global bila nama sama) |
 
 Contoh `config.json`:
 
@@ -338,6 +401,7 @@ lib/tui.js             Dashboard full-screen opsional
 lib/prompt.js          Prompt interaktif zero-deps (panah, filter, input tersembunyi)
 lib/provider-menu.js   Menu interaktif provider
 lib/provider-wizard.js Wizard tambah provider
+lib/skills.js          Discovery, indeks, muat & pasang skill (SKILL.md)
 lib/config.js          Config multi-provider + migrasi + env override
 lib/diff.js            Diff baris (gate izin + statistik perubahan)
 lib/undo.js            Stack undo/revert per folder project
@@ -401,6 +465,9 @@ otomatis statis.
 
 ## Sorotan riwayat versi
 
+- **v0.18.0** — fitur Skills: discovery global + project, indeks hemat
+  token, `load_skill` on-demand, `/skills` menu panah, pasang dari
+  folder/git — termasuk disuruh pasang sendiri di tengah sesi.
 - **v0.17.0** — README profesional + animasi menulis kode (pena, penghitung
   baris, gradasi) di mode simpel dan dashboard.
 - **v0.16.x** — render markdown penuh (simpel + dashboard); wizard provider
