@@ -107,6 +107,35 @@ Di REPL: `/provider` untuk list, `/provider <nama>` untuk ganti provider aktif
 (model ikut provider itu), `/model <nama>` tetap bisa override model sesi itu.
 `/provider` dan `/model` **tanpa nama** membuka picker bernomor (lihat bawah).
 
+## Render Markdown v0.16.0
+
+Jawaban assistant sekarang dirender markdown **penuh** (parser tulis
+sendiri, zero deps, streaming per baris — tidak menunggu jawaban selesai),
+di mode simpel berkotak/gutter **dan** panel chat dashboard. Riwayat
+`/resume` ikut ter-render. Teks user tidak dirender (apa adanya).
+
+- **Heading** `#`–`######` tebal berwarna tema (tanda `#` hilang),
+  **bold**, *italic*, ***keduanya***, ~~coret~~, `kode` inline berwarna
+  tanpa backtick, tautan `[teks](url)` bergaris bawah + URL redup.
+  `snake_case` dan `2 * 3 * 4` tidak termakan penanda; penanda tidak
+  berpasangan tampil apa adanya; escape `\*` dihormati.
+- **Blok kode** berpagar berlabel bahasa (`┌─ js ──…`, isi highlight,
+  `└──…`); blok belum tertutup saat stream berhenti tetap ditutup visual.
+- **Daftar** bullet `•`, nomor dipertahankan, checkbox `☐`/`☑`,
+  bersarang per indent, baris lanjutan sejajar teks item. **Kutipan**
+  `>` jadi garis `│` redup, `---` jadi garis pemisah selebar area.
+- **Tabel pipa** kolom disejajarkan (header tebal + garis bawah, align
+  kiri/kanan/tengah dari baris pemisah). Terlalu lebar: kolom terbesar
+  menyusut dulu (sel dipotong `…`); tetap tidak muat (kolom terlalu
+  banyak untuk lebar area) → mode tumpuk per baris `Header: nilai`.
+  Render tabel ditahan sampai bloknya berakhir supaya lebar kolom benar.
+- HTML mentah di jawaban tampil sebagai teks, tidak dieksekusi/dibuang.
+- **Toggle**: `/markdown [on|off]` di REPL (tersimpan ke `markdown` di
+  config), env `KEYA_MARKDOWN=0`. Mati = kembali highlight ringan lama.
+- **Pipa/non-TTY**: markdown **mentah apa adanya** (benar untuk
+  script/pipe ke file). `NO_COLOR`/`TERM=dumb` di TTY: struktur tetap
+  (bullet/pagar/tabel sejajar) tanpa warna.
+
 ## Optimasi + Rapihan v0.15.0
 
 Dari sesi nyata audit + fix file 3.475 baris di HP (mentok batas langkah dua
@@ -525,7 +554,8 @@ bin/keya.js     CLI + REPL (simpel default / dashboard opt-in) + slash commands 
 lib/config.js   Config v2 multi-provider + tema + migrasi otomatis + env override
 lib/agent.js    Streaming SSE + loop tool-calling + permission gate (event ke renderer) + snapshot undo
 lib/tools.js    Definisi + eksekusi tools; ringkasan gate berisi diff
-lib/ui.js       Tampilan terminal simpel (tema, gradasi + animasi startup, header ringkas, spinner, markdown + highlight kode)
+lib/ui.js       Tampilan terminal simpel (tema, gradasi + animasi startup, header ringkas, spinner, highlight ringan lama)
+lib/markdown.js Render markdown penuh streaming (heading/bold/daftar/kutipan/tabel/blok kode) untuk mode simpel + dashboard
 lib/tui.js      Dashboard full-screen opsional (--dashboard): MONITORING | EKSEKUSI / CHAT / input
 lib/diff.js     Diff baris LCS (untuk gate izin)
 lib/undo.js     Stack undo write/edit per-cwd (~/.keya/undo/)

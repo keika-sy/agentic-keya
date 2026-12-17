@@ -16,6 +16,7 @@ const { PromptSession, CancelError, interactiveEnabled } = require('../lib/promp
 const { PRESETS, providerAddInteractive, pickProviderInteractive, promptFrame } = require('../lib/provider-wizard');
 const { providerMenu } = require('../lib/provider-menu');
 const { Tui } = require('../lib/tui');
+const { renderMarkdown } = require('../lib/markdown');
 
 const VERSION = require('../package.json').version;
 
@@ -42,11 +43,11 @@ Opsi:
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BOX=1 (matikan tampilan kotak per giliran, kembali ke label You ❯ / keya ❯) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000) / KEYA_MAX_STEPS (batas langkah model per giliran, default 50, maks 500; mentok di REPL ditanya lanjut) / KEYA_DIFF=side|stack (paksa diff izin berdampingan kiri-merah kanan-hijau atau bertumpuk; default auto: side bila terminal >= 100 kolom) / KEYA_STRIP_REASONING=0 (jangan saring blok <think> yang bocor ke jawaban)
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BOX=1 (matikan tampilan kotak per giliran, kembali ke label You ❯ / keya ❯) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000) / KEYA_MAX_STEPS (batas langkah model per giliran, default 50, maks 500; mentok di REPL ditanya lanjut) / KEYA_DIFF=side|stack (paksa diff izin berdampingan kiri-merah kanan-hijau atau bertumpuk; default auto: side bila terminal >= 100 kolom) / KEYA_STRIP_REASONING=0 (jangan saring blok <think> yang bocor ke jawaban) / KEYA_MARKDOWN=0 (matikan render markdown penuh, kembali highlight ringan lama; pipa selalu markdown mentah)
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
-Slash di REPL: /help /provider [nama] /model [nama] /models /theme [nama] /steps [n] /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
+Slash di REPL: /help /provider [nama] /model [nama] /models /theme [nama] /steps [n] /markdown [on|off] /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
@@ -57,6 +58,7 @@ const SLASH_HELP = [
   ['/models', 'List model dari provider aktif'],
   ['/theme [nama]', 'Ganti tema: default / matrix / mono / sunset'],
   ['/steps [n]', 'Batas langkah model per giliran (default 50, 1-500; mentok ditanya lanjut)'],
+  ['/markdown [on|off]', 'Render markdown penuh di jawaban (default on; off = highlight ringan lama)'],
   ['/undo', 'Pulihkan perubahan file terakhir (write/edit)'],
   ['/copy', 'Salin jawaban terakhir ke clipboard'],
   ['/clear', 'Bersihkan sesi'],
@@ -683,6 +685,16 @@ async function processSlash(input, ctx) {
     try { const store = loadStore(); store.maxSteps = n; saveStore(store); } catch {}
     return { handled: true, output: `[steps] batas langkah per giliran: ${n} (tersimpan di config${process.env.KEYA_MAX_STEPS ? '; env KEYA_MAX_STEPS tetap menang saat start berikut' : ''})` };
   }
+  if (cmd === 'markdown') {
+    const arg = (args[0] || '').toLowerCase();
+    if (arg === 'on' || arg === 'off') {
+      cfg.markdown = arg === 'on';
+      try { const store = loadStore(); store.markdown = cfg.markdown; saveStore(store); } catch {}
+      return { handled: true, output: `[markdown ${arg}] render markdown penuh ${arg === 'on' ? 'aktif' : 'mati (highlight ringan lama)'} — tersimpan di config` + (process.env.KEYA_MARKDOWN ? ' (catatan: env KEYA_MARKDOWN sesi ini tetap menang saat start berikut)' : '') };
+    }
+    if (arg) return { handled: true, output: 'Pakai: /markdown [on|off]' };
+    return { handled: true, output: `[markdown] ${cfg.markdown !== false ? 'ON — render markdown penuh' : 'OFF — highlight ringan lama'}${process.env.KEYA_MARKDOWN ? ' (dari env KEYA_MARKDOWN)' : ''} — ubah dengan /markdown on|off` };
+  }
   if (cmd === 'undo') {
     const r = popUndo(cwd);
     if (!r) return { handled: true, output: '[undo] tidak ada perubahan file yang bisa dibatalkan (bash tidak di-undo)' };
@@ -996,8 +1008,14 @@ async function repl(cfg, flags, cwd) {
       } else if (m.role === 'assistant') {
         const parts = [];
         if (m.content) {
-          const md = new ui.Markdown({ gutter: false });
-          const rendered = (md.push(String(m.content) + '\n') + md.flush()).replace(/\n$/, '');
+          // Riwayat ikut ter-render markdown penuh (v0.16.0) selebar kotak.
+          let rendered;
+          if (cfg.markdown !== false) {
+            rendered = renderMarkdown(String(m.content), { width: ui.boxWidth(process.stdout) - 4 }).join('\n');
+          } else {
+            const md = new ui.Markdown({ gutter: false });
+            rendered = (md.push(String(m.content) + '\n') + md.flush()).replace(/\n$/, '');
+          }
           if (rendered) parts.push(rendered);
         }
         for (const c of m.tool_calls || []) {
@@ -1062,7 +1080,7 @@ async function repl(cfg, flags, cwd) {
     messages.push({ role: 'user', content: text });
     ctrl = new AbortController();
     // Renderer eksplisit supaya status bar (bila aktif) ikut mengemudi footer/fase.
-    const renderer = new LinearRenderer(process.stdout, bar);
+    const renderer = new LinearRenderer(process.stdout, bar, { markdown: cfg.markdown !== false });
     renderer.sessionStats = ctx.sessionStats;
     renderer.getMessageCount = () => messages.filter(m => m.role !== 'system').length;
     activeRenderer = renderer;
