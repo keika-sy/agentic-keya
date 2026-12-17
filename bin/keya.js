@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
-const { loadConfig, loadStore, saveStore, publicConfig, KEYA_DIR, SESSIONS_DIR } = require('../lib/config');
+const { loadConfig, loadStore, saveStore, publicConfig, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps } = require('../lib/config');
 const { systemPrompt, runTurn, listModels, fetchModels, splitForCompact, buildCompacted, historyStats, summarizeHistory, LinearRenderer } = require('../lib/agent');
 const { runBash } = require('../lib/tools');
 const { expandAtFiles } = require('../lib/atfile');
@@ -42,11 +42,11 @@ Opsi:
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BOX=1 (matikan tampilan kotak per giliran, kembali ke label You ❯ / keya ❯) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000)
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BOX=1 (matikan tampilan kotak per giliran, kembali ke label You ❯ / keya ❯) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000) / KEYA_MAX_STEPS (batas langkah model per giliran, default 50, maks 500; mentok di REPL ditanya lanjut) / KEYA_DIFF=side|stack (paksa diff izin berdampingan kiri-merah kanan-hijau atau bertumpuk; default auto: side bila terminal >= 100 kolom) / KEYA_STRIP_REASONING=0 (jangan saring blok <think> yang bocor ke jawaban)
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
-Slash di REPL: /help /provider [nama] /model [nama] /models /theme [nama] /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
+Slash di REPL: /help /provider [nama] /model [nama] /models /theme [nama] /steps [n] /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
@@ -56,6 +56,7 @@ const SLASH_HELP = [
   ['/model <nama>', 'Override model provider aktif'],
   ['/models', 'List model dari provider aktif'],
   ['/theme [nama]', 'Ganti tema: default / matrix / mono / sunset'],
+  ['/steps [n]', 'Batas langkah model per giliran (default 50, 1-500; mentok ditanya lanjut)'],
   ['/undo', 'Pulihkan perubahan file terakhir (write/edit)'],
   ['/copy', 'Salin jawaban terakhir ke clipboard'],
   ['/clear', 'Bersihkan sesi'],
@@ -672,6 +673,16 @@ async function processSlash(input, ctx) {
     ui.THEMES.forEach((t, i) => lines.push(`  ${i + 1}. ${t}${t === ui.getTheme() ? ' *' : ''}`));
     return { handled: true, output: lines.join('\n') };
   }
+  if (cmd === 'steps') {
+    if (!args[0]) {
+      return { handled: true, output: `[steps] batas langkah per giliran: ${cfg.maxSteps || 50}${process.env.KEYA_MAX_STEPS ? ' (dari env KEYA_MAX_STEPS)' : ''} — ubah dengan /steps <1-500>` };
+    }
+    const n = normalizeMaxSteps(args[0]);
+    if (!n) return { handled: true, output: 'Pakai: /steps <angka 1-500>' };
+    cfg.maxSteps = n;
+    try { const store = loadStore(); store.maxSteps = n; saveStore(store); } catch {}
+    return { handled: true, output: `[steps] batas langkah per giliran: ${n} (tersimpan di config${process.env.KEYA_MAX_STEPS ? '; env KEYA_MAX_STEPS tetap menang saat start berikut' : ''})` };
+  }
   if (cmd === 'undo') {
     const r = popUndo(cwd);
     if (!r) return { handled: true, output: '[undo] tidak ada perubahan file yang bisa dibatalkan (bash tidak di-undo)' };
@@ -784,9 +795,21 @@ async function repl(cfg, flags, cwd) {
   const ctx = {
     cfg, gate, cwd, picker: null, modelCache: null, sessionStats: { total: 0 },
     sessionFile: null, lastDiff: null, sessionStart: Date.now(), log: (m) => console.log(m),
+    readCache: new Map(), // deteksi baca-ulang read_file satu sesi (v0.15.0)
     getMessages: () => messages, setMessages: m => { messages = m; },
     onTheme: () => { try { if (rl) rl.setPrompt(ui.promptStr()); } catch {} },
   };
+  // Item 4 (v0.15.0): selama giliran berjalan, echo readline DIMUTE.
+  // Akar bug "You ❯ nyangkut di tengah streaming": readline tetap aktif
+  // selama runTurn dan mengecho ketikan user + menggambar ulang prompt di
+  // posisi kursor saat itu (di dalam kotak yang sedang streaming).
+  // Mute = rl.output dialihkan ke writable buang; input tetap diproses
+  // (antrean T3 utuh, Ctrl+C tetap abort), hanya gambarnya yang ditahan.
+  // Prompt izin / tanya-lanjut membuka mute sesaat; showPrompt membuka.
+  const devNull = new (require('stream').Writable)({ write(c, e, cb) { cb(); } });
+  let inputMuted = false;
+  const muteInput = () => { if (rl && !inputMuted) { inputMuted = true; rl.output = devNull; } };
+  const unmuteInput = () => { if (rl && inputMuted) { inputMuted = false; rl.output = process.stdout; } };
   // Penanda pertanyaan izin sedang aktif: baris jawaban user untuk
   // rl.question TIDAK boleh ikut masuk antrean input REPL (rl.question
   // berbagi event 'line' yang sama) — dipakai handler 'line' di bawah.
@@ -812,8 +835,9 @@ async function repl(cfg, flags, cwd) {
       // supaya satu giliran tetap satu kotak keya.
       const nested = !!(activeRenderer && activeRenderer.box && activeRenderer._boxOpen);
       const innerW = nested ? Math.max(24, ui.boxWidth(process.stdout) - 4) : ui.boxWidth(process.stdout);
-      if (nested) activeRenderer._writeContent(ui.permissionBox(summary, innerW, { open: true }) + '\n');
-      else console.log(ui.permissionBox(summary, innerW, { open: true }));
+      const pOpts = { open: true, termWidth: process.stdout.columns || innerW };
+      if (nested) activeRenderer._writeContent(ui.permissionBox(summary, innerW, pOpts) + '\n');
+      else console.log(ui.permissionBox(summary, innerW, pOpts));
       boxCtx = { nested, innerW, prompt: ui.permissionPrompt(innerW, nested) };
     } else {
       console.log('\n' + C.yellow('⚠ izin: ' + first));
@@ -824,8 +848,10 @@ async function repl(cfg, flags, cwd) {
       }
     }
     questionPending = true;
+    unmuteInput(); // prompt izin harus terlihat + echo jawaban normal
     rl.question(boxCtx ? boxCtx.prompt : 'Izinkan? [y] ya · [n] tidak · [a] auto › ', a => {
       questionPending = false;
+      muteInput(); // giliran lanjut: echo ditahan lagi sampai prompt berikut
       a = a.trim().toLowerCase();
       const ans = a === 'a' ? 'a' : a === 'y' || a === 'ya' ? 'y' : 'n';
       if (boxCtx) {
@@ -896,7 +922,37 @@ async function repl(cfg, flags, cwd) {
   // readline memancarkan \x1b[0J (erase-below) saat menggambar prompt, yang
   // ikut menghapus baris status bar di bawah area scroll. Karena itu bar
   // SELALU digambar ulang tepat sesudah setiap rl.prompt().
-  const showPrompt = () => { rl.prompt(); if (bar && bar.active) bar.draw(); };
+  const showPrompt = () => { unmuteInput(); rl.prompt(true); if (bar && bar.active) bar.draw(); };
+  // Batas langkah mentok (v0.15.0): tanya lanjut di dalam kotak keya.
+  // y = jatah +limit langkah; n/Ctrl+C = berhenti (baris penutup S4).
+  const askContinue = ({ limit, signal }) => new Promise(resolve => {
+    const nested = !!(activeRenderer && activeRenderer.box && activeRenderer._boxOpen);
+    const label = `Batas ${limit} langkah tercapai. Lanjut ${limit} langkah lagi? [y] lanjut · [n] berhenti › `;
+    let prompt = label;
+    if (boxOn()) {
+      prompt = (nested ? ui.C.dim('│') + ' ' : '') + ui.C.boldYellow(label);
+    }
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      if (signal) signal.removeEventListener('abort', onAbort);
+      questionPending = false;
+      muteInput();
+      resolve(v);
+    };
+    const onAbort = () => finish(false);
+    if (signal) {
+      if (signal.aborted) return resolve(false);
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+    questionPending = true;
+    unmuteInput();
+    rl.question(prompt, a => {
+      a = a.trim().toLowerCase();
+      finish(a === 'y' || a === 'ya');
+    });
+  });
   console.log(ui.banner({ version: VERSION, provider: cfg.provider, model: cfg.model, mode: gate.mode, cwd }));
   // Mode line (Termux): status line pertama dicetak tepat sesudah header.
   if (bar && bar.mode === 'line') bar.print();
@@ -914,13 +970,15 @@ async function repl(cfg, flags, cwd) {
     if (pumping) return;
     pumping = true;
     try {
-      while (pendingLines.length) await handleLine(pendingLines.shift());
+      while (pendingLines.length) { const it = pendingLines.shift(); await handleLine(it.line, it.muted); }
     } finally { pumping = false; }
   }
   rl.on('line', line => {
     // Jawaban untuk pertanyaan izin dimiliki rl.question, bukan antrean.
     if (questionPending) return;
-    pendingLines.push(line);
+    // muted: baris diketik saat echo ditahan (tengah giliran) — tidak ada
+    // echo prompt yang perlu dihapus saat baris ini diproses nanti.
+    pendingLines.push({ line, muted: inputMuted });
     pumpLines();
   });
   // Render ulang riwayat sesi /resume dalam kotak (v0.12.0): maks 12 pesan
@@ -952,7 +1010,7 @@ async function repl(cfg, flags, cwd) {
       }
     }
   }
-  async function handleLine(line) {
+  async function handleLine(line, wasMuted = false) {
     appendHistory(hist, line); // riwayat persisten: simpan tiap baris baru
     const input = line.trim();
     if (!input) return showPrompt();
@@ -961,6 +1019,7 @@ async function repl(cfg, flags, cwd) {
       // slash — throw tak terduga tidak boleh jadi unhandled rejection.
       const label = { model: 'model', provider: 'provider', theme: 'theme', session: 'resume', 'confirm-resume': 'resume' }[ctx.picker.type] || 'picker';
       try {
+        muteInput(); // fetch picker bisa lama: echo ditahan (item 4)
         const out = await resolvePicker(ctx, input);
         if (out) { if (boxOn()) printBox(label, out); else console.log(out); }
         if (ctx.resumedMessages) {
@@ -973,6 +1032,7 @@ async function repl(cfg, flags, cwd) {
     }
     if (input.startsWith('/')) {
       try {
+        muteInput(); // slash async (/compact, /model fetch): echo ditahan
         const r = await processSlash(input, ctx);
         if (r.exit) return rl.close();
         if (r.output) {
@@ -992,7 +1052,9 @@ async function repl(cfg, flags, cwd) {
       // prompt yang baru ter-echo (perkiraan baris dari lebar terminal),
       // lalu cetak kotak berisi teks asli user.
       const cols = process.stdout.columns || 80;
-      const rows = Math.max(1, Math.ceil((ui.LABEL_W + [...input].length + 1) / cols));
+      // Baris antrean dari tengah giliran (echo dimute): yang tampil hanya
+      // prompt kosong 1 baris — hapus itu saja, jangan baris di atasnya.
+      const rows = wasMuted ? 1 : Math.max(1, Math.ceil((ui.LABEL_W + [...input].length + 1) / cols));
       process.stdout.write(`\x1b[${rows}A\r\x1b[J`);
       printBox('You', input);
       if (bar && bar.active) bar.draw();
@@ -1004,8 +1066,9 @@ async function repl(cfg, flags, cwd) {
     renderer.sessionStats = ctx.sessionStats;
     renderer.getMessageCount = () => messages.filter(m => m.role !== 'system').length;
     activeRenderer = renderer;
+    muteInput(); // echo ketikan di tengah giliran ditahan (item 4)
     try {
-      await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer });
+      await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache });
       saveCtxSession(ctx, messages);
       if (notifyOn()) notify('Keya', 'Selesai menjawab');
     } catch (e) {
@@ -1029,6 +1092,7 @@ async function replTui(cfg, flags, cwd) {
   const ctx = {
     cfg, gate, cwd, picker: null, modelCache: null, sessionStats: { total: 0 },
     sessionFile: null, lastDiff: null, sessionStart: Date.now(), log: null,
+    readCache: new Map(),
     getMessages: () => messages, setMessages: m => { messages = m; },
     onTheme: null, // dashboard: aksen header mengikuti palet C dinamis otomatis
   };
@@ -1062,7 +1126,15 @@ async function replTui(cfg, flags, cwd) {
       messages.push({ role: 'user', content: text });
       ctrl = new AbortController();
       try {
-        await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats });
+        await runTurn(cfg, messages, {
+          cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
+          readCache: ctx.readCache,
+          askContinue: async ({ limit }) => {
+            tui.addChat('system', `Batas ${limit} langkah tercapai. Lanjut ${limit} langkah lagi? [y] lanjut · [n] berhenti`);
+            const raw = await tui.waitPermission(`Batas ${limit} langkah tercapai — lanjut ${limit} lagi?`);
+            return /^y(a)?$/i.test(String(raw).trim());
+          },
+        });
         saveCtxSession(ctx, messages);
         if (notifyOn()) notify('Keya', 'Selesai menjawab');
       } catch (e) {

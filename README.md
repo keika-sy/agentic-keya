@@ -107,6 +107,41 @@ Di REPL: `/provider` untuk list, `/provider <nama>` untuk ganti provider aktif
 (model ikut provider itu), `/model <nama>` tetap bisa override model sesi itu.
 `/provider` dan `/model` **tanpa nama** membuka picker bernomor (lihat bawah).
 
+## Optimasi + Rapihan v0.15.0
+
+Dari sesi nyata audit + fix file 3.475 baris di HP (mentok batas langkah dua
+kali, 2,16 juta token):
+
+- **Batas langkah bisa diatur + tanya lanjut** — default naik 25 → **50**
+  langkah model per giliran. Atur via `/steps [n]` di REPL (tersimpan ke
+  `maxSteps` di config, rentang 1–500) atau env `KEYA_MAX_STEPS`. Mentok
+  batas di REPL/dashboard tidak lagi berhenti mati: ditanya
+  `Batas N langkah tercapai. Lanjut N langkah lagi? [y] lanjut · [n] berhenti`
+  — `y` menambah jatah sebesar batas lagi, `n`/Ctrl+C berhenti dengan baris
+  penutup eksplisit. Mode `run`/non-interaktif tetap berhenti di batas.
+- **Diff izin berdampingan** — terminal ≥ 100 kolom: preview diff di kotak
+  izin jadi dua kolom, **kiri baris lama (merah, `−`), kanan baris baru
+  (hijau, `+`)**, dipasangkan per blok perubahan, konteks di kedua kolom.
+  Di bawah 100 kolom (HP) bertumpuk seperti biasa, wrap lanjutan sejajar
+  sesudah awalan. Paksa mode dengan env `KEYA_DIFF=side|stack`.
+- **Tree satu pohon per giliran** — cabang tool tengah tampil `├─`, hanya
+  cabang terakhir giliran `└─` (dulu semua `└─` karena flush per langkah).
+  Teks jawaban di tengah menutup segmen tree; tool sesudahnya pohon baru.
+- **Prompt tidak nyangkut di streaming** — ketikan di tengah giliran tidak
+  lagi terecho/digambar ulang di dalam kotak jawaban; baris antrean tetap
+  diproses berurutan sesudah giliran selesai.
+- **Hemat token** — `read_file` default **500 baris** per panggilan dengan
+  header rentang + total baris + offset lanjutan; rentang yang sama persis
+  tidak dibaca ulang dalam satu sesi (isi tidak diulang, kecuali
+  `force: true` atau file berubah); hasil bash/grep sangat panjang dipotong
+  **tengah** (kepala + ekor + penanda `… N baris dipotong …`).
+- **Saring bocoran reasoning berpenanda** — blok `<think>…</think>`,
+  `<thinking>…</thinking>`, `<reasoning>…</reasoning>` yang bocor ke isi
+  jawaban dibuang dari tampilan dan riwayat (default ON; matikan via
+  `"stripReasoning": false` di config atau `KEYA_STRIP_REASONING=0`). Baris
+  pembuka reasoning **tanpa penanda** tidak ditebak/dibuang — itu perilaku
+  modelnya.
+
 ## Pakai
 
 ```sh
