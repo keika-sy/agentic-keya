@@ -17,7 +17,7 @@ const BUILTINS = ['help', 'provider', 'model', 'models', 'skills', 'skill', 'the
   'markdown', 'syntax', 'treediff', 'expand', 'full', 'doctor', 'checkpoint', 'checkpoints',
   'rollback', 'cost', 'bg', 'jobs', 'job', 'undo', 'copy', 'clear', 'plan', 'build', 'yolo',
   'diff', 'revert', 'compact', 'notify', 'save', 'resume', 'sessions', 'exit', 'quit',
-  'commands', 'rules', 'context', 'trust'];
+  'commands', 'rules', 'context', 'trust', 'agents', 'hooks'];
 
 function writeFile(root, rel, content) {
   const p = path.join(root, rel);
@@ -322,7 +322,7 @@ test('pipa: /commands, /rules, /context, /help; command project belum trust dito
   assert.ok(!fs.existsSync(path.join(home, '.keya', 'trust.json')), 'tidak ada trust diam-diam');
 });
 
-test('pipa: /trust eksplisit lalu custom command jalan (placeholder, model, mode, agent dicatat)', async () => {
+test('pipa: /trust eksplisit lalu custom command jalan (placeholder, model, mode, agent didelegasikan)', async () => {
   const home = tmp('keya-v026-home-');
   const proj = tmp('keya-v026-proj-');
   const requests = [];
@@ -339,14 +339,19 @@ test('pipa: /trust eksplisit lalu custom command jalan (placeholder, model, mode
     writeFile(proj, '.keya/commands/review.md',
       '---\ndescription: Review file\nmodel: model-khusus\nmode: plan\nagent: reviewer\n---\nReview $1 dengan fokus $ARGUMENTS\n');
     writeFile(proj, '.keya/rules/selalu.md', 'RULE-SELALU-UNIK\n');
+    // v0.27.0: agent: sekarang delegasi subagent sungguhan (dulu dicatat
+    // "belum didukung"); definisi reviewer global supaya delegasi jalan.
+    writeFile(home, '.keya/agents/reviewer.md', '---\ntools: [read_file]\n---\nKAMU-REVIEWER-V026.\n');
     const { out } = await runPipeAsync(home, proj,
       '/review app.js keamanan\n/trust review\n/trust rules/selalu\n/review app.js keamanan\n/exit\n');
     assert.match(out, /belum dipercaya/, 'percobaan pertama ditolak');
     assert.match(out, /dipercaya/, '/trust mencatat kepercayaan');
     assert.match(out, /hasil review/, 'command jalan sesudah trust');
-    assert.match(out, /agent "reviewer" belum didukung/, 'agent dicatat jujur, jalan sebagai prompt biasa');
+    assert.match(out, /agent=reviewer \(delegasi subagent\)/, 'agent didelegasikan ke subagent (v0.27.0)');
+    assert.ok(!/belum didukung/.test(out), 'catatan belum didukung Fase 1 hilang');
     assert.strictEqual(requests.length, 1, 'hanya satu request model (yang belum trust tidak jalan)');
-    assert.strictEqual(requests[0].model, 'model-khusus', 'model frontmatter dipakai giliran itu');
+    assert.strictEqual(requests[0].model, 'model-khusus', 'model frontmatter command menang untuk subagent');
+    assert.match(requests[0].messages[0].content, /KAMU-REVIEWER-V026/, 'system prompt anak = definisi agent');
     const sent = JSON.stringify(requests[0].messages);
     assert.match(sent, /Review app\.js dengan fokus app\.js keamanan/, 'placeholder ter-expand');
     assert.match(sent, /RULE-SELALU-UNIK/, 'rule selalu project aktif sesudah trust masuk system prompt');
@@ -436,7 +441,7 @@ test('pipa: /trust semua + nama ambigu command/rule harus disebut lengkap', () =
   assert.match(out, /commands\/sama dipercaya/);
   assert.match(out, /rules\/sama dipercaya/);
   assert.match(out, /rules\/lain dipercaya/);
-  assert.match(out, /tidak ada command\/rule project yang menunggu izin/);
+  assert.match(out, /tidak ada command\/rule\/agent\/hook project yang menunggu izin/); // v0.27.0: jenis trust bertambah
 });
 
 test('commands+rules: symlink menunjuk keluar folder ditolak', () => {

@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.26.0-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.27.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -26,6 +26,7 @@ Tidak ada `npm install` paket pihak ketiga, tidak ada binary khusus.
 - [Perintah](#perintah)
 - [Skills](#skills)
 - [Custom commands & rules](#custom-commands--rules)
+- [Subagent & hooks](#subagent--hooks)
 - [Search internet](#search-internet)
 - [Pertanyaan pilihan](#pertanyaan-pilihan)
 - [Konfigurasi](#konfigurasi)
@@ -47,7 +48,7 @@ tepi layar:
                         █▀▄ ██▄  █  █▀█
                         ▀ ▀ ▀▀▀  ▀  ▀ ▀
                         ━━━━━━━━━━━━━━━
-                      Agentic Keya v0.26.0
+                      Agentic Keya v0.27.0
      ╭─────── nama-model · provider · mode=ask · ~ ───────╮
      │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
      ╰────────────────────────────────────────────────────╯
@@ -189,6 +190,20 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 - **Pertanyaan pilihan** — untuk keputusan yang memang milikmu, keya
   bertanya lewat menu radio/centang (`ask_user`) di dalam kotak giliran,
   bukan menebak (lihat [Pertanyaan pilihan](#pertanyaan-pilihan)).
+- **Subagent** — definisi agent di `.keya/agents/*.md` /
+  `~/.keya/agents/*.md` (frontmatter `name`/`description`/`model`/
+  `provider`/`tools`, isi file = system prompt agent) didelegasikan
+  lewat tool `spawn_agent`: konteks bersih terpisah, tool anak dibatasi
+  allowlist, gate izin + mode diwarisi, kedalaman maks 1, hasil balik
+  hanya laporan akhir + ringkasan langkah/token. Frontmatter `agent:`
+  di custom command mendelegasikan prompt-nya ke agent itu. Biaya anak
+  masuk `/cost` berlabel `subagent:<nama>`. Daftar: `/agents`
+  (lihat [Subagent & hooks](#subagent--hooks)).
+- **Hooks** — perintah shell di `.keya/hooks.json` /
+  `~/.keya/hooks.json` pada event `SessionStart`, `PreToolUse` (bisa
+  memblokir tool), `PostToolUse`, dan `Stop`, dengan `matcher` pola
+  nama tool dan input JSON via stdin. Daftar: `/hooks`
+  (lihat [Subagent & hooks](#subagent--hooks)).
 
 ### Provider
 
@@ -345,15 +360,17 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/syntax [on\|off]` | Syntax highlighting blok kode + diff |
 | `/treediff [on\|off]` | Mini-diff isi baris berubah di tree eksekusi |
 | `/expand [file]` | Diff perubahan terakhir tampil penuh (alias `/full`; hanya sesi ini) |
-| `/doctor` | Cek kesehatan config/provider/skills/Node/git |
+| `/doctor` | Cek kesehatan config/provider/skills/agent/hook/Node/git |
 | `/checkpoint [nama\|file…]` | Snapshot file untuk `/rollback` |
 | `/checkpoints` | Daftar checkpoint tersimpan |
 | `/rollback [id]` | Balikkan file ke checkpoint (default terakhir) |
-| `/cost` | Rincian token sesi per model+provider |
+| `/cost` | Rincian token sesi per model+provider (subagent berlabel `subagent:<nama>`) |
 | `/context` | Estimasi konteks per kategori + persen window bila diketahui |
 | `/commands` | Daftar custom command + status trust/bentrok |
 | `/rules` | Daftar rules + status aktif |
-| `/trust [nama]` | Izinkan command/rule project (tanpa nama: yang menunggu izin) |
+| `/agents` | Daftar subagent + status trust |
+| `/hooks` | Daftar hook + status trust |
+| `/trust [nama]` | Izinkan command/rule/agent/hook project (tanpa nama: yang menunggu izin) |
 | `/<nama> [argumen]` | Custom command dari `.keya/commands/<nama>.md` |
 | `/bg <perintah>` | Jalankan perintah bash di background |
 | `/jobs` · `/job <id>` · `/job stop <id>` | Daftar / output / hentikan tugas background |
@@ -457,9 +474,12 @@ Lalu di REPL: `/review app.js keamanan` — atau sekali jalan:
 - **Frontmatter** (semua opsional) — `description` dan `argument-hint`
   untuk daftar `/commands`; `model` dan `mode` (`ask`/`plan`/`yolo`)
   berlaku untuk giliran command itu saja lalu dipulihkan (mode tidak
-  valid ditolak, tidak diam-diam jalan di mode lain); `agent` dicatat
-  dan ditampilkan, tetapi delegasi ke agent khusus belum tersedia —
-  command-nya jalan sebagai prompt biasa dengan catatan jujur.
+  valid ditolak, tidak diam-diam jalan di mode lain); `agent`
+  mendelegasikan prompt hasil substitusi ke subagent bernama itu
+  (lihat [Subagent & hooks](#subagent--hooks)) — `model` command
+  menang atas model definisi agent untuk giliran itu, `mode` diwarisi
+  anak. Agent tidak ditemukan / agent project belum dipercaya =
+  command ditolak jujur, tidak jalan sebagai prompt biasa.
 - Kotak `You` menampilkan yang kamu ketik (`/review app.js keamanan`),
   riwayat sesi menyimpan prompt hasil ekspansi.
 
@@ -499,24 +519,120 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
 - Isi rule adalah konteks/instruksi kerja, bukan izin tool — gate
   `ask`/`plan`/`yolo` tetap berlaku apa adanya.
 
-### Trust: command & rule project
+### Trust: command, rule, agent & hook project
 
-File di `.keya/` milik project adalah prompt pihak ketiga — repo asing
-bisa menyelipkannya. Karena itu command/rule **project** tidak aktif
-sebelum kamu mengizinkannya secara eksplisit:
+File di `.keya/` milik project adalah prompt/kode pihak ketiga — repo
+asing bisa menyelipkannya. Karena itu command/rule/agent/hook
+**project** tidak aktif sebelum kamu mengizinkannya secara eksplisit:
 
-- Saat start, keya menyebut command/rule project yang belum dipercaya;
-  `/commands` dan `/rules` menandainya.
-- Di terminal interaktif, menjalankan command project pertama kali
-  meminta izin dulu. Di pipa/non-interaktif command itu **ditolak**
-  dengan pesan jujur, tidak jalan diam-diam.
+- Saat start, keya menyebut yang belum dipercaya; `/commands`,
+  `/rules`, `/agents`, dan `/hooks` menandainya.
+- Di terminal interaktif, menjalankan command/agent project pertama
+  kali meminta izin dulu. Di pipa/non-interaktif yang belum dipercaya
+  **ditolak** dengan pesan jujur, tidak jalan diam-diam. Hook project
+  yang belum dipercaya tidak jalan sama sekali.
 - Izin eksplisit lewat `/trust <nama>`, `/trust commands/<nama>`,
-  `/trust rules/<nama>`, atau `/trust semua` sesudah kamu membaca
-  isinya. Kepercayaan dicatat sebagai **hash isi file** di
-  `~/.keya/trust.json` (mode `0600`): isi berubah = hash beda = tanya
-  lagi. Symlink yang menunjuk keluar folder `.keya/commands` /
-  `.keya/rules` selalu ditolak.
+  `/trust rules/<nama>`, `/trust agents/<nama>`, `/trust hooks`, atau
+  `/trust semua` sesudah kamu membaca isinya. Kepercayaan dicatat
+  sebagai **hash isi file** di `~/.keya/trust.json` (mode `0600`):
+  isi berubah = hash beda = tanya lagi. Symlink yang menunjuk keluar
+  foldernya selalu ditolak.
 - File global di `~/.keya/` milikmu sendiri, tidak perlu trust.
+
+## Subagent & hooks
+
+### Subagent
+
+Satu file markdown = satu definisi agent. Isi file adalah system
+prompt agent; frontmatter-nya opsional:
+
+```markdown
+<!-- .keya/agents/reviewer.md -->
+---
+description: Review kode, read-only
+model: nama-model-cepat
+tools: [read_file, grep_search, git_diff]
+---
+
+Kamu reviewer kode. Baca file yang disebut, cari bug dan risiko
+keamanan, laporkan temuan per tingkat keparahan. Jangan mengubah apa
+pun.
+```
+
+Model induk mendelegasikan lewat tool **`spawn_agent`**
+(`{agent?, task, model?}`) — atau kamu lewat custom command
+berfrontmatter `agent: reviewer`. Anak jalan dengan **konteks bersih**
+(system prompt definisi + tugas saja, tidak melihat percakapan induk)
+dan induk hanya menerima **laporan akhir + ringkasan langkah/token**,
+jadi konteks induk tetap ramping.
+
+- **Lokasi** — project `.keya/agents/<nama>.md`, global
+  `~/.keya/agents/<nama>.md`; project menang bila nama sama. `name`
+  frontmatter menang atas nama file. Daftar + status trust: `/agents`.
+  Agent terpercaya dikenalkan ke model di system prompt.
+- **Frontmatter** — `description` untuk daftar/indeks; `provider`
+  (nama provider di config) dan `model` memilih provider/model anak
+  (argumen `model` saat spawn menang atas keduanya); `tools` adalah
+  **allowlist** tool anak (list YAML/koma/inline; `tools: []` = tanpa
+  tool sama sekali; nama tool asing = error jujur, spawn ditolak).
+  Tanpa `tools` — dan tanpa definisi agent sama sekali (`spawn_agent`
+  hanya dengan `task`) — anak memakai **tool default aman** read-only:
+  `read_file`, `list_dir`, `glob`, `grep_search`, `git_status`,
+  `git_diff`, `list_skills`, `load_skill`, `web_search`, `web_fetch`,
+  `ask_user`.
+- **Keamanan** — `spawn_agent` selalu dicabut dari anak (**kedalaman
+  maks 1**, ditegakkan di daftar tool dan saat eksekusi, allowlist pun
+  tidak bisa mengembalikannya). Gate izin + mode sesi **diwarisi**:
+  mode `plan` induk = anak read-only, mode `ask` = tool tulis anak
+  tetap minta izin (berlabel `[subagent <nama>]`). Agent project wajib
+  `/trust agents/<nama>` sebelum spawn pertama; global tanpa trust.
+- **Biaya** — token anak masuk `/cost` sebagai baris terpisah berlabel
+  `subagent:<nama>`, persisten per sesi seperti baris induk.
+
+### Hooks
+
+Perintah shell yang jalan pada event sesi, didefinisikan di
+`.keya/hooks.json` (project) dan/atau `~/.keya/hooks.json` (global) —
+keduanya jalan, global dulu lalu project:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{ "command": "echo sesi mulai >> .keya/hook.log" }],
+    "PreToolUse": [
+      { "matcher": "bash", "command": "./cek-bash.sh", "timeout": 5 },
+      { "matcher": "^(write|edit)_file$", "command": "./cek-tulis.sh" }
+    ],
+    "PostToolUse": [{ "command": "./catat-tool.sh" }],
+    "Stop": [{ "command": "echo giliran selesai >> .keya/hook.log" }]
+  }
+}
+```
+
+- **Event** — `SessionStart` sekali per sesi sebelum giliran pertama;
+  `PreToolUse` sebelum tool jalan; `PostToolUse` sesudah tool yang
+  benar-benar jalan; `Stop` di akhir tiap giliran (payload membawa
+  `status`: `selesai`/`gagal`/`dibatalkan`/`batas-langkah`). Hook juga
+  berlaku untuk tool subagent.
+- **`matcher`** (Pre/PostToolUse saja) — pola nama tool: glob sederhana
+  bila mengandung `*`/`?` (`write_*`), selain itu regex
+  (`^(write|edit)_file$`); tanpa matcher = semua tool.
+- **Blokir PreToolUse** — exit nonzero, atau stdout JSON
+  `{"decision":"block","reason":"..."}`: tool tidak jalan dan alasannya
+  disampaikan ke model apa adanya. Hook yang **timeout/error tidak
+  memblokir dan tidak menjatuhkan sesi** — hanya blokir eksplisit yang
+  menghentikan tool; kegagalannya dicatat sebagai catatan jujur.
+- **Input stdin** — JSON `{event, tool, args, cwd, session_id, mode}`
+  (PostToolUse tambahan `result` ringkas + `is_error`; Stop tambahan
+  `status`). `args` diringkas: nilai besar dipotong, field bernama
+  rahasia (`apiKey`, `token`, …) disembunyikan — API key tidak pernah
+  diteruskan ke hook, termasuk lewat environment.
+- **`timeout`** — detik, default 10, maks 60. Perintah jalan via
+  `/bin/sh -c` di folder project.
+- **Trust** — `hooks.json` project adalah kode pihak ketiga: tidak
+  jalan sebelum `/trust hooks` (hash isi file); global milikmu sendiri
+  langsung jalan. Daftar + status: `/hooks`; `/doctor` juga
+  menampilkan hook/agent terpasang + status trust-nya.
 
 ## Search internet
 
@@ -608,7 +724,11 @@ Semua state lokal ada di `~/.keya/`:
 | `.keya/commands/` | Custom command project (menang atas global; wajib `/trust`) |
 | `~/.keya/rules/` | Rules global (selalu aktif / path-scoped) |
 | `.keya/rules/` | Rules project (menang atas global; wajib `/trust`) |
-| `~/.keya/trust.json` | Hash command/rule project yang sudah dipercaya (mode `0600`) |
+| `~/.keya/agents/` | Definisi subagent global (`<nama>.md`) |
+| `.keya/agents/` | Definisi subagent project (menang atas global; wajib `/trust`) |
+| `~/.keya/hooks.json` | Hooks global (SessionStart/PreToolUse/PostToolUse/Stop) |
+| `.keya/hooks.json` | Hooks project (wajib `/trust hooks`) |
+| `~/.keya/trust.json` | Hash command/rule/agent/hook project yang sudah dipercaya (mode `0600`) |
 
 Contoh `config.json`:
 
@@ -678,12 +798,19 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
   (maks 200 baris, dengan peringatan jujur bila terpotong).
 - **Config terproteksi** — `~/.keya/config.json` ditulis mode `0600`,
   direktorinya `0700`; API key tidak pernah ditampilkan utuh di mana pun.
-- **Trust project** — command/rule di `.keya/` project adalah prompt
-  pihak ketiga: tidak aktif sebelum kamu mengizinkannya (`/trust`,
-  tercatat per hash isi file di `~/.keya/trust.json`); isi berubah =
-  tanya lagi, pipa/non-interaktif menolak yang belum dipercaya, dan
-  symlink keluar folder ditolak. Mode `plan` tetap read-only apa pun
-  isi command/rule-nya.
+- **Trust project** — command/rule/agent/hook di `.keya/` project
+  adalah prompt/kode pihak ketiga: tidak aktif sebelum kamu
+  mengizinkannya (`/trust`, tercatat per hash isi file di
+  `~/.keya/trust.json`); isi berubah = tanya lagi, pipa/non-interaktif
+  menolak yang belum dipercaya, dan symlink keluar folder ditolak.
+  Mode `plan` tetap read-only apa pun isi command/rule/agent-nya, dan
+  diwarisi subagent.
+- **Subagent terbatas** — tool anak dibatasi allowlist definisi (tanpa
+  definisi = read-only), `spawn_agent` dicabut dari anak (kedalaman
+  maks 1), gate izin induk berlaku untuk anak.
+- **Hooks tidak membocorkan rahasia** — payload stdin hook berisi args
+  ringkas (nilai besar dipotong, field rahasia disembunyikan) dan
+  environment hook tanpa API key.
 - **Zero dependencies** — tidak ada kode pihak ketiga yang ikut jalan;
   permukaan serangannya hanya Node.js dan provider yang kamu pilih.
 - **Data lokal** — config, sesi, dan riwayat tinggal di perangkatmu; yang
@@ -699,7 +826,7 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 
 ```text
 bin/keya.js            CLI + REPL + slash command + picker + subcommand provider
-lib/agent.js           Streaming SSE, loop tool-calling, gate izin, renderer linear
+lib/agent.js           Streaming SSE, loop tool-calling, gate izin, subagent, renderer linear
 lib/tools.js           Definisi + eksekusi tool, ringkasan gate berisi diff
 lib/ui.js              Tema, gradasi, kotak, status bar/line, spinner, animasi
 lib/markdown.js        Render markdown streaming (mode simpel + dashboard)
@@ -713,9 +840,11 @@ lib/provider-wizard.js Wizard tambah provider
 lib/skills.js          Discovery, indeks, muat & pasang skill (SKILL.md)
 lib/commands.js        Custom commands .keya/commands (template + placeholder)
 lib/rules.js           Rules selalu-aktif + path-scoped (glob, suntik sekali/sesi)
-lib/trust.js           Kepercayaan command/rule project per hash isi file
+lib/agents.js          Definisi subagent .keya/agents (frontmatter + allowlist)
+lib/hooks.js           Hooks .keya/hooks.json (event, matcher, blokir PreToolUse)
+lib/trust.js           Kepercayaan command/rule/agent/hook project per hash isi
 lib/context.js         Estimasi konteks per kategori (/context)
-lib/frontmatter.js     Parser frontmatter sederhana (commands + rules)
+lib/frontmatter.js     Parser frontmatter sederhana (commands + rules + agents)
 lib/md-files.js        Pemindai folder *.md (nama, symlink, batas ukuran)
 lib/config.js          Config multi-provider + migrasi + env override
 lib/diff.js            Diff baris (gate izin + statistik + mini-diff tree)
@@ -786,6 +915,20 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.27.0** — subagent (definisi `.keya/agents/*.md` +
+  `~/.keya/agents/*.md`, frontmatter `name`/`description`/`model`/
+  `provider`/`tools`, isi file = system prompt agent; tool
+  `spawn_agent` konteks bersih, allowlist tool anak / default aman
+  read-only, gate + mode plan diwarisi, kedalaman maks 1, laporan
+  akhir + ringkasan langkah/token, biaya `/cost` label
+  `subagent:<nama>`, `/agents`; frontmatter `agent:` custom command
+  kini mendelegasikan sungguhan) dan hooks (`.keya/hooks.json` +
+  `~/.keya/hooks.json`; `SessionStart`/`PreToolUse`/`PostToolUse`/
+  `Stop`, `matcher` glob/regex, blokir PreToolUse via exit nonzero /
+  JSON `decision:block`, payload JSON stdin tanpa rahasia, timeout
+  default 10 maks 60 detik, `/hooks`). Agent/hook project wajib
+  `/trust` per hash seperti command/rule; `/doctor` menampilkan
+  agent/hook + status trust.
 - **v0.26.0** — custom commands (`.keya/commands/*.md` +
   `~/.keya/commands/*.md` jadi slash command; `$ARGUMENTS`/`$1`–`$9`;
   frontmatter `description`/`argument-hint`/`model`/`mode`/`agent`;

@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const { loadConfig, loadStore, saveStore, persistProviderModel, persistActiveProvider, publicConfig, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps, resolveContextWindow } = require('../lib/config');
-const { systemPrompt, runTurn, listModels, fetchModels, splitForCompact, buildCompacted, historyStats, summarizeHistory, LinearRenderer, expandDiffText } = require('../lib/agent');
+const { systemPrompt, runTurn, runDelegatedTurn, listModels, fetchModels, splitForCompact, buildCompacted, historyStats, summarizeHistory, LinearRenderer, expandDiffText } = require('../lib/agent');
 const { runBash } = require('../lib/tools');
 const { expandAtFiles, userContent, imageMarker } = require('../lib/atfile');
 const { runDoctor } = require('../lib/doctor');
@@ -27,6 +27,9 @@ const commandsLib = require('../lib/commands');
 const rulesLib = require('../lib/rules');
 const trustLib = require('../lib/trust');
 const contextLib = require('../lib/context');
+const agentsLib = require('../lib/agents');
+const hooksLib = require('../lib/hooks');
+const crypto = require('crypto');
 const highlightLib = require('../lib/highlight');
 const { InputTransformer, NL } = require('../lib/multiline');
 const { PassThrough } = require('stream');
@@ -66,8 +69,8 @@ REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI k
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks; @gambar.jpg/png/webp/gif (maks 5MB, di dalam project) melampirkan gambar untuk model vision.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
 Input multi-baris: tempel teks multi-baris apa adanya (bracketed paste — newline tempelan tidak mengirim; tempelan besar tampil sebagai [tempelan N baris]), Alt+Enter / Ctrl+J menyisipkan baris baru tanpa mengirim, Enter mengirim utuh. Slash command tetap satu baris.
-Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] /doctor /checkpoint [nama|file…] /checkpoints /rollback [id] /cost /context /commands /rules /trust [nama] /bg <perintah> /jobs /job [stop] <id> /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit
-Custom commands: .keya/commands/<nama>.md (project) + ~/.keya/commands/<nama>.md (global) jadi /<nama> ($ARGUMENTS, $1..$9). Rules: .keya/rules/*.md + ~/.keya/rules/*.md (frontmatter paths: glob = path-scoped, tanpa paths = selalu aktif). Command/rule project wajib dipercaya dulu lewat /trust (hash isi file); global milikmu sendiri.`;
+Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] /doctor /checkpoint [nama|file…] /checkpoints /rollback [id] /cost /context /commands /rules /agents /hooks /trust [nama] /bg <perintah> /jobs /job [stop] <id> /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit
+Custom commands: .keya/commands/<nama>.md (project) + ~/.keya/commands/<nama>.md (global) jadi /<nama> ($ARGUMENTS, $1..$9); frontmatter agent: mendelegasikan ke subagent. Rules: .keya/rules/*.md + ~/.keya/rules/*.md (frontmatter paths: glob = path-scoped, tanpa paths = selalu aktif). Subagent: .keya/agents/*.md + ~/.keya/agents/*.md (frontmatter name/description/model/provider/tools, isi = system prompt agent) lewat tool spawn_agent. Hooks: .keya/hooks.json + ~/.keya/hooks.json (SessionStart/PreToolUse/PostToolUse/Stop; PreToolUse bisa memblokir tool). Command/rule/agent/hook project wajib dipercaya dulu lewat /trust (hash isi file); global milikmu sendiri.`;
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
@@ -92,7 +95,9 @@ const SLASH_HELP = [
   ['/context', 'Estimasi pemakaian konteks per kategori (system/rules/skill/riwayat/tool/gambar)'],
   ['/commands', 'Daftar custom command (.keya/commands + ~/.keya/commands)'],
   ['/rules', 'Daftar rules + status aktif (.keya/rules + ~/.keya/rules)'],
-  ['/trust [nama]', 'Izinkan command/rule project (tanpa nama: daftar yang belum dipercaya)'],
+  ['/agents', 'Daftar subagent + status trust (.keya/agents + ~/.keya/agents)'],
+  ['/hooks', 'Daftar hook + status trust (.keya/hooks.json + ~/.keya/hooks.json)'],
+  ['/trust [nama]', 'Izinkan command/rule/agent/hook project (tanpa nama: daftar yang belum dipercaya)'],
   ['/bg <perintah>', 'Jalankan perintah bash di background'],
   ['/jobs', 'Daftar tugas background'],
   ['/job <id>', 'Output terakhir tugas background'],
@@ -127,8 +132,9 @@ const BUILTIN_SLASH = [...new Set([...SLASH_HELP.map(([c]) => c.slice(1).split('
 function buildSystemPrompt(cwd, cfg, ctx) {
   const skills = skillsLib.discoverSkills({ cwd });
   const rulesText = rulesLib.alwaysRulesText(rulesLib.discoverRules({ cwd }));
+  const agentsText = agentsLib.agentIndexPrompt(agentsLib.discoverAgents({ cwd }));
   if (ctx) ctx.systemParts = { rules: rulesText, skills: skillsLib.skillIndexPrompt(skills) };
-  return systemPrompt(cwd, skills, { webSearch: cfg && cfg.webSearch, rulesText });
+  return systemPrompt(cwd, skills, { webSearch: cfg && cfg.webSearch, rulesText, agentsText });
 }
 
 // Command/rule project yang belum dipercaya (prompt pihak ketiga yang
@@ -141,25 +147,62 @@ function untrustedProjectItems(cwd) {
   for (const r of rulesLib.discoverRules({ cwd }).rules) {
     if (r.source === 'project' && !r.trusted) items.push({ kind: 'rules', item: r });
   }
+  for (const a of agentsLib.discoverAgents({ cwd }).agents) {
+    if (a.source === 'project' && !a.trusted) items.push({ kind: 'agents', item: a });
+  }
+  for (const f of hooksLib.discoverHooks({ cwd }).files) {
+    if (f.source === 'project' && !f.trusted && f.count > 0) items.push({ kind: 'hooks', item: f });
+  }
   return items;
 }
 function untrustedNotice(cwd) {
   const items = untrustedProjectItems(cwd);
   if (!items.length) return null;
   const names = items.map(({ kind, item }) => `${kind}/${item.name}`).join(', ');
-  return `[trust] ${items.length} command/rule project belum dipercaya dan tidak aktif: ${names} — izinkan dengan /trust <nama> (detail /commands + /rules).`;
+  return `[trust] ${items.length} command/rule/agent/hook project belum dipercaya dan tidak aktif: ${names} — izinkan dengan /trust <nama> (detail /commands, /rules, /agents, /hooks).`;
 }
 
 // Catatan jujur saat custom command jalan: model/mode giliran itu dan
-// agent yang belum didukung tidak disembunyikan.
+// delegasi subagent (frontmatter agent:, v0.27.0) tidak disembunyikan.
 function commandMetaNote(meta) {
   if (!meta) return null;
   const parts = [`[command /${meta.name} · ${meta.source}`];
   if (meta.mode) parts.push(`mode=${meta.mode} (giliran ini)`);
   if (meta.model) parts.push(`model=${meta.model} (giliran ini)`);
-  let note = parts.join(' · ') + ']';
-  if (meta.agent) note += `\n[catatan: agent "${meta.agent}" belum didukung — command dijalankan sebagai prompt biasa]`;
-  return note;
+  if (meta.agent) parts.push(`agent=${meta.agent} (delegasi subagent)`);
+  return parts.join(' · ') + ']';
+}
+
+// Validasi target delegasi custom command agent: (v0.27.0) sebelum
+// giliran jalan. Return { agent } bila boleh jalan, atau { error }
+// jujur: agent tidak ditemukan / agent project belum dipercaya (di
+// terminal interaktif ditanya sekali, pola trust command).
+async function resolveCommandAgent(custom, cwd, gate, isTTY) {
+  const discovered = agentsLib.discoverAgents({ cwd });
+  const agent = agentsLib.findAgent(discovered, custom.agent);
+  if (!agent) {
+    const names = discovered.agents.map(a => a.name);
+    return { error: `[command /${custom.name}] agent "${custom.agent}" tidak ditemukan — tidak dijalankan. Agent yang tersedia: ${names.length ? names.join(', ') : '(belum ada)'} (daftar: /agents).` };
+  }
+  if (agent.source === 'project' && !agent.trusted) {
+    if (isTTY && gate && gate.ask) {
+      const summary = [
+        `trust: agent project "${agent.name}" belum dipercaya`,
+        `file: ${agent.path}`,
+        agent.description ? `deskripsi: ${agent.description}` : null,
+        'Isinya adalah system prompt dari project ini. Izinkan agent ini? Kepercayaan dicatat per hash isi file; isi berubah = tanya lagi.',
+      ].filter(Boolean).join('\n');
+      const ans = await gate.ask(summary);
+      if (ans !== 'y' && ans !== 'a') {
+        return { error: `[command /${custom.name} dibatalkan — agent "${agent.name}" belum dipercaya]` };
+      }
+      try { trustLib.recordTrust(agent.path, agent.hash); }
+      catch (e) { return { error: '[trust] gagal mencatat kepercayaan: ' + e.message }; }
+    } else {
+      return { error: `[command /${custom.name}] agent project "${agent.name}" belum dipercaya — tidak dijalankan. Baca ${agent.path}, lalu izinkan dengan /trust agents/${agent.name}.` };
+    }
+  }
+  return { agent };
 }
 
 
@@ -733,6 +776,7 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   // command project yang belum dipercaya ditolak jujur, tidak jalan
   // diam-diam. Flag --plan/--yolo eksplisit menang atas mode frontmatter.
   let promptText = prompt;
+  let commandMeta = null;
   const slashMatch = prompt.match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
   if (slashMatch) {
     const custom = commandsLib.findCommand(
@@ -753,8 +797,19 @@ async function cmdRun(prompt, cfg, flags, cwd) {
         process.exitCode = 1;
         return;
       }
+      // Delegasi agent: (v0.27.0): agent tidak ditemukan / project
+      // belum dipercaya = tolak jujur, tidak jalan sebagai prompt biasa.
+      if (custom.agent) {
+        const resolved = await resolveCommandAgent(custom, cwd, gate, false);
+        if (resolved.error) {
+          console.error(resolved.error);
+          process.exitCode = 1;
+          return;
+        }
+      }
       promptText = commandsLib.expandCommand(custom, slashMatch[2] || '');
-      if (custom.model) cfg.model = custom.model;
+      commandMeta = { name: custom.name, source: custom.source, model: custom.model, mode: custom.mode, agent: custom.agent };
+      if (custom.model && !custom.agent) cfg.model = custom.model;
       if (custom.mode && !flags.plan && !flags.yolo) gate.mode = custom.mode;
       const note = commandMetaNote(custom);
       if (note) console.error(note);
@@ -770,8 +825,14 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   const jobs = new JobManager({ onDone: (j) => console.error(`[bg #${j.id} ${j.status}] ${j.command}`) });
   const ctrl = new AbortController();
   process.on('SIGINT', () => ctrl.abort());
+  const sessionStats = costLib.newCostStats();
   try {
-    await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, jobs, ruleInjected: new Set() });
+    const sessionOpts = { cwd, gate, signal: ctrl.signal, jobs, ruleInjected: new Set(), sessionStats, sessionId: crypto.randomUUID(), hookState: {} };
+    if (commandMeta && commandMeta.agent) {
+      await runDelegatedTurn(cfg, messages, { ...sessionOpts, agentName: commandMeta.agent, task: text, model: commandMeta.model });
+    } else {
+      await runTurn(cfg, messages, sessionOpts);
+    }
     saveSession(messages);
   } catch (e) {
     if (e.name === 'AbortError') console.error('\n[dibatalkan]');
@@ -1087,28 +1148,33 @@ function snapshotPathsSafe(cwd, targets, opts) {
   catch (e) { return { manifest: null, notes: [e.message] }; }
 }
 
-// /trust (v0.26.0): izin eksplisit untuk command/rule project. Tanpa
-// argumen = daftar yang belum dipercaya. Argumen: nama, commands/<nama>,
-// rules/<nama>, atau "semua". Mengetik perintah ini adalah izinnya —
-// hash isi file saat ini dicatat; isi berubah = harus trust lagi.
+// /trust (v0.26.0, diperluas v0.27.0): izin eksplisit untuk
+// command/rule/agent/hook project. Tanpa argumen = daftar yang belum
+// dipercaya. Argumen: nama, commands/<nama>, rules/<nama>,
+// agents/<nama>, hooks, atau "semua". Mengetik perintah ini adalah
+// izinnya — hash isi file saat ini dicatat; isi berubah = trust lagi.
 function processTrust(arg, cwd) {
   const all = [
     ...commandsLib.discoverCommands({ cwd, builtinNames: BUILTIN_SLASH }).commands
       .filter(c => c.source === 'project' && !c.conflict).map(item => ({ kind: 'commands', item })),
     ...rulesLib.discoverRules({ cwd }).rules
       .filter(r => r.source === 'project').map(item => ({ kind: 'rules', item })),
+    ...agentsLib.discoverAgents({ cwd }).agents
+      .filter(a => a.source === 'project').map(item => ({ kind: 'agents', item })),
+    ...hooksLib.discoverHooks({ cwd }).files
+      .filter(f => f.source === 'project' && f.count > 0).map(item => ({ kind: 'hooks', item })),
   ];
   const pending = all.filter(({ item }) => !item.trusted);
   if (!arg) {
     if (!pending.length) {
-      return '[trust] tidak ada command/rule project yang menunggu izin. Command/rule global di ~/.keya milikmu sendiri, tidak perlu trust.';
+      return '[trust] tidak ada command/rule/agent/hook project yang menunggu izin. Yang global di ~/.keya milikmu sendiri, tidak perlu trust.';
     }
-    const lines = ['Command/rule project yang belum dipercaya (belum aktif):'];
+    const lines = ['Command/rule/agent/hook project yang belum dipercaya (belum aktif):'];
     for (const { kind, item } of pending) {
       lines.push(`  ${kind}/${item.name} — ${item.path}`);
       if (item.description) lines.push('      ' + item.description);
     }
-    lines.push('Baca dulu isinya, lalu izinkan: /trust <nama> · /trust commands/<nama> · /trust rules/<nama> · /trust semua');
+    lines.push('Baca dulu isinya, lalu izinkan: /trust <nama> · /trust commands/<nama> · /trust rules/<nama> · /trust agents/<nama> · /trust hooks · /trust semua');
     return lines.join('\n');
   }
   const record = ({ kind, item }) => {
@@ -1124,7 +1190,7 @@ function processTrust(arg, cwd) {
     wanted === item.name || wanted === `${kind}/${item.name}` ||
     wanted === `${kind.slice(0, -1)}/${item.name}` || item.path.endsWith('/' + wanted + '.md'));
   if (!matches.length) {
-    return `[trust] tidak ditemukan: ${arg} — daftarnya di /trust, /commands, /rules.`;
+    return `[trust] tidak ditemukan: ${arg} — daftarnya di /trust, /commands, /rules, /agents, /hooks.`;
   }
   if (matches.length > 1) {
     return `[trust] nama "${arg}" ambigu (${matches.map(m => m.kind + '/' + m.item.name).join(', ')}) — sebut lengkap: /trust ${matches[0].kind}/${matches[0].item.name}`;
@@ -1162,6 +1228,12 @@ async function processSlash(input, ctx) {
   }
   if (cmd === 'rules') {
     return { handled: true, output: rulesLib.formatRules(rulesLib.discoverRules({ cwd }), ctx.ruleInjected) };
+  }
+  if (cmd === 'agents') {
+    return { handled: true, output: agentsLib.formatAgents(agentsLib.discoverAgents({ cwd })) };
+  }
+  if (cmd === 'hooks') {
+    return { handled: true, output: hooksLib.formatHooks(hooksLib.discoverHooks({ cwd })) };
   }
   if (cmd === 'context') {
     // Bagian system prompt dicatat saat dibangun; sesi resume / belum ada
@@ -1388,7 +1460,7 @@ async function processSlash(input, ctx) {
     if (!last) return { handled: true, output: '[copy] belum ada jawaban assistant' };
     return { handled: true, output: copyText(last) ? `jawaban terakhir tersalin (${last.length} char)` : 'clipboard tidak tersedia di perangkat ini' };
   }
-  if (cmd === 'clear') { ctx.lastDiffs = []; ctx.ruleInjected = new Set(); ctx.setMessages([{ role: 'system', content: buildSystemPrompt(cwd, cfg, ctx) }]); ctx.sessionStart = Date.now(); ctx.sessionStats = costLib.newCostStats(); ctx.sessionFile = null; return { handled: true, output: '[sesi dibersihkan]' }; }
+  if (cmd === 'clear') { ctx.lastDiffs = []; ctx.ruleInjected = new Set(); ctx.sessionId = crypto.randomUUID(); ctx.hookState = {}; ctx.setMessages([{ role: 'system', content: buildSystemPrompt(cwd, cfg, ctx) }]); ctx.sessionStart = Date.now(); ctx.sessionStats = costLib.newCostStats(); ctx.sessionFile = null; return { handled: true, output: '[sesi dibersihkan]' }; }
   if (cmd === 'plan') { gate.mode = 'plan'; return { handled: true, output: '[mode PLAN — read-only]' }; }
   if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; return { handled: true, output: '[mode BUILD — ' + gate.mode + ']' }; }
   if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; return { handled: true, output: gate.mode === 'yolo' ? '[yolo: yolo — shell penuh, tanpa izin]' : '[yolo: ask]' }; }
@@ -1498,6 +1570,12 @@ async function processSlash(input, ctx) {
         return { handled: true, output: `[command /${custom.name}] command project belum dipercaya — tidak dijalankan. Baca ${custom.path}, lalu izinkan dengan /trust ${custom.name}.` };
       }
     }
+    // Delegasi agent: (v0.27.0): validasi target sebelum giliran —
+    // agent tidak ditemukan / project belum dipercaya ditolak jujur.
+    if (custom.agent) {
+      const resolved = await resolveCommandAgent(custom, cwd, gate, ctx.isTTY);
+      if (resolved.error) return { handled: true, output: resolved.error };
+    }
     return {
       handled: true,
       output: '',
@@ -1526,6 +1604,8 @@ async function repl(cfg, flags, cwd) {
     readCache: new Map(), // deteksi baca-ulang read_file satu sesi (v0.15.0)
     skillCache: new Map(), // cache load_skill satu sesi (v0.18.0)
     ruleInjected: new Set(), // rule path-scoped yang sudah disuntikkan sesi ini (v0.26.0)
+    sessionId: crypto.randomUUID(), // identitas sesi untuk payload hook (v0.27.0)
+    hookState: {}, // SessionStart hook sekali per sesi (v0.27.0)
     systemParts: null, // bagian system prompt untuk /context (v0.26.0)
     isTTY: !!(process.stdin.isTTY && process.stdout.isTTY), // trust prompt hanya di terminal asli
     getMessages: () => messages, setMessages: m => { messages = m; },
@@ -1994,7 +2074,7 @@ async function repl(cfg, flags, cwd) {
     messages.push({ role: 'user', content: userContent(text, images) });
     const prevModel = cfg.model;
     const prevMode = gate.mode;
-    if (meta && meta.model) cfg.model = meta.model;
+    if (meta && meta.model && !meta.agent) cfg.model = meta.model;
     if (meta && meta.mode) gate.mode = meta.mode;
     ctrl = new AbortController();
     // Renderer eksplisit supaya status bar (bila aktif) ikut mengemudi footer/fase.
@@ -2005,7 +2085,11 @@ async function repl(cfg, flags, cwd) {
     turnActive = true;
     muteInput(); // echo ketikan di tengah giliran ditahan (item 4)
     try {
-      await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected });
+      if (meta && meta.agent) {
+        await runDelegatedTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, jobs: ctx.jobs, sessionId: ctx.sessionId, hookState: ctx.hookState, agentName: meta.agent, task: text, model: meta.model });
+      } else {
+        await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState });
+      }
       saveCtxSession(ctx, messages);
       if (notifyOn()) notify('Keya', 'Selesai menjawab');
     } catch (e) {
@@ -2041,6 +2125,8 @@ async function replTui(cfg, flags, cwd) {
     readCache: new Map(),
     skillCache: new Map(),
     ruleInjected: new Set(),
+    sessionId: crypto.randomUUID(),
+    hookState: {},
     systemParts: null,
     isTTY: true, // dashboard hanya jalan di TTY
     getMessages: () => messages, setMessages: m => { messages = m; },
@@ -2102,15 +2188,23 @@ async function replTui(cfg, flags, cwd) {
       messages.push({ role: 'user', content: userContent(text, images) });
       const prevModel = cfg.model;
       const prevMode = gate.mode;
-      if (meta && meta.model) cfg.model = meta.model;
+      if (meta && meta.model && !meta.agent) cfg.model = meta.model;
       if (meta && meta.mode) gate.mode = meta.mode;
       ctrl = new AbortController();
       try {
-        await runTurn(cfg, messages, {
+        if (meta && meta.agent) {
+          await runDelegatedTurn(cfg, messages, {
+            cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
+            jobs: ctx.jobs, sessionId: ctx.sessionId, hookState: ctx.hookState,
+            agentName: meta.agent, task: text, model: meta.model,
+          });
+        } else await runTurn(cfg, messages, {
           cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
           readCache: ctx.readCache,
           skillCache: ctx.skillCache,
           ruleInjected: ctx.ruleInjected,
+          sessionId: ctx.sessionId,
+          hookState: ctx.hookState,
           jobs: ctx.jobs,
           askContinue: async ({ limit }) => {
             tui.addChat('system', `Batas ${limit} langkah tercapai. Lanjut ${limit} langkah lagi? [y] lanjut · [n] berhenti`);
