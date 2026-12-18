@@ -19,6 +19,8 @@ const { Tui } = require('../lib/tui');
 const { renderMarkdown } = require('../lib/markdown');
 const skillsLib = require('../lib/skills');
 const highlightLib = require('../lib/highlight');
+const { InputTransformer, NL } = require('../lib/multiline');
+const { PassThrough } = require('stream');
 
 const VERSION = require('../package.json').version;
 
@@ -53,6 +55,7 @@ Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_T
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
+Input multi-baris: tempel teks multi-baris apa adanya (bracketed paste — newline tempelan tidak mengirim; tempelan besar tampil sebagai [tempelan N baris]), Alt+Enter / Ctrl+J menyisipkan baris baru tanpa mengirim, Enter mengirim utuh. Slash command tetap satu baris.
 Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
 
 const SLASH_HELP = [
@@ -541,8 +544,12 @@ function appendHistory(hist, line) {
   const s = String(line).trim();
   if (!s) return hist;
   if (looksLikeSecret(s)) return hist;
-  if (hist[hist.length - 1] === s) return hist;
-  hist.push(s);
+  // Pesan multi-baris disimpan satu entri: newline diencode placeholder
+  // yang sama dengan baris input (v0.24.0), jadi format file tetap
+  // satu entri per baris dan ↑ memanggilnya utuh sebagai satu pesan.
+  const enc = s.split('\n').join(NL);
+  if (hist[hist.length - 1] === enc) return hist;
+  hist.push(enc);
   while (hist.length > HISTORY_MAX) hist.shift();
   try { fs.mkdirSync(KEYA_DIR, { recursive: true }); fs.writeFileSync(HISTORY_PATH, hist.join('\n') + '\n'); } catch {}
   return hist;
@@ -1051,6 +1058,30 @@ async function repl(cfg, flags, cwd) {
   // berbagi event 'line' yang sama) — dipakai handler 'line' di bawah.
   let questionPending = false;
   let activeRenderer = null; // renderer giliran berjalan (kotak izin nested di dalamnya)
+  // Input multi-baris (v0.24.0): stdin mentah melewati InputTransformer
+  // (bracketed paste + Alt+Enter/Ctrl+J -> placeholder ⏎) sebelum masuk
+  // readline lewat PassThrough, jadi readline tetap melihat satu baris
+  // logis. Hanya TTY dua arah; pipa = jalur lama persis.
+  const ttyInput = !!(process.stdin.isTTY && process.stdout.isTTY && process.stdin.setRawMode);
+  let transformer = null;
+  let rlInput = null;
+  const pasteMode = (on) => { if (ttyInput) { try { process.stdout.write(on ? '\x1b[?2004h' : '\x1b[?2004l'); } catch {} } };
+  // Menu raw-mode lain (ask_user, /skills) memegang stdin langsung:
+  // forwarding ke readline dimatikan + bracketed paste dimatikan supaya
+  // tombol menu tidak bocor jadi baris antrean REPL.
+  const setMenuInput = (menuActive) => {
+    if (!transformer) return;
+    transformer.enabled = !menuActive;
+    if (menuActive) transformer.reset();
+    pasteMode(!menuActive);
+  };
+  // Prompt izin/tanya-lanjut: jawaban satu baris — newline manual dan
+  // bracketed paste dimatikan sesaat supaya Enter/Ctrl+J tetap menjawab.
+  const setQuestionInput = (questionActive) => {
+    if (!transformer) return;
+    transformer.multiline = !questionActive;
+    pasteMode(!questionActive);
+  };
   // Tampilan kotak (v0.12.0): hanya TTY dua arah; pipa = perilaku lama persis.
   const boxOn = () => ui.boxEnabled(process.stdout) && !!process.stdin.isTTY;
   const printBox = (label, text, opts) => console.log(ui.renderBox(label, text, ui.boxWidth(process.stdout), opts));
@@ -1084,9 +1115,11 @@ async function repl(cfg, flags, cwd) {
       for (const l of diffLines) console.log(l);
     }
     questionPending = true;
+    setQuestionInput(true);
     unmuteInput(); // prompt izin harus terlihat + echo jawaban normal
     rl.question(boxCtx ? boxCtx.prompt : 'Izinkan? [y] ya · [n] tidak · [a] auto › ', a => {
       questionPending = false;
+      setQuestionInput(false);
       muteInput(); // giliran lanjut: echo ditahan lagi sampai prompt berikut
       a = a.trim().toLowerCase();
       const ans = a === 'a' ? 'a' : a === 'y' || a === 'ya' ? 'y' : 'n';
@@ -1113,12 +1146,14 @@ async function repl(cfg, flags, cwd) {
   gate.askUser = async (spec) => {
     if (!interactiveEnabled()) return null;
     questionPending = true;
+    setMenuInput(true);
     if (rl) rl.pause();
     try {
       const nested = !!(activeRenderer && activeRenderer.box && activeRenderer._boxOpen);
       return await askUserInteractive(spec, { nested });
     } finally {
       questionPending = false;
+      setMenuInput(false);
       if (rl) rl.resume();
       if (process.stdin.resume) process.stdin.resume();
       muteInput(); // giliran lanjut: echo ditahan lagi sampai prompt berikut
@@ -1130,12 +1165,13 @@ async function repl(cfg, flags, cwd) {
   const stopBar = () => { if (bar) { try { bar.stop(); } catch {} } };
   process.on('SIGINT', () => {
     if (ctrl) { ctrl.abort(); if (!boxOn()) console.log('\n[dibatalkan]'); } // mode kotak: separator "berhenti" yang bicara
-    else { stopBar(); console.log('\nSampai jumpa.'); process.exit(0); }
+    else { stopBar(); pasteMode(false); console.log('\nSampai jumpa.'); process.exit(0); }
   });
   // Jaring pengaman: proses berakhir lewat jalur mana pun (error fatal,
   // rl.close, exit) -> scroll region WAJIB direset + baris status dibersihkan
   // secara sinkron, terminal tidak boleh tertinggal dalam keadaan sticky.
   process.once('exit', () => {
+    if (ttyInput) { try { fs.writeSync(1, '\x1b[?2004l'); } catch {} } // bracketed paste selalu mati saat keluar
     if (bar && bar.active && bar.mode === 'sticky') {
       try { fs.writeSync(1, `\x1b[${bar.rows};1H\x1b[2K\x1b[r`); bar.active = false; } catch {}
     }
@@ -1144,11 +1180,30 @@ async function repl(cfg, flags, cwd) {
   // Animasi startup v0.7.0 (logo KEYA + sapuan gradasi) — no-op total bila
   // non-TTY / NO_COLOR / TERM=dumb / KEYA_NO_ANIM=1.
   await ui.playStartup();
+  if (ttyInput) {
+    transformer = new InputTransformer({
+      onFlush: (s) => { if (s && rlInput) rlInput.write(s); },
+    });
+    rlInput = new PassThrough();
+    try { process.stdin.setRawMode(true); } catch {}
+    process.stdin.resume();
+    process.stdin.on('data', (d) => {
+      const out = transformer.feed(d.toString('utf8'));
+      if (out) rlInput.write(out);
+    });
+  }
   rl = readline.createInterface({
-    input: process.stdin, output: process.stdout, prompt: ui.promptStr(),
+    input: rlInput || process.stdin, output: process.stdout, prompt: ui.promptStr(),
+    ...(ttyInput ? { terminal: true } : {}),
     history: hist.slice().reverse(), historySize: HISTORY_MAX,
     completer: makeCompleter(ctx),
   });
+  if (ttyInput) {
+    pasteMode(true); // bracketed paste aktif selama REPL hidup
+    // Ctrl+C diterjemahkan readline jadi event SIGINT di interface;
+    // teruskan ke handler proses (abort giliran / keluar saat idle).
+    rl.on('SIGINT', () => process.emit('SIGINT'));
+  }
   // Status info (v0.8.0/v0.8.1): sticky bar nempel bawah layar (scroll
   // region 1..rows-1, baris terakhir khusus bar) HANYA di terminal non-
   // Termux. Di Termux-like (ZeroTermux dll) DECSTBM mengosongkan area chat
@@ -1191,6 +1246,7 @@ async function repl(cfg, flags, cwd) {
       done = true;
       if (signal) signal.removeEventListener('abort', onAbort);
       questionPending = false;
+      setQuestionInput(false);
       muteInput();
       resolve(v);
     };
@@ -1200,6 +1256,7 @@ async function repl(cfg, flags, cwd) {
       signal.addEventListener('abort', onAbort, { once: true });
     }
     questionPending = true;
+    setQuestionInput(true);
     unmuteInput();
     rl.question(prompt, a => {
       a = a.trim().toLowerCase();
@@ -1270,10 +1327,13 @@ async function repl(cfg, flags, cwd) {
     }
   }
   async function handleLine(line, wasMuted = false) {
-    appendHistory(hist, line); // riwayat persisten: simpan tiap baris baru
-    const input = line.trim();
+    // Placeholder ⏎/token tempelan -> teks asli multi-baris (v0.24.0).
+    const restored = transformer ? transformer.restore(line) : line;
+    appendHistory(hist, restored); // riwayat persisten: satu entri utuh
+    const input = restored.trim();
+    const multiline = input.includes('\n');
     if (!input) return showPrompt();
-    if (ctx.picker && !input.startsWith('/')) {
+    if (ctx.picker && !multiline && !input.startsWith('/')) {
       // Audit R8: cabang picker dibungkus try/catch sama seperti cabang
       // slash — throw tak terduga tidak boleh jadi unhandled rejection.
       const label = { model: 'model', provider: 'provider', theme: 'theme', session: 'resume', 'confirm-resume': 'resume', skill: 'skills' }[ctx.picker.type] || 'picker';
@@ -1289,7 +1349,10 @@ async function repl(cfg, flags, cwd) {
       } catch (e) { console.error(C.red('✗ ' + e.message)); }
       return showPrompt();
     }
-    if (input.startsWith('/')) {
+    // Slash hanya satu baris: tempelan multi-baris yang diawali '/'
+    // adalah pesan biasa, bukan perintah (v0.24.0).
+    if (multiline) ctx.picker = null;
+    if (!multiline && input.startsWith('/')) {
       // /skills di TTY = menu panah (v0.18.0): readline di-pause selama
       // PromptSession memegang stdin raw, lalu dilanjutkan lagi.
       if ((input === '/skills' || input === '/skill') && interactiveEnabled()) {
@@ -1299,6 +1362,7 @@ async function repl(cfg, flags, cwd) {
           else console.log(skillsLib.formatSkillList(result));
           return showPrompt();
         }
+        setMenuInput(true);
         rl.pause();
         const session = new PromptSession({ frame: promptFrame('skills') });
         try {
@@ -1317,6 +1381,7 @@ async function repl(cfg, flags, cwd) {
           else console.error(C.red('✗ ' + e.message));
         } finally {
           session.close();
+          setMenuInput(false);
           rl.resume();
           if (process.stdin.resume) process.stdin.resume();
         }
@@ -1346,7 +1411,9 @@ async function repl(cfg, flags, cwd) {
       const cols = process.stdout.columns || 80;
       // Baris antrean dari tengah giliran (echo dimute): yang tampil hanya
       // prompt kosong 1 baris — hapus itu saja, jangan baris di atasnya.
-      const rows = wasMuted ? 1 : Math.max(1, Math.ceil((ui.LABEL_W + [...input].length + 1) / cols));
+      // Yang ter-echo adalah baris mentah readline (placeholder ⏎/token
+      // tempelan), bukan teks multi-baris hasil restore — hitung dari itu.
+      const rows = wasMuted ? 1 : Math.max(1, Math.ceil((ui.LABEL_W + [...line].length + 1) / cols));
       process.stdout.write(`\x1b[${rows}A\r\x1b[J`);
       printBox('You', input);
       if (bar && bar.active) bar.draw();
@@ -1378,7 +1445,7 @@ async function repl(cfg, flags, cwd) {
     console.log('');
     showPrompt();
   }
-  rl.on('close', () => { flushHistory(hist); stopBar(); process.exit(0); });
+  rl.on('close', () => { flushHistory(hist); stopBar(); pasteMode(false); process.exit(0); });
 }
 
 async function replTui(cfg, flags, cwd) {
@@ -1406,12 +1473,14 @@ async function replTui(cfg, flags, cwd) {
     },
     onExit: () => { exited = true; },
     onLine: async (input) => {
-      if (ctx.picker && !input.startsWith('/')) {
+      const multiline = String(input).includes('\n');
+      if (ctx.picker && !multiline && !input.startsWith('/')) {
         const out = await resolvePicker(ctx, input);
         if (out) tui.addChat('system', out);
         return;
       }
-      if (input.startsWith('/')) {
+      if (multiline) ctx.picker = null;
+      if (!multiline && input.startsWith('/')) {
         try {
           const r = await processSlash(input, ctx);
           if (r.exit) return 'exit';
@@ -1458,7 +1527,7 @@ async function replTui(cfg, flags, cwd) {
   // ask_user di dashboard: pertanyaan + pilihan tampil di panel EKSEKUSI,
   // tombol panah/spasi/Enter/Esc sama seperti mode simpel.
   gate.askUser = (spec, { signal } = {}) => tui.waitChoice(spec, signal);
-  tui.addChat('system', '/help untuk slash commands · PgUp/PgDn scroll chat · Ctrl+C batal/keluar');
+  tui.addChat('system', '/help untuk slash commands · tempel multi-baris / Alt+Enter baris baru · PgUp/PgDn scroll chat · Ctrl+C batal/keluar');
   try {
     tui.start();
     // Tahan proses sampai /exit atau Ctrl+C (keduanya memanggil process.exit / onExit).

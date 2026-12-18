@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.23.0-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.24.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -110,6 +110,17 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   di Termux (scroll region memang tidak dipakai di Termux — itu disengaja).
 - **Dashboard opsional** — TUI full-screen (monitoring | eksekusi / chat /
   input) lewat `--dashboard`; default tetap tampilan simpel linear.
+- **Input multi-baris** — tempel teks multi-baris apa adanya (bracketed
+  paste): newline tempelan tidak mengirim, seluruh teks jadi satu pesan
+  saat Enter. Tempelan kecil tampil inline dengan penanda `⏎`,
+  tempelan besar diringkas `[tempelan N baris]` di baris input (isi
+  tetap utuh terkirim). **Alt+Enter** / **Ctrl+J** menyisipkan baris
+  baru tanpa mengirim; Enter biasa mengirim. Kotak `You` menampilkan
+  semua barisnya, riwayat ↑/↓ memanggil pesan multi-baris sebagai satu
+  entri, dan tempelan saat giliran berjalan masuk antrean sebagai satu
+  pesan. Slash command tetap satu baris — tempelan multi-baris yang
+  diawali `/` terkirim sebagai pesan biasa. Berlaku di mode simpel dan
+  dashboard; pipa/non-TTY tidak berubah.
 
 ### Agent & tool
 
@@ -511,6 +522,7 @@ lib/highlight.js       Syntax highlighting tokenizer per bahasa (blok kode + dif
 lib/tui.js             Dashboard full-screen opsional
 lib/prompt.js          Prompt interaktif zero-deps (panah, filter, input tersembunyi)
 lib/ask.js             Pertanyaan pilihan ask_user (validasi, radio/centang, hasil)
+lib/multiline.js       Input multi-baris (bracketed paste, Alt+Enter/Ctrl+J)
 lib/provider-menu.js   Menu interaktif provider
 lib/provider-wizard.js Wizard tambah provider
 lib/skills.js          Discovery, indeks, muat & pasang skill (SKILL.md)
@@ -581,6 +593,11 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.24.0** — input multi-baris: bracketed paste (tempelan tidak
+  pecah jadi banyak kiriman; tempelan besar tampil `[tempelan N
+  baris]`, isi utuh), Alt+Enter/Ctrl+J baris baru tanpa mengirim,
+  riwayat ↑/↓ satu entri utuh, antrean tengah giliran tetap satu
+  pesan; mode simpel + dashboard, pipa tidak berubah.
 - **v0.23.0** — `/expand [file]` (alias `/full`) menampilkan diff
   perubahan giliran terakhir secara penuh dari penanda
   `… +N baris lain · /expand untuk full` (data hanya selama sesi);
