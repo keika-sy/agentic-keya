@@ -132,7 +132,7 @@ test('mcp e2e: initialize + tools/list + tools/call, sanitasi nama, env apiKey t
     const sapa = defs.find(d => d.function.name === 'mcp__dummy__sapa');
     assert.strictEqual(sapa.function.parameters.properties.nama.type, 'string', 'skema dari inputSchema server');
     assert.deepStrictEqual(sapa.function.parameters.required, ['nama']);
-    assert.strictEqual(await mgr.callTool('mcp__dummy__sapa', { nama: 'Keika' }), 'halo Keika');
+    assert.strictEqual(await mgr.callTool('mcp__dummy__sapa', { nama: 'Pengguna' }), 'halo Pengguna');
     assert.strictEqual(await mgr.callTool('mcp__dummy__hitung_total', { a: 2, b: 3 }), '5', 'nama asli server dipakai saat call');
     const envOut = await mgr.callTool('mcp__dummy__cek_env', {});
     assert.match(envOut, /KEYA_API_KEY=tidak-ada/, 'apiKey env tidak bocor ke anak: ' + envOut);
@@ -240,7 +240,7 @@ test('mcp runTurn: tool terekspos ke model, hasil balik; plan ditolak tanpa mema
     requests.push(body);
     const last = body.messages[body.messages.length - 1];
     if (last.role === 'tool') return sse(res, [textEv('Selesai: ' + last.content)]);
-    return sse(res, [toolEv('mcp__dummy__sapa', { nama: 'Keika' })]);
+    return sse(res, [toolEv('mcp__dummy__sapa', { nama: 'Pengguna' })]);
   }));
   const mgr = createMcpManager({ cwd: proj, home });
   try {
@@ -248,7 +248,7 @@ test('mcp runTurn: tool terekspos ke model, hasil balik; plan ditolak tanpa mema
     const messages = [{ role: 'system', content: 'sys' }, { role: 'user', content: 'sapa' }];
     await runTurn(cfg, messages, { cwd: proj, home, gate: gateYolo(), out: outSink(), mcp: mgr });
     assert.ok(requests[0].tools.some(t => t.function.name === 'mcp__dummy__sapa'), 'tool MCP ditawarkan ke model');
-    assert.match(messages.find(m => m.role === 'tool').content, /halo Keika/);
+    assert.match(messages.find(m => m.role === 'tool').content, /halo Pengguna/);
     // Mode plan: tool tetap ditawarkan tapi eksekusi ditolak gate, server tidak dipanggil lagi.
     const callsBefore = fs.readFileSync(logFile, 'utf8').split('tools/call').length;
     const messages2 = [{ role: 'system', content: 'sys' }, { role: 'user', content: 'sapa lagi' }];

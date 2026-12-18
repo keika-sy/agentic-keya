@@ -218,7 +218,7 @@ test('cost: rincian per model+provider, perkiraan ditandai, tanpa harga', async 
   cost.recordCost(stats, { provider: 'dua', model: 'grup/model-07' }, { prompt_tokens: 500, completion_tokens: 50, total_tokens: 550 });
   const txt = cost.formatCost(stats);
   assert.match(txt, /grup\/model-00 · satu — 2x request · masuk 1\.400 · keluar 300 · total 1\.700 \(termasuk 1x perkiraan\)/);
-  assert.match(txt, /TOTAL sesi: 2\.250 token/);
+  assert.match(txt, /TOTAL sesi: 2\.250 tokens/);
   assert.match(txt, /tanpa harga uang/);
 });
 
@@ -266,7 +266,7 @@ test('/bg + /jobs + /job lewat pipa mode yolo; plan ditolak', async () => {
   const proj = tmp('keya-bg-proj-');
   writeConfig(home, 'https://api.example.com/v1');
   const out = runPipe(home, proj, '/bg echo dari-bg\n/jobs\n/exit\n', ['--yolo']);
-  assert.match(out, /\[bg #1\] jalan di background: echo dari-bg/);
+  assert.match(out, /\[bg #1\] jalan di background \(batas waktu 60 menit\): echo dari-bg/);
   assert.match(out, /#1 \[(jalan|selesai)\]/);
 
   const outPlan = runPipe(home, proj, '/bg echo x\n/exit\n', ['--plan']);

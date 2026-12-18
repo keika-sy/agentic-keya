@@ -14,7 +14,7 @@ const { parseModelsResponse, splitForCompact, buildCompacted, historyStats } = r
 const { groupEntries } = require('../lib/undo');
 const { notifyEnabled } = require('../lib/notify');
 
-test('fetch models: parse respons OpenAI {data:[{id}]}', () => {
+test('fetch models: parse respons OpenAI-compatible {data:[{id}]}', () => {
   assert.deepStrictEqual(parseModelsResponse({ data: [{ id: 'a/1' }, { id: 'b/2' }] }), ['a/1', 'b/2']);
   assert.deepStrictEqual(parseModelsResponse({ data: ['x', { id: 'y' }, {}, { id: '' }, null] }), ['x', 'y']);
   assert.deepStrictEqual(parseModelsResponse({}), []);

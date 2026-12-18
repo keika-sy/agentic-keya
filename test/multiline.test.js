@@ -18,7 +18,7 @@ const PS = '\x1b[200~', PE = '\x1b[201~';
 // ---------- transformer: tempelan ----------
 test('paste kecil inline: newline jadi ⏎, restore utuh persis', () => {
   const tr = new InputTransformer();
-  const isi = 'python3 viewsource.py https://contoh.netlify.app\nerror: HTTPError: HTTP Error 401: Unauthorized';
+  const isi = 'python3 viewsource.py https://contoh.example.com\nerror: HTTPError: HTTP Error 401: Unauthorized';
   const out = tr.feed(PS + isi + PE);
   assert.strictEqual(out, isi.replace('\n', NL));
   assert.strictEqual(tr.restore(out), isi);
@@ -179,8 +179,8 @@ def drain(sec):
             out += d
 PS = b'\\x1b[200~'; PE = b'\\x1b[201~'
 drain(1.5)
-# 1) tempelan 3 baris (kasus Keika) + Enter
-os.write(master, PS + 'python3 viewsource.py https://fascinating-scone-ffcf56.netlify.app\\nerror: HTTPError: HTTP Error 401: Unauthorized\\nkenapa ya'.encode() + PE)
+# 1) tempelan 3 baris + Enter
+os.write(master, PS + 'python3 viewsource.py https://contoh.example.com\\nerror: HTTPError: HTTP Error 401: Unauthorized\\nkenapa ya'.encode() + PE)
 drain(0.6); os.write(master, b'\\r'); drain(2.5)
 # 2) Alt+Enter + Ctrl+J
 os.write(master, b'satu\\x1b\\rdua\\ntiga'); drain(0.6); os.write(master, b'\\r'); drain(2.5)
@@ -217,7 +217,7 @@ print(clean)
   assert.ok(m, out);
   const users = JSON.parse(m[1]);
   assert.strictEqual(users[0],
-    'python3 viewsource.py https://fascinating-scone-ffcf56.netlify.app\nerror: HTTPError: HTTP Error 401: Unauthorized\nkenapa ya',
+    'python3 viewsource.py https://contoh.example.com\nerror: HTTPError: HTTP Error 401: Unauthorized\nkenapa ya',
     'tempelan 3 baris sampai model utuh persis: ' + JSON.stringify(users));
   assert.strictEqual(users[1], 'satu\ndua\ntiga', 'Alt+Enter + Ctrl+J satu pesan');
   assert.strictEqual(users[2], 'satu\ndua\ntiga', 'riwayat ↑ memanggil utuh');

@@ -73,7 +73,7 @@ test('steps: askContinue y menambah jatah, n berhenti dengan penutup', async () 
       cwd, gate: GATE_YOLO, renderer: r, maxSteps: 3,
       askContinue: async () => { asks++; return asks === 1; }, // y sekali, lalu n
     });
-    assert.strictEqual(n, 6, '3 + jatah tambahan 3');
+    assert.strictEqual(n, 7, '3 + jatah tambahan 3 + 1 langkah penutup tanpa tool (temuan 59)');
     assert.strictEqual(asks, 2);
     assert.match(r.notes.join('\n'), /Batas 3 langkah tercapai/);
   } finally { server.close(); }
@@ -87,7 +87,7 @@ test('steps: tanpa askContinue (run/non-interaktif) berhenti di batas', async ()
   try {
     const r = new StubRenderer();
     await runTurn(mockCfg(base), [{ role: 'user', content: 'x' }], { cwd, gate: GATE_YOLO, renderer: r, maxSteps: 2 });
-    assert.strictEqual(n, 2);
+    assert.strictEqual(n, 3, '2 langkah tool + 1 penutup (temuan 59)');
     assert.match(r.notes.join('\n'), /Batas 2 langkah tercapai/);
   } finally { server.close(); }
 });

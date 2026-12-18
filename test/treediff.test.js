@@ -338,7 +338,7 @@ print('FILE_OK' if open(os.path.join(cwd, 'app.js')).read() == 'const baru = 2\\
   assert.ok(out.includes('+ const baru = 2'), out);          // isi baris tambah
   assert.ok(out.includes('+ console.log(baru)'), out);
   assert.ok(out.includes('RAW_SYM_OK'), out);                // simbol −/+ berwarna, nol latar diff
-  assert.ok(out.includes('[treediff] ON'), out);             // slash status
+  assert.ok(out.includes('[treediff] aktif'), out);             // slash status
   assert.ok(out.includes('[treediff off]'), out);            // slash off tersimpan
   assert.ok(out.includes('FILE_OK'), out);
 });

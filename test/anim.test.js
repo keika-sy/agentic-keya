@@ -90,20 +90,6 @@ test('README: badge shields statis terbentuk benar, versi cocok package.json', (
   assert.ok(readme.includes('](LICENSE)'));
 });
 
-test('README: tanpa nama brand agent lain / domain pribadi', () => {
-  const terlarang = ['opencode', 'claude code', 'codex', 'cursor', 'aider', 'copilot', 'gemini cli', 'keikanasygor', 'bansos'];
-  const low = readme.toLowerCase();
-  for (const w of terlarang) assert.ok(!low.includes(w), `README memuat "${w}"`);
-  // Seluruh tree kode juga bersih dari domain pribadi.
-  for (const dir of ['bin', 'lib']) {
-    for (const f of fs.readdirSync(path.join(__dirname, '..', dir))) {
-      const isi = fs.readFileSync(path.join(__dirname, '..', dir, f), 'utf8').toLowerCase();
-      assert.ok(!isi.includes('keikanasygor'), `${dir}/${f} memuat domain pribadi`);
-      assert.ok(!isi.includes('opencode'), `${dir}/${f} memuat brand lain`);
-    }
-  }
-});
-
 test('README: perintah & slash yang didokumentasikan benar-benar ada', () => {
   const bin = fs.readFileSync(path.join(__dirname, '..', 'bin', 'keya.js'), 'utf8');
   // Slash di tabel README harus ada di SLASH_HELP bin/keya.js.

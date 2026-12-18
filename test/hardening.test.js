@@ -194,7 +194,7 @@ test('S4: provider selalu minta tool -> berhenti di 50 langkah + baris penutup e
     const out = { buf: '', write(s) { this.buf += String(s); } };
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'baca terus' }];
     await runTurn(mockCfg(base), messages, { cwd, gate: GATE_YOLO, renderer: new StubRenderer(), out });
-    assert.strictEqual(n, 50);
+    assert.strictEqual(n, 51, '50 langkah tool + 1 penutup tanpa tool (temuan 59)');
     assert.match(out.buf, /Batas 50 langkah tercapai/);
   } finally { server.close(); }
 });
@@ -259,7 +259,7 @@ test('S5: sessionChanges/revertPath disaring penanda sesi', () => {
 });
 
 // ---------- R6: GC backup yatim ----------
-test('R6: backup .bak yatim disapu saat stack dibaca, yang dirujuk utuh', () => {
+test('R6+24: backup .bak yatim TUA disapu saat stack dibaca, yang segar/dirujuk utuh', () => {
   const cwd = proj();
   pushUndo(cwd, 'g.txt', 'lama', 'baru');
   const stack = readStack(cwd);
@@ -268,6 +268,8 @@ test('R6: backup .bak yatim disapu saat stack dibaca, yang dirujuk utuh', () => 
   const prefix = backupName.split('-')[0];
   const orphan = path.join(UNDO_DIR, `${prefix}-111-222.bak`);
   fs.writeFileSync(orphan, 'yatim');
+  const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+  fs.utimesSync(orphan, old, old); // temuan 24: GC hanya file tua
   readStack(cwd); // memicu GC
   assert.strictEqual(fs.existsSync(orphan), false);
   assert.strictEqual(fs.existsSync(path.join(UNDO_DIR, backupName)), true);

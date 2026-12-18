@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.29.1-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.29.2-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -42,37 +42,39 @@ Tidak ada `npm install` paket pihak ketiga, tidak ada binary khusus.
 
 Satu giliran = satu kotak. Pesanmu, jawaban, eksekusi tool, dan prompt izin
 semuanya tinggal di dalam kotak yang sama — tidak ada baris yang bocor ke
-tepi layar:
+tepi layar (contoh di bawah dihasilkan renderer aslinya pada
+lebar 68 kolom, warna ANSI dihilangkan):
 
 ```text
-                        █▄▀ █▀▀ ▀▄▀ ▄▀█
-                        █▀▄ ██▄  █  █▀█
-                        ▀ ▀ ▀▀▀  ▀  ▀ ▀
-                        ━━━━━━━━━━━━━━━
-                      Agentic Keya v0.29.1
-     ╭─────── nama-model · provider · mode=ask · ~ ───────╮
-     │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
-     ╰────────────────────────────────────────────────────╯
-╭─ You ────────────────────────────────────────────────────────╮
-│ Buat file halo.js yang mencetak halo, lalu tes              │
-╰──────────────────────────────────────────────────────────────╯
-╭─ keya ───────────────────────────────────────────────────────╮
-│ Siap, kubuat dulu filenya.                                   │
-│ ╭─ ? keya bertanya ────────────────────────────────────────╮ │
-│ │ ⚠ izin: write_file — halo.js (file baru, 42 char)        │ │
-│ │ + console.log('halo');                                   │ │
-│ │ ✓ diizinkan                                              │ │
-│ ╰──────────────────────────────────────────────────────────╯ │
-│ ├─ ⚙ write_file halo.js ✓ 0.0s                               │
-│ │    ╰─ +1 −0 baris                                          │
-│ │       + console.log('halo');                               │
-│ ╰─ ⚙ bash node halo.js ✓ 0.1s                                │
-│      ╰─ halo                                                 │
-│ Beres. `halo.js` mencetak **halo** saat dijalankan.          │
-╰──────────────────────────────────────────────────────────────╯
-    ╭───────────── selesai · 3.2s · 3 langkah ─────────────╮
-    │ nama-model · provider · sesi 6 · total 12.345 tokens │
-    ╰──────────────────────────────────────────────────────╯
+                          █▄▀ █▀▀ ▀▄▀ ▄▀█
+                          █▀▄ ██▄  █  █▀█
+                          ▀ ▀ ▀▀▀  ▀  ▀ ▀
+                          ━━━━━━━━━━━━━━━
+                        Agentic Keya v0.29.2
+       ╭─────── nama-model · provider · mode=ask · ~ ───────╮
+       │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
+       ╰────────────────────────────────────────────────────╯
+
+╭─ You ────────────────────────────────────────────────────────────╮
+│ Buat file halo.js yang mencetak halo, lalu tes                   │
+╰──────────────────────────────────────────────────────────────────╯
+╭─ keya ───────────────────────────────────────────────────────────╮
+│ Siap, kubuat dulu filenya.                                       │
+│ ╭─ ? keya bertanya ────────────────────────────────────────────╮ │
+│ │ ⚠ izin: write_file — halo.js (file baru, 24 char)            │ │
+│ │ + console.log('halo');                                       │ │
+│ │ ✓ diizinkan                                                  │ │
+│ ╰──────────────────────────────────────────────────────────────╯ │
+│ ├─ ⚙ write_file halo.js ✓ 0.0s                                   │
+│ │    ╰─ +1 −0 baris                                              │
+│ │       + console.log('halo');                                   │
+│ ╰─ ⚙ bash node halo.js ✓ 0.0s                                    │
+│      ╰─ halo                                                     │
+│ Beres. halo.js mencetak halo saat dijalankan.                    │
+╰──────────────────────────────────────────────────────────────────╯
+   ╭─────────────── selesai · 3.2s · 3 langkah ────────────────╮
+   │ nama-model · provider · sesi 6 pesan · total 12.345 tokens │
+   ╰───────────────────────────────────────────────────────────╯
 ```
 
 Jawaban dirender sebagai markdown sungguhan saat mengalir — heading,
@@ -142,17 +144,26 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 ### Agent & tool
 
 - Tool bawaan: `read_file`, `write_file`, `edit_file`, `list_dir`, `glob`,
-  `grep_search`, `bash`, `git_status`, `git_diff` — semua path file
-  dikunci ke direktori project, sadar symlink.
-- **Batas langkah yang manusiawi** — default 50 langkah model per giliran;
-  saat mentok di REPL kamu ditanya mau lanjut, bukan ditinggal mati di
-  tengah tugas.
-- **Hemat token** — `read_file` 500 baris sekali baca dengan info rentang,
+  `grep_search`, `bash`, `git_status`, `git_diff`, `list_skills`,
+  `load_skill`, `install_skill`, `web_search`, `web_fetch`,
+  `spawn_agent`, `ask_user` — semua path file dikunci ke direktori
+  project, sadar symlink. Tool server MCP (`mcp__<server>__<tool>`)
+  ditambahkan dinamis bila server MCP terkonfigurasi + dipercaya.
+- **Batas langkah yang manusiawi** — default 50 langkah tool per giliran
+  (`/steps`, `KEYA_MAX_STEPS`); saat mentok di REPL kamu ditanya mau
+  lanjut. Berhenti tidak diam: efek tool terakhir dilaporkan, lalu satu
+  langkah penutup tanpa tool merangkum apa yang selesai dan belum.
+- **Hemat tokens** — `read_file` 500 baris sekali baca dengan info rentang,
   rentang yang sama tidak dibaca ulang, hasil tool sangat panjang dipotong
   tengahnya, `/compact` meringkas riwayat panjang (dengan backup).
 - **Lampiran `@file`** — token `@path` di prompt menyisipkan isi file
-  (maks 32KB) sebagai konteks. **Gambar** `@layar.png` (jpg/png/webp/gif,
-  maks 5MB, harus di dalam project) dilampirkan untuk model vision
+  (maks 32KB per file, maks 10 lampiran dan total teks 128KB per
+  prompt; kelebihan ditolak dengan catatan jujur) sebagai konteks.
+  File rahasia (`.env`, kunci, kredensial) tidak dilampirkan —
+  `.env.example` tetap bebas.
+  **Gambar** `@layar.png` (jpg/png/webp/gif,
+  maks 5MB per gambar dan total 10MB per prompt, harus di dalam
+  project) dilampirkan untuk model vision
   sebagai `image_url`; kotak `You` menampilkan penanda
   `[gambar: nama · ukuran]`. Gambar hanya dikirim sekali — riwayat dan
   file sesi menyimpan penanda teks, bukan base64; model yang menolak
@@ -181,6 +192,9 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   proses, eskalasi SIGKILL bila diabaikan, dan ditunggu sampai
   proses benar-benar mati sebelum status `dihentikan`; keluar dari
   keya juga menunggu semua job mati, tidak meninggalkan orphan).
+  Job berbatas waktu maks 60 menit (argumen `timeout` tool `bash`
+  dihormati sampai batas itu; ringkasan izin menyebut background +
+  batasnya) — melewati batas dihentikan dengan status `timeout`.
   Selesai ada pemberitahuan ringkas (+ notifikasi Termux bila aktif) tanpa menyela
   ketikan; yang masih jalan dihentikan saat keya keluar. Mode ask tetap
   minta izin, mode plan menolak.
@@ -212,7 +226,7 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   `provider`/`tools`, isi file = system prompt agent) didelegasikan
   lewat tool `spawn_agent`: konteks bersih terpisah, tool anak dibatasi
   allowlist, gate izin + mode diwarisi, kedalaman maks 1, hasil balik
-  hanya laporan akhir + ringkasan langkah/token. Frontmatter `agent:`
+  hanya laporan akhir + ringkasan langkah/tokens. Frontmatter `agent:`
   di custom command mendelegasikan prompt-nya ke agent itu. Biaya anak
   masuk `/cost` berlabel `subagent:<nama>`. Daftar: `/agents`
   (lihat [Subagent & hooks](#subagent--hooks)).
@@ -255,14 +269,15 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   (tidak pernah dicetak), folder skills + jumlahnya, versi Node, folder
   project bisa ditulis, git tersedia. Offline tampil sebagai peringatan
   jujur, bukan vonis rusak.
-- **`/cost`** — rincian token sesi per model+provider (request, masuk,
+- **`/cost`** — rincian tokens sesi per model+provider (request, masuk,
   keluar, total); usage asli provider bila ada, perkiraan ditandai bila
   tidak. Persisten per sesi (ikut `/resume`). Tanpa harga uang — tarif
   tiap model/provider tidak diketahui keya.
 - **`/context`** — estimasi pemakaian konteks per kategori (system
-  prompt, rules, indeks skill, riwayat, hasil tool, gambar; ~4
-  char/token, gambar ~1.000 token/gambar — angka kasar dan disebut
-  estimasi). Bila `contextWindow` diisi di config provider (atau
+  prompt, rules, indeks skill, riwayat, hasil tool, skema tool yang
+  dikirim tiap request, gambar; ~4 char/token, gambar ~1.000
+  tokens/gambar — angka kasar dan disebut estimasi; skema tool MCP
+  yang belum start tidak ikut dihitung dan itu disebut di output). Bila `contextWindow` diisi di config provider (atau
   `contextWindows` per model), persen terhadap window + peringatan
   kisaran 40%/60% ikut tampil; tanpa itu persen tidak dikarang.
 - Sesi tersimpan otomatis, `/resume` memilih sesi lama dari picker.
@@ -272,7 +287,7 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   [Rewind, branch, goal & review](#rewind-branch-goal--review)).
 - **`/goal <kondisi>`** — loop giliran sampai model menyatakan selesai
   (baris `GOAL_DONE`) dan perintah `--check` (bila ada) exit 0, dengan
-  batas iterasi + budget token.
+  batas iterasi + budget tokens.
 - **`/review [provider/model]`** — review read-only `git diff`
   (staged + unstaged) oleh provider/model kedua dari config bila ada.
 - Riwayat input persisten (panah ↑/↓ antar sesi), Tab melengkapi slash
@@ -360,10 +375,12 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `keya` | REPL interaktif (tampilan simpel) |
 | `keya run "<prompt>"` | Sekali jalan, non-interaktif (write/bash butuh `--yolo`) |
 | `keya provider` | Menu interaktif provider (non-TTY: daftar + bantuan) |
+| `keya provider list` | Daftar provider (nama, model, yang aktif) |
 | `keya provider add` | Wizard tambah provider (`--name --base-url --api-key --model` untuk non-interaktif) |
 | `keya provider use [nama]` | Jadikan provider aktif (tanpa nama: pilih pakai panah) |
 | `keya provider rename <lama> <baru>` | Ganti nama provider |
 | `keya provider remove [nama]` | Hapus provider (`--force` untuk yang aktif) |
+| `keya skill` | Tanpa subcommand: daftar skill + bantuan subcommand |
 | `keya skill list` | Daftar skill terpasang (global + project) |
 | `keya skill show <nama>` | Tampilkan isi skill |
 | `keya skill add <folder\|url-git> [--force]` | Pasang skill ke `~/.keya/skills` |
@@ -371,7 +388,8 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `keya models` | Daftar model dari provider aktif |
 | `keya doctor` | Cek kesehatan config/provider/skills/lingkungan (read-only) |
 | `keya config` | Tampilkan semua provider (API key ter-mask) |
-| `keya --help` / `keya --version` | Bantuan / versi |
+| `keya --help` / `keya -h` | Bantuan (hanya sebagai argumen pertama) |
+| `keya --version` / `keya -v` | Versi (hanya sebagai argumen pertama) |
 
 | Opsi | Fungsi |
 |---|---|
@@ -391,23 +409,24 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/models` | Alias `/model`: buka picker model (pipa: daftar ringkas bernomor) |
 | `/skills` | Menu skill terpasang (panah ↑↓, Enter = muat) |
 | `/skill [nama]` | Muat skill manual untuk giliran berikut |
-| `/theme [nama]` | Tema: `default` / `matrix` / `mono` / `sunset` |
-| `/steps [n]` | Batas langkah model per giliran (default 50, 1–500) |
-| `/markdown [on\|off]` | Render markdown penuh di jawaban |
-| `/syntax [on\|off]` | Syntax highlighting blok kode + diff |
-| `/treediff [on\|off]` | Mini-diff isi baris berubah di tree eksekusi |
-| `/expand [file]` | Diff perubahan terakhir tampil penuh (alias `/full`; hanya sesi ini) |
+| `/theme [nama\|nomor]` | Tema: `default` / `matrix` / `mono` / `sunset` (tanpa argumen: pilih nomor/nama) — tersimpan di config |
+| `/steps [n]` | Batas langkah tool per giliran (default 50, 1–500; mentok ditanya lanjut, berhenti = laporan efek tool terakhir + 1 langkah penutup tanpa tool) — tersimpan di config |
+| `/markdown [on\|off]` | Render markdown penuh di jawaban — tersimpan di config |
+| `/syntax [on\|off]` | Syntax highlighting blok kode + diff — tersimpan di config |
+| `/treediff [on\|off]` | Mini-diff isi baris berubah di tree eksekusi — tersimpan di config |
+| `/expand [file]` · `/full [file]` | Diff perubahan terakhir tampil penuh (hanya sesi ini) |
 | `/doctor` | Cek kesehatan config/provider/skills/agent/hook/MCP/Node/git |
 | `/checkpoint [nama\|file…]` | Snapshot file untuk `/rollback` |
 | `/checkpoints` | Daftar checkpoint tersimpan |
+| `/checkpoint hapus <nomor\|id>` | Hapus checkpoint (argumen wajib) |
 | `/rollback [id]` | Balikkan file ke checkpoint (default terakhir) |
-| `/cost` | Rincian token sesi per model+provider (subagent berlabel `subagent:<nama>`) |
+| `/cost` | Rincian tokens sesi per model+provider (subagent berlabel `subagent:<nama>`) |
 | `/context` | Estimasi konteks per kategori + persen window bila diketahui |
 | `/commands` | Daftar custom command + status trust/bentrok |
 | `/rules` | Daftar rules + status aktif |
 | `/agents` | Daftar subagent + status trust |
 | `/hooks` | Daftar hook + status trust |
-| `/trust [nama]` | Izinkan command/rule/agent/hook/skill/instruksi/server MCP project (tanpa nama: yang menunggu izin) |
+| `/trust [semua\|<jenis>/<nama>\|<nama>]` | Izinkan command/rule/agent/hook/skill/instruksi/server MCP project — jenis: `commands`/`rules`/`agents`/`hooks`/`skills`/`instruksi`/`mcp` (tanpa argumen: yang menunggu izin) |
 | `/<nama> [argumen]` | Custom command dari `.keya/commands/<nama>.md` |
 | `/bg <perintah>` | Jalankan perintah bash di background |
 | `/jobs` · `/job <id>` · `/job stop <id>` | Daftar / output / hentikan tugas background |
@@ -428,7 +447,12 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/worktree [new <nama>\|list\|rm <nama> [--force] [--branch]]` | Git worktree Keya di `.keya/worktrees/<nama>` |
 | `/clear` | Bersihkan sesi |
 | `/plan` · `/build` · `/yolo` | Ganti mode izin |
-| `/exit` | Keluar |
+| `/exit` · `/quit` | Keluar |
+
+Preferensi `/theme`, `/steps`, `/markdown`, `/syntax`, `/treediff`
+(plus `/notify`, `/provider`, `/model`) tersimpan di config; bila
+tulis config gagal, hasilnya menyebut `⚠ tidak tersimpan` dan pilihan
+berlaku sesi ini saja — tidak diklaim tersimpan.
 
 `Ctrl+C` membatalkan request yang sedang berjalan (termasuk membunuh proses
 `bash` yang sedang jalan), bukan langsung keluar.
@@ -459,7 +483,7 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
   Maks 200 skill terindeks, `SKILL.md` maks 256KB; yang bermasalah
   (terlalu besar, symlink menunjuk keluar folder skills) dilewati dan
   dilaporkan di daftar skill.
-- **Muat hemat token** — system prompt hanya memuat indeks ringkas
+- **Muat hemat tokens** — system prompt hanya memuat indeks ringkas
   (nama + deskripsi pendek). Bila tugasmu cocok dengan deskripsi sebuah
   skill, keya memanggil tool `load_skill` sebelum bekerja dan mengikuti
   isinya; skill yang sama tidak dimuat ulang dalam satu sesi. Kamu juga
@@ -479,7 +503,9 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
   Sumber git hanya `https://…`, `ssh://…`, atau `git@host:path` —
   skema lain (`http://`, `git://`, `file://`, transport helper
   `ext::…`) dan awalan `-` ditolak sebelum git dipanggil; folder lokal
-  tetap boleh.
+  tetap boleh. Clone dibatasi **selama unduhan**: maks 50MB dan
+  120 detik — melewati batas, proses git dibunuh dan folder
+  sementara dibersihkan, tidak ada skill setengah terpasang.
 - **Disuruh pasang sendiri** — di dalam sesi kamu juga bisa menyuruh keya
   langsung, misalnya: *"pasang skill dari folder `./skill-baru` lalu
   pakai untuk tugas ini"* atau *"pasang skill dari
@@ -513,7 +539,9 @@ Lalu di REPL: `/review app.js keamanan` — atau sekali jalan:
 `keya run "/review app.js keamanan"`.
 
 - **Lokasi** — project di `.keya/commands/<nama>.md`, global di
-  `~/.keya/commands/<nama>.md`; project menang bila nama sama. Nama
+  `~/.keya/commands/<nama>.md`; project menang bila nama sama
+  **sesudah dipercaya** — yang belum dipercaya tidak menimpa/
+  mematikan command global bernama sama. Nama
   hanya huruf/angka/`-`/`_`. Nama yang bentrok dengan builtin
   (`/help`, `/model`, …) kalah: builtin yang jalan, dan `/commands`
   menandai bentroknya. Daftar lengkap + status: `/commands`.
@@ -564,13 +592,16 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
   tool (`read_file`/`write_file`/`edit_file`/`list_dir`/`grep_search`)
   menyentuh file yang cocok dengan glob-nya, **sekali per sesi per
   rule**, dilampirkan ke hasil tool itu supaya model membacanya sebelum
-  langkah berikutnya. `paths` boleh list YAML, list koma
+  langkah berikutnya (hanya sesudah tool itu sukses; path
+  dinormalisasi, absolut di dalam project cocok, di luar project
+  tidak). `paths` boleh list YAML, list koma
   (`paths: "**/*.css, **/*.scss"`), atau inline (`paths: ["**/*.md"]`).
   Glob mendukung `**`, `*`, `?`, `{a,b}`; pola tanpa `/` (mis. `*.md`)
   cocok dengan basename di folder mana pun.
 - **Lokasi** — project `.keya/rules/<nama>.md`, global
-  `~/.keya/rules/<nama>.md`; project menang bila nama sama, maks
-  64KB per file. Daftar + status aktif: `/rules`.
+  `~/.keya/rules/<nama>.md`; project menang bila nama sama
+  **sesudah dipercaya** — yang belum dipercaya tidak menimpa rule
+  global bernama sama, maks 64KB per file. Daftar + status: `/rules`.
 - Isi rule adalah konteks/instruksi kerja, bukan izin tool — gate
   `ask`/`plan`/`yolo` tetap berlaku apa adanya.
 
@@ -627,7 +658,7 @@ Model induk mendelegasikan lewat tool **`spawn_agent`**
 (`{agent?, task, model?}`) — atau kamu lewat custom command
 berfrontmatter `agent: reviewer`. Anak jalan dengan **konteks bersih**
 (system prompt definisi + tugas saja, tidak melihat percakapan induk)
-dan induk hanya menerima **laporan akhir + ringkasan langkah/token**,
+dan induk hanya menerima **laporan akhir + ringkasan langkah/tokens**,
 jadi konteks induk tetap ramping.
 
 - **Lokasi** — project `.keya/agents/<nama>.md`, global
@@ -650,7 +681,7 @@ jadi konteks induk tetap ramping.
   mode `plan` induk = anak read-only, mode `ask` = tool tulis anak
   tetap minta izin (berlabel `[subagent <nama>]`). Agent project wajib
   `/trust agents/<nama>` sebelum spawn pertama; global tanpa trust.
-- **Biaya** — token anak masuk `/cost` sebagai baris terpisah berlabel
+- **Biaya** — tokens anak masuk `/cost` sebagai baris terpisah berlabel
   `subagent:<nama>`, persisten per sesi seperti baris induk.
 
 ### Hooks
@@ -732,8 +763,8 @@ Loop giliran untuk satu kondisi selesai, misalnya
   `GOAL_DONE` **dan** perintah `--check` (bila ada) exit 0. Check
   gagal diteruskan outputnya ke iterasi berikut; check lulus tanpa
   `GOAL_DONE` juga belum cukup.
-- Batas: `--max N` iterasi (default 10, maks 50) dan budget token
-  loop 200.000 token sesi (atur `KEYA_GOAL_TOKEN_BUDGET`). Status
+- Batas: `--max N` iterasi (default 10, maks 50) dan budget tokens
+  loop 200.000 tokens sesi (atur `KEYA_GOAL_TOKEN_BUDGET`). Status
   tampil di baris status (`goal <iterasi>/<maks>`) dan tiap iterasi
   dicatat. `Ctrl+C` berhenti bersih.
 - Perintah check lewat gate izin yang sama seperti `bash`: mode
@@ -741,7 +772,7 @@ Loop giliran untuk satu kondisi selesai, misalnya
   jujur (pakai `--yolo`), mode `plan` menolak `--check`.
 - `/goal` tanpa argumen = status goal aktif/terakhir, `/goal clear`
   menghapusnya. Hasil akhir selalu jujur: tercapai, mentok iterasi,
-  check gagal, mentok budget token, atau dibatalkan.
+  check gagal, mentok budget tokens, atau dibatalkan.
 
 ### `/review [provider/model]`
 
@@ -928,7 +959,7 @@ Semua state lokal ada di `~/.keya/`:
 | Path | Isi |
 |---|---|
 | `~/.keya/config.json` | Provider, tema, dan preferensi (mode `0600`) |
-| `~/.keya/sessions/` | Sesi tersimpan (satu file per sesi) |
+| `~/.keya/sessions/` | Sesi tersimpan (satu file per sesi, plus sidecar `<file>.cost` rincian tokens) |
 | `~/.keya/backups/` | Backup config dari menu provider |
 | `~/.keya/undo/` | Stack undo write/edit per folder project |
 | `~/.keya/checkpoints/` | Snapshot checkpoint (maks 20 / 50MB) |
@@ -943,7 +974,12 @@ Semua state lokal ada di `~/.keya/`:
 | `.keya/agents/` | Definisi subagent project (menang atas global; wajib `/trust`) |
 | `~/.keya/hooks.json` | Hooks global (SessionStart/PreToolUse/PostToolUse/Stop) |
 | `.keya/hooks.json` | Hooks project (wajib `/trust hooks`) |
-| `~/.keya/trust.json` | Hash command/rule/agent/hook/skill/instruksi project yang sudah dipercaya (mode `0600`) |
+| `~/.keya/trust.json` | Hash command/rule/agent/hook/skill/instruksi/server MCP project yang sudah dipercaya (mode `0600`) |
+| `~/.keya/mcp.json` | Server MCP global (`{servers:{nama:{command,args,env,timeout}}}`) |
+| `.keya/mcp.json` | Server MCP project (wajib `/trust mcp/<nama>`) |
+| `.keya/worktrees/` | Git worktree Keya (`/worktree`, isolasi subagent) |
+| `AGENTS.md` / `KEYA.md` | Instruksi project di root (wajib `/trust instruksi/AGENTS.md`) |
+| `~/.keya/config.json.bak` | Backup config lama saat migrasi format |
 
 Contoh `config.json`:
 
@@ -967,7 +1003,7 @@ Kunci opsional: `theme`, `notify` (boolean), `maxSteps` (1–500),
 `stripReasoning` (boolean), `markdown` (boolean), `syntaxHighlight`
 (boolean), `treeDiff` (boolean), `treeDiffLines` (0–100, default 10;
 0 = mini-diff mati), `checkpointAuto` (boolean, default nyala). Per
-provider boleh ada `contextWindow` (angka token) dan/atau
+provider boleh ada `contextWindow` (angka tokens) dan/atau
 `contextWindows` (peta nama model → angka) untuk persen + peringatan
 di `/context`; tidak diisi = window tidak diketahui. Config lama
 tanpa field-field ini tetap valid apa adanya. Config format lama
@@ -986,30 +1022,48 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_NO_BAR=1` | Matikan status bar/line |
 | `KEYA_BAR=sticky\|line` | Paksa mode status (default: line di Termux, sticky di terminal lain) |
 | `KEYA_DIFF=side\|stack` | Paksa diff izin berdampingan / bertumpuk |
-| `KEYA_MARKDOWN=0` | Matikan render markdown (pipa selalu markdown mentah) |
-| `KEYA_SYNTAX=0` | Matikan syntax highlighting (kode tampil polos) |
-| `KEYA_TREE_DIFF=0` | Matikan mini-diff isi baris berubah di tree (hitungan saja) |
-| `KEYA_MAX_STEPS` | Batas langkah model per giliran |
-| `KEYA_STRIP_REASONING=0` | Jangan saring blok `<think>` yang bocor ke jawaban |
-| `KEYA_WEB_SEARCH=0` | Matikan tool `web_search`/`web_fetch` |
+| `KEYA_MARKDOWN=0\|1` | `0` = matikan render markdown (pipa selalu markdown mentah) |
+| `KEYA_SYNTAX=0\|1` | `0` = matikan syntax highlighting (kode tampil polos) |
+| `KEYA_TREE_DIFF=0\|1` | `0` = matikan mini-diff isi baris berubah di tree (hitungan saja) |
+| `KEYA_MAX_STEPS` | Batas langkah tool per giliran (berhenti = laporan efek tool terakhir + 1 langkah penutup tanpa tool) |
+| `KEYA_STRIP_REASONING=0\|1` | `0` = jangan saring blok `<think>` yang bocor ke jawaban |
+| `KEYA_WEB_SEARCH=0\|1` | `0` = matikan tool `web_search`/`web_fetch` |
 | `KEYA_NOTIFY=0\|1` | Paksa notifikasi Termux sesi ini |
-| `KEYA_CHECKPOINT_AUTO=0` | Matikan checkpoint otomatis giliran edit besar |
-| `KEYA_CONTEXT_WINDOW` | Override context window untuk `/context` (angka token) |
-| `KEYA_GOAL_TOKEN_BUDGET` | Budget token loop `/goal` (default 200000) |
+| `KEYA_CHECKPOINT_AUTO=0\|1` | `0` = matikan checkpoint otomatis giliran edit besar |
+| `KEYA_CONTEXT_WINDOW` | Override context window untuk `/context` (angka tokens) |
+| `KEYA_GOAL_TOKEN_BUDGET` | Budget tokens loop `/goal` (default 200000) |
 | `KEYA_IDLE_TIMEOUT_MS` | Timeout diam provider (default 60000) |
+| `KEYA_STREAM_TIMEOUT_MS` | Timeout absolut satu respons streaming provider (default 900000) |
+
+Env boolean (`KEYA_YOLO`, `KEYA_DASHBOARD`, `KEYA_SIMPLE`,
+`KEYA_NO_ANIM`, `KEYA_NO_BOX`, `KEYA_NO_BAR`, dan yang bertanda
+`0|1` di atas) hanya menerima persis `1` (aktif) atau `0`
+(mati/balik ke config) — nilai lain diabaikan.
 
 ## Mode izin & keamanan
 
 | Mode | Perilaku |
 |---|---|
-| `ask` (default REPL) | `write_file` / `edit_file` / `bash` / web minta izin dulu: `[y] ya · [n] tidak · [a] auto` — `a` hanya auto untuk kategori tool itu (web/tulis/bash/install) |
-| `--plan` | Read-only: write/edit/bash ditolak; web minta izin (non-interaktif ditolak) |
-| `--yolo` | Semua tool langsung jalan |
+| `ask` (default REPL) | `write_file` / `edit_file` / `bash` / web / baca file rahasia minta izin dulu: `[y] ya · [n] tidak · [a] auto` — `a` hanya auto untuk kategori tool itu (web/tulis/bash/install/mcp/rahasia) |
+| `--plan` | Read-only: write/edit/bash ditolak; web + baca file rahasia minta izin (non-interaktif ditolak) |
+| `--yolo` | Semua tool langsung jalan — termasuk baca file rahasia (`.env`/kunci terkirim ke provider tanpa ditanya) |
 | `run` non-interaktif | Write/bash ditolak kecuali `--yolo` |
 
 - **Batas project** — semua tool file dikunci ke direktori kerja saat ini;
   target diselesaikan lewat `realpath`, jadi symlink yang menunjuk keluar
-  tetap ditolak.
+  tetap ditolak. Validasi diulang pada file yang benar-benar terbuka
+  (fd, sebelum isi dibaca atau file dipotong untuk ditulis), jadi
+  symlink yang ditukar di tengah jalan pun tertangkap. Sisa jujur:
+  tanpa `/proc` (di luar Linux/Termux) pembuatan file baru masih punya
+  jendela race kecil pada folder induk, dan `bash`/MCP/hook yang sudah
+  kamu izinkan memang di luar guard ini.
+- **File rahasia project** — `.env` (selain `.env.example` dkk), kunci
+  (`*.pem`/`*.key`/`id_ed25519` dkk), kredensial, dan `.keya/mcp.json`
+  tidak dibaca diam-diam: `read_file`/`grep_search` ke file itu minta
+  izin kategori **rahasia** sendiri (mode `plan` ikut minta, pipa
+  menolak, `--yolo` langsung jalan), grep umum melewatinya dengan
+  catatan, dan lampiran `@.env` ditolak. Isi yang kamu izinkan tetap
+  terkirim ke provider — izin itu keputusanmu.
 - **Preview sebelum setuju** — gate izin menampilkan diff perubahan
   (maks 200 baris, dengan peringatan jujur bila terpotong).
 - **Config terproteksi** — `~/.keya/config.json` ditulis mode `0600`,
@@ -1040,9 +1094,16 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
   ringkas (nilai besar dipotong, field rahasia disembunyikan) dan
   environment hook tanpa API key.
 - **Zero dependencies** — tidak ada kode pihak ketiga yang ikut jalan;
-  permukaan serangannya hanya Node.js dan provider yang kamu pilih.
-- **Data lokal** — config, sesi, dan riwayat tinggal di perangkatmu; yang
-  dikirim keluar hanya request ke provider yang kamu konfigurasi.
+  permukaan serangannya Node.js, provider yang kamu pilih, dan jalur
+  keluar yang kamu izinkan di bawah.
+- **Data lokal** — config, sesi, dan riwayat tinggal di perangkatmu.
+  Yang dikirim keluar: request ke provider yang kamu konfigurasi
+  (prompt + konteks + hasil tool giliran itu). Pengecualian yang
+  memang mengakses jaringan atas izinmu: `web_search`/`web_fetch`
+  (query/URL ke mesin pencari/situs tujuan), `install_skill` dari URL
+  git (clone repo sumber), server MCP yang kamu konfigurasi, serta
+  perintah `bash`/hook yang kamu izinkan — isi yang mereka kirim
+  adalah tanggung jawab perintah/server itu sendiri.
 
 > **⚠ Peringatan `--yolo`:** mode yolo mematikan semua gate izin, dan tool
 > `bash` adalah **akses shell penuh** — setara menjalankan perintah sendiri
@@ -1071,11 +1132,17 @@ lib/rules.js           Rules selalu-aktif + path-scoped (glob, suntik sekali/ses
 lib/agents.js          Definisi subagent .keya/agents (frontmatter + allowlist)
 lib/hooks.js           Hooks .keya/hooks.json (event, matcher, blokir PreToolUse)
 lib/sessions.js        Format sesi v2 + snapshot per giliran (/rewind, /branch)
-lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/token)
+lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/tokens)
 lib/review.js          /review read-only git diff (target cross-model, potong diff)
 lib/mcp.js             MCP client stdio (.keya/mcp.json, trust, gate, timeout)
 lib/worktree.js        Git worktree .keya/worktrees + branch keya/<nama>
 lib/trust.js           Kepercayaan item project per hash isi + instruksi AGENTS.md/KEYA.md
+lib/checkpoint.js      Snapshot checkpoint ~/.keya/checkpoints + rollback + retensi
+lib/cost.js            Rincian tokens sesi per model+provider (/cost, sidecar .cost)
+lib/doctor.js          Cek kesehatan read-only (/doctor, keya doctor)
+lib/jobs.js            Tugas background /bg (grup proses, /jobs, batas 60 menit)
+lib/redact.js          Redaksi userinfo kredensial di URL (doctor/error)
+lib/web.js             web_search/web_fetch (anti-SSRF, redirect tervalidasi)
 lib/context.js         Estimasi konteks per kategori (/context)
 lib/frontmatter.js     Parser frontmatter sederhana (commands + rules + agents)
 lib/md-files.js        Pemindai folder *.md (nama, symlink, batas ukuran)
@@ -1148,6 +1215,26 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.29.2** — perbaikan audit temuan 15–61 (lanjutan 0.29.1) +
+  istilah tampilan **tokens** seragam (kotak selesai `total N tokens`,
+  `/cost`, `/context`, help, README). Perilaku yang mungkin
+  mengejutkan, disebut apa adanya: command/rule/agent/hook/skill/
+  instruksi/server MCP project **wajib `/trust` per hash** sebelum
+  aktif; lampiran `@file` berbatas (maks 10 per prompt, total teks
+  128KB, gambar total 10MB) dan `@.env` ditolak; job background
+  berbatas waktu **60 menit**; file sesi/history/undo/checkpoint
+  ditulis `0600` di folder `0700`; data yang keluar bukan hanya ke
+  provider — pengecualiannya `web_search`/`web_fetch` dan clone
+  `install_skill` dari URL git (selain MCP/bash/hook yang kamu
+  izinkan); baca `.env`/kunci project kini minta izin kategori
+  rahasia sendiri. Sisanya: symlink divalidasi pada fd yang terbuka
+  (anti tukar di tengah jalan), arsip `/compact` + file sesi bebas
+  base64 gambar, `/context` menghitung skema tool, batas langkah
+  melaporkan efek tool terakhir + satu langkah penutup tanpa tool,
+  streaming berbatas buffer/argumen + timeout absolut
+  (`KEYA_STREAM_TIMEOUT_MS`), dan env override
+  (`KEYA_BASE_URL`/`KEYA_API_KEY`/`KEYA_MODEL`) diterapkan ulang
+  sesudah ganti provider, bukan lepas diam-diam.
 - **v0.29.1** — perbaikan audit Kritis+Tinggi (14 temuan): abort saat
   prompt izin tidak lagi mengeksekusi tool; web anti-SSRF (alamat
   privat/lokal/metadata + redirect ke lokal ditolak) dan **web di mode
@@ -1187,7 +1274,7 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
   ditawarkan di terminal, di pipa hanya flag `--files`, mode plan
   menolak), `/goal <kondisi> [--check "<perintah>"] [--max N]` (loop
   sampai baris `GOAL_DONE` + check exit 0 lewat gate bash, default
-  maks 10 iterasi + budget 200.000 token, Ctrl+C bersih, status di
+  maks 10 iterasi + budget 200.000 tokens, Ctrl+C bersih, status di
   baris status, hasil jujur tercapai/mentok/check gagal/batal), dan
   `/review [provider/model]` (review read-only git diff
   staged+unstaged, provider/model kedua bila ada, satu provider
@@ -1199,7 +1286,7 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
   `provider`/`tools`, isi file = system prompt agent; tool
   `spawn_agent` konteks bersih, allowlist tool anak / default aman
   read-only, gate + mode plan diwarisi, kedalaman maks 1, laporan
-  akhir + ringkasan langkah/token, biaya `/cost` label
+  akhir + ringkasan langkah/tokens, biaya `/cost` label
   `subagent:<nama>`, `/agents`; frontmatter `agent:` custom command
   kini mendelegasikan sungguhan) dan hooks (`.keya/hooks.json` +
   `~/.keya/hooks.json`; `SessionStart`/`PreToolUse`/`PostToolUse`/
@@ -1217,13 +1304,13 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
   menyentuh file cocok, sekali per sesi; `/rules`), trust project
   (command/rule project wajib izin eksplisit `/trust` per hash isi
   file di `~/.keya/trust.json`, pipa menolak yang belum dipercaya),
-  dan `/context` (estimasi token per kategori, persen + peringatan
+  dan `/context` (estimasi tokens per kategori, persen + peringatan
   40%/60% bila `contextWindow`/`contextWindows` diisi di config).
 - **v0.25.0** — lima fitur baru: `/doctor` + `keya doctor` (cek
   kesehatan read-only), checkpoint file (`/checkpoint`, `/checkpoints`,
   `/rollback`, otomatis untuk giliran >3 file/>500 baris), gambar ke
   model vision lewat `@gambar.png` (maks 5MB, sekali kirim, riwayat
-  bebas base64), `/cost` rincian token per model+provider persisten
+  bebas base64), `/cost` rincian tokens per model+provider persisten
   per sesi, dan tugas background (`/bg`, `/jobs`, `/job stop`, tool
   `bash` `background:true`).
 
@@ -1254,7 +1341,7 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 - **v0.24.4** — pemisah selesai + baris status digabung jadi satu
   kotak melengkung, semuanya terpusat: judul
   `selesai · durasi · langkah` di border atas, isi
-  `model · provider · sesi N · total N tokens` di dalam; baris
+  `model · provider · sesi N pesan · total N tokens` di dalam; baris
   status lama hilang, terminal sempit provider hilang lalu model
   elipsis, judul + total tetap utuh.
 - **v0.24.3** — teks pemisah selesai dibungkus kolom melengkung
@@ -1306,14 +1393,14 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
   API key (izin ask per panggilan; sejak perbaikan audit, plan juga minta izin untuk web); parser frontmatter skill
   mendukung block scalar `description: >`/`|`.
 - **v0.18.0** — fitur Skills: discovery global + project, indeks hemat
-  token, `load_skill` on-demand, `/skills` menu panah, pasang dari
+  tokens, `load_skill` on-demand, `/skills` menu panah, pasang dari
   folder/git — termasuk disuruh pasang sendiri di tengah sesi.
 - **v0.17.0** — README profesional + animasi menulis kode (pena, penghitung
   baris, gradasi) di mode simpel dan dashboard.
 - **v0.16.x** — render markdown penuh (simpel + dashboard); wizard provider
   tanpa preset, baseURL diisi langsung.
 - **v0.15.0** — batas langkah 50 + tanya lanjut, diff berdampingan, tree
-  satu pohon per giliran, hemat token, saring reasoning berpenanda.
+  satu pohon per giliran, hemat tokens, saring reasoning berpenanda.
 - **v0.14.0** — menu interaktif `keya provider`.
 - **v0.13.x** — wizard provider interaktif penuh; rapihan segmen izin.
 - **v0.12.0** — tampilan kotak per giliran.

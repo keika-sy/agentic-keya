@@ -101,7 +101,7 @@ test('trust: hash isi file; berubah = tidak dipercaya lagi; trust.json rusak = f
 });
 
 // ---------- custom commands: discovery + placeholder ----------
-test('commands: discovery global+project, project menang, bentrok builtin ditandai', () => {
+test('commands: discovery global+project, project belum-terpercaya tidak menimpa global, bentrok builtin ditandai', () => {
   const { discoverCommands } = require('../lib/commands');
   const home = tmp('keya-v026-home-');
   const proj = tmp('keya-v026-proj-');
@@ -112,16 +112,20 @@ test('commands: discovery global+project, project menang, bentrok builtin ditand
   const r = discoverCommands({ cwd: proj, home, builtinNames: BUILTINS });
   const sapa = r.commands.find(c => c.name === 'sapa');
   assert.ok(sapa, 'sapa ditemukan');
-  assert.strictEqual(sapa.source, 'project', 'project menang atas global');
-  assert.strictEqual(sapa.description, 'Sapa project');
-  assert.strictEqual(sapa.model, 'model-lain');
-  assert.strictEqual(sapa.mode, 'plan');
-  assert.strictEqual(sapa.agent, 'reviewer');
-  assert.strictEqual(sapa.trusted, false, 'command project belum dipercaya');
+  // Temuan 15: project belum dipercaya TIDAK menimpa global.
+  assert.strictEqual(sapa.source, 'global', 'global tetap aktif selama project belum dipercaya');
+  assert.strictEqual(sapa.description, 'Sapa global');
+  const sapaProject = r.untrusted.find(c => c.name === 'sapa');
+  assert.ok(sapaProject, 'versi project tercatat untrusted');
+  assert.strictEqual(sapaProject.description, 'Sapa project');
+  assert.strictEqual(sapaProject.model, 'model-lain');
+  assert.strictEqual(sapaProject.mode, 'plan');
+  assert.strictEqual(sapaProject.agent, 'reviewer');
+  assert.strictEqual(sapaProject.trusted, false, 'command project belum dipercaya');
   const help = r.commands.find(c => c.name === 'help');
   assert.ok(help && help.conflict, 'bentrok builtin ditandai');
   assert.ok(r.problems.some(p => /nama jelek/.test(p.name || p.reason)), 'nama tidak valid dilaporkan');
-  assert.ok(r.overridden.some(o => o.name === 'sapa' && o.source === 'global'), 'global tertimpa dicatat');
+  assert.ok(!r.overridden.some(o => o.name === 'sapa'), 'global tidak tertimpa command belum-terpercaya');
 });
 
 test('commands: placeholder $ARGUMENTS, $1..$9 (kutip), kosong, tanpa placeholder argumen ditempel', () => {
