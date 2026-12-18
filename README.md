@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.24.3-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.24.4-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -59,7 +59,9 @@ tepi layar:
 │      ╰─ halo                                                 │
 │ Beres. `halo.js` mencetak **halo** saat dijalankan.          │
 ╰──────────────────────────────────────────────────────────────╯
-         ╭─ selesai · 3.2s · 3 langkah · nama-model ─╮
+    ╭───────────── selesai · 3.2s · 3 langkah ─────────────╮
+    │ nama-model · provider · sesi 6 · total 12.345 tokens │
+    ╰──────────────────────────────────────────────────────╯
 ```
 
 Jawaban dirender sebagai markdown sungguhan saat mengalir — heading,
@@ -540,8 +542,10 @@ Alur satu giliran: prompt kamu (+ lampiran `@file` + instruksi project)
 dikirim ke provider sebagai stream; teks jawaban dirender markdown sambil
 mengalir; setiap tool call melewati gate izin, dieksekusi, hasilnya
 dikembalikan ke model; loop berlanjut sampai model selesai atau batas
-langkah tercapai — lalu kotak ditutup garis `selesai · durasi · langkah ·
-model` dan sesi disimpan.
+langkah tercapai — lalu kotak ditutup kotak selesai melengkung
+(judul `selesai · durasi · langkah` di border atas, isi
+`model · provider · sesi · total tokens`, semuanya terpusat)
+dan sesi disimpan.
 
 ## Pengembangan & test
 
@@ -593,6 +597,12 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.24.4** — pemisah selesai + baris status digabung jadi satu
+  kotak melengkung, semuanya terpusat: judul
+  `selesai · durasi · langkah` di border atas, isi
+  `model · provider · sesi N · total N tokens` di dalam; baris
+  status lama hilang, terminal sempit provider hilang lalu model
+  elipsis, judul + total tetap utuh.
 - **v0.24.3** — teks pemisah selesai dibungkus kolom melengkung
   (pill) satu baris terpusat: `╭─ selesai · durasi · langkah ·
   model ─╮`, border redup teks terbaca, nama model dipotong
