@@ -121,7 +121,7 @@ test('pipa: /models ringkas bernomor + nomor memilih, /model asing ditolak + sar
   assert.match(out, /Model tidak ditemukan: grup\/model-99/);
   assert.match(out, /Model tidak ditemukan: model-04 — mungkin maksudmu: grup\/model-04/);
   assert.match(out, /Model aktif tidak berubah: grup\/model-03/);
-  assert.match(out, /\[provider aktif: dua · model grup\/model-07\]/);
+  assert.match(out, /\[provider aktif: dua · model grup\/model-07 · tersimpan di config\]/);
 });
 
 test('PTY: /models filter memilih, /provider panah, Esc batal — angka tidak bocor jadi chat', { timeout: 40000 }, async (t) => {
@@ -214,6 +214,7 @@ print('REQUESTS_JSON=' + json.dumps(requests))
   assert.ok(flat.includes('• grup/model-00'), out);
   assert.ok(flat.includes('Pilih model · satu: grup/model-42'), out);
   assert.ok(flat.includes('Pilih provider: dua'), out);
+  assert.ok((flat.match(/✓ tersimpan di config/g) || []).length >= 2, 'pilihan model + provider terkonfirmasi tersimpan permanen:\n' + out);
   assert.ok(flat.includes('Pilih model · dua: (batal)'), out);
   const m = out.match(/REQUESTS_JSON=(\[.*\])/);
   assert.ok(m, out);

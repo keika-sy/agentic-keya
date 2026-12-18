@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
-const { loadConfig, loadStore, saveStore, publicConfig, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps } = require('../lib/config');
+const { loadConfig, loadStore, saveStore, persistProviderModel, persistActiveProvider, publicConfig, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps } = require('../lib/config');
 const { systemPrompt, runTurn, listModels, fetchModels, splitForCompact, buildCompacted, historyStats, summarizeHistory, LinearRenderer, expandDiffText } = require('../lib/agent');
 const { runBash } = require('../lib/tools');
 const { expandAtFiles } = require('../lib/atfile');
@@ -60,10 +60,10 @@ Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
-  ['/provider', 'Pilih provider (menu panah; pipa: picker bernomor)'],
-  ['/provider <nama>', 'Ganti provider aktif (model ikut provider)'],
-  ['/model', 'Pilih model (menu panah + filter ketik; pipa: picker bernomor ringkas)'],
-  ['/model <nama>', 'Override model provider aktif'],
+  ['/provider', 'Pilih provider aktif (menu panah; pipa: picker bernomor; tersimpan di config)'],
+  ['/provider <nama>', 'Ganti provider aktif (model ikut provider; tersimpan di config)'],
+  ['/model', 'Pilih model (menu panah + filter ketik; pipa: picker bernomor ringkas; tersimpan di config)'],
+  ['/model <nama>', 'Ganti model provider aktif (tersimpan di config)'],
   ['/models', 'Alias /model: buka picker model (pipa: daftar ringkas bernomor)'],
   ['/skills', 'Daftar skill terpasang (menu panah; Enter = muat)'],
   ['/skill [nama]', 'Muat skill manual untuk giliran berikut (tanpa nama = /skills)'],
@@ -665,18 +665,34 @@ function applyTheme(name, ctx) {
   return `[tema: ${name}]`;
 }
 
+// Terapkan pilihan model ke sesi + simpan permanen ke config provider
+// aktif (v0.24.8). Dulu pilihan hanya di memori: banner sesi berikut
+// kembali ke model lama. Gagal menulis = peringatan jujur di hasil,
+// pilihan tetap berlaku sesi ini, tidak crash.
+function applyModel(ctx, name) {
+  ctx.cfg.model = name;
+  const r = persistProviderModel(ctx.cfg.provider, name);
+  if (r.saved && r.store) ctx.cfg.providers = r.store.providers;
+  const note = r.saved
+    ? 'tersimpan di config' + (process.env.KEYA_MODEL ? '; env KEYA_MODEL tetap menang saat start berikut' : '')
+    : `⚠ tidak tersimpan ke config (${r.error}) — berlaku sesi ini saja`;
+  return { saved: r.saved, note, output: `model: ${name} (${note})` };
+}
+
 function switchProvider(ctx, name) {
   const store = loadStore();
   const p = store.providers[name];
   if (!p) return null;
-  store.activeProvider = name;
-  saveStore(store);
+  const r = persistActiveProvider(name);
   const { cfg } = ctx;
   cfg.provider = name; cfg.activeProvider = name;
   cfg.baseURL = p.baseURL; cfg.apiKey = p.apiKey || ''; cfg.model = p.model;
-  cfg.providers = store.providers;
+  cfg.providers = (r.store && r.store.providers) || store.providers;
   ctx.modelCache = null; // list model cache sesi hangus saat provider ganti
-  return `[provider aktif: ${name} · model ${p.model}]`;
+  const note = r.saved
+    ? 'tersimpan di config' + (process.env.KEYA_PROVIDER ? '; env KEYA_PROVIDER tetap menang saat start berikut' : '')
+    : `⚠ tidak tersimpan ke config (${r.error}) — berlaku sesi ini saja`;
+  return `[provider aktif: ${name} · model ${p.model} · ${note}]`;
 }
 
 // Teks picker model: dikelompokkan per prefix sebelum '/', aktif ditandai *.
@@ -779,8 +795,8 @@ async function setModelArg(ctx, name) {
     const saran = modelSuggestions(name, models);
     return `Model tidak ditemukan: ${name}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''}\nPilih lewat /model, atau cek nama persisnya. Model aktif tidak berubah: ${ctx.cfg.model}`;
   }
-  ctx.cfg.model = name;
-  return 'model: ' + name + (note ? ` (${note})` : '');
+  const applied = applyModel(ctx, name);
+  return applied.output + (note ? ` (${note})` : '');
 }
 
 function normalizePickResult(result) {
@@ -819,8 +835,11 @@ async function chooseModelInteractive(ctx, pick, { onRefresh = null } = {}) {
       if (!models.length) return { output: '(provider tidak mengembalikan model) — model aktif tidak berubah: ' + ctx.cfg.model };
       continue;
     }
-    ctx.cfg.model = result.value;
-    return { output: 'model: ' + result.value, summarized: result.summarized };
+    const applied = applyModel(ctx, result.value);
+    // notice: menu interaktif sudah mencetak ringkasan pilihannya
+    // sendiri (summarized), jadi status simpan ditampilkan terpisah
+    // oleh pemanggil mode simpel; dashboard memakai output penuh.
+    return { output: applied.output, notice: applied.saved ? '✓ ' + applied.note : applied.note, summarized: result.summarized };
   }
 }
 
@@ -842,7 +861,10 @@ async function chooseProviderInteractive(ctx, pick) {
   }));
   if (result.cancelled) return { output: '[picker provider dibatalkan]', summarized: result.summarized };
   const out = switchProvider(ctx, result.value);
-  return { output: out || ('Provider tidak ditemukan: ' + result.value), summarized: result.summarized };
+  const notice = out
+    ? (out.includes('tidak tersimpan') ? out.slice(out.indexOf('⚠'), -1) : '✓ tersimpan di config')
+    : null;
+  return { output: out || ('Provider tidak ditemukan: ' + result.value), notice, summarized: result.summarized };
 }
 
 // Muat skill manual (/skill <nama> / menu /skills): isi skill masuk
@@ -913,7 +935,7 @@ async function resolvePicker(ctx, raw) {
       const saran = modelSuggestions(item, p.items.filter(x => x !== FETCH_SENTINEL));
       return `Model tidak ditemukan: ${item}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''} — ketik nomor/nama dari daftar, atau q untuk batal.`;
     }
-    ctx.picker = null; ctx.cfg.model = item; return 'model: ' + item;
+    ctx.picker = null; return applyModel(ctx, item).output;
   }
   if (p.type === 'provider') {
     const out = switchProvider(ctx, item);
@@ -1476,6 +1498,7 @@ async function repl(cfg, flags, cwd) {
           if (boxOn()) renderHistoryBoxes(msgs);
         }
       } catch (e) { console.error(C.red('✗ ' + e.message)); }
+      syncBar(); // pilihan picker (model/provider) langsung tercermin di status
       return showPrompt();
     }
     // Slash hanya satu baris: tempelan multi-baris yang diawali '/'
@@ -1514,6 +1537,10 @@ async function repl(cfg, flags, cwd) {
           if (result.output && !result.summarized) {
             if (boxOn()) printBox(isProvider ? 'provider' : 'models', result.output);
             else console.log(result.output);
+          } else if (result.notice) {
+            // Ringkasan menu sudah tampil; baris ini memastikan status
+            // simpan permanen (atau gagalnya) tetap terlihat jelas.
+            console.log(result.notice.startsWith('⚠') ? C.yellow(result.notice) : C.dim(result.notice));
           }
         } catch (e) { console.error(C.red('✗ ' + e.message)); }
         finally {

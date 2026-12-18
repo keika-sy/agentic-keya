@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.24.7-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.24.8-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -46,7 +46,7 @@ tepi layar:
                         █▀▄ ██▄  █  █▀█
                         ▀ ▀ ▀▀▀  ▀  ▀ ▀
                         ━━━━━━━━━━━━━━━
-                      Agentic Keya v0.24.7
+                      Agentic Keya v0.24.8
      ╭─────── nama-model · provider · mode=ask · ~ ───────╮
      │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
      ╰────────────────────────────────────────────────────╯
@@ -287,8 +287,8 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | Perintah | Fungsi |
 |---|---|
 | `/help` | Bantuan |
-| `/provider [nama]` | Pilih provider (menu panah; pipa: picker bernomor) / ganti provider aktif |
-| `/model [nama]` | Pilih model (menu panah + filter ketik) / ganti model (nama asing ditolak + saran) |
+| `/provider [nama]` | Pilih/ganti provider aktif (menu panah; pipa: picker bernomor) — tersimpan di config |
+| `/model [nama]` | Pilih/ganti model (menu panah + filter ketik; nama asing ditolak + saran) — tersimpan di config |
 | `/models` | Alias `/model`: buka picker model (pipa: daftar ringkas bernomor) |
 | `/skills` | Menu skill terpasang (panah ↑↓, Enter = muat) |
 | `/skill [nama]` | Muat skill manual untuk giliran berikut |
@@ -604,6 +604,13 @@ Bisa: `/syntax off` di REPL (tersimpan di config) atau `KEYA_SYNTAX=0`.
 Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
+
+- **v0.24.8** — pilihan model/provider kini tersimpan permanen:
+  memilih lewat picker `/model`/`/models`, `/model <nama>`, atau
+  picker `/provider` menulis ke config (atomik, field lain utuh),
+  jadi banner dan sesi berikutnya langsung memakai pilihan terakhir.
+  Konfirmasi menyebut status simpan; gagal menulis config memberi
+  peringatan jujur dan pilihan tetap berlaku untuk sesi itu.
 
 - **v0.24.7** — bug picker model diperbaiki: `/model` dan `/models`
   di TTY membuka menu panah dengan filter ketik (daftar panjang tampil
