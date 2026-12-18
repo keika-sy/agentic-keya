@@ -9,11 +9,12 @@
 # Agentic Keya
 
 [![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.29.5-blue?style=flat-square)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.29.6-blue?style=flat-square)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
 
-**[Tampilan](#-tampilan)** · **[Isinya](#-isinya)** · **[Mulai cepat](#-mulai-cepat)** ·
-**[Catatan](#-catatan)** · **[Dokumentasi](#-dokumentasi)** · **[Lisensi](#-lisensi)**
+**[Instalasi](#-instalasi)** · **[Mulai cepat](#-mulai-cepat)** ·
+**[Tampilan](#-tampilan)** · **[Fitur](#-fitur)** ·
+**[Keamanan](#-keamanan)** · **[Dokumentasi](#-dokumentasi)**
 
 </div>
 
@@ -39,6 +40,76 @@ menentukan.
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
+## 📦 Instalasi
+
+Syaratnya satu: **Node.js ≥ 18** (`node --version`). Di Termux pasang
+dulu dengan `pkg install -y nodejs`. Ada dua cara, pilih salah satu.
+
+### Cara 1 — npm (disarankan)
+
+```sh
+npm install -g agentic-keya
+keya
+```
+
+Update-nya:
+
+```sh
+npm update -g agentic-keya
+```
+
+### Cara 2 — git clone
+
+```sh
+git clone https://github.com/keika-sy/agentic-keya.git
+cd agentic-keya
+./install.sh   # Termux: deteksi prefix lalu install global via npm
+keya
+```
+
+Di Linux, ganti `./install.sh` dengan `npm install -g .` supaya
+perintah `keya` masuk PATH, atau jalankan tanpa install global:
+`node bin/keya.js`. Update-nya:
+
+```sh
+git pull && ./install.sh
+```
+
+Config dan sesi di `~/.keya/` tidak tersentuh update, cara mana pun
+yang dipakai.
+
+<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
+
+## 🚀 Mulai cepat
+
+Sudah terpasang, tinggal sambungkan provider pertama:
+
+```sh
+keya provider   # menu provider, pilih Tambah provider
+cd ~/project-saya
+keya
+```
+
+Wizard provider menanyakan nama, baseURL endpoint OpenAI-compatible,
+API key (input tersembunyi), lalu model. Sesudah itu beri tugas dalam
+bahasa sehari-hari, misalnya "audit script ini, jangan ubah apa-apa,
+aku cuma mau review".
+
+Mode izinnya tiga: `ask` minta izin tiap aksi yang mengubah sesuatu
+(bawaan), `plan` hanya membaca dan merencanakan, `yolo` tanpa gate.
+Sekali jalan tanpa REPL juga bisa:
+
+```sh
+keya run "tambah fungsi halo di app.js dan tes" --yolo
+```
+
+Hati-hati dengan `--yolo`: semua gate izin dilewati dan shell-nya
+penuh. Pakai hanya di folder yang memang kamu relakan diubah.
+Daftar perintah lengkap, konfigurasi, dan environment variable ada
+di [docs/mulai-cepat.md](docs/mulai-cepat.md).
+
+<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
+
 ## 🖥️ Tampilan
 
 Satu giliran = satu kotak. Pesanmu, jawaban, eksekusi tool, dan prompt izin
@@ -51,7 +122,7 @@ lebar 68 kolom, warna ANSI dihilangkan):
                           █▀▄ ██▄  █  █▀█
                           ▀ ▀ ▀▀▀  ▀  ▀ ▀
                           ━━━━━━━━━━━━━━━
-                        Agentic Keya v0.29.5
+                        Agentic Keya v0.29.6
        ╭─────── nama-model · provider · mode=ask · ~ ───────╮
        │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
        ╰────────────────────────────────────────────────────╯
@@ -86,7 +157,7 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
-## ✨ Isinya
+## ✨ Fitur
 
 - Agent penuh: baca/tulis/edit file, `bash`, git, search internet,
   gambar untuk model vision. Path file terkunci ke folder project.
@@ -97,8 +168,7 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 - Sesi bisa dimundurkan: checkpoint + `/rollback`, `/rewind`,
   `/branch`, `/undo`. Ada juga `/goal` dan `/review`.
 - Bisa diperluas tanpa mengubah kode: skills, custom commands,
-  rules, subagent, hooks, dan server MCP. File project pihak ketiga
-  wajib dipercaya per hash sebelum aktif.
+  rules, subagent, hooks, dan server MCP.
 - Jujur soal biaya dan konteks: `/cost` per model+provider,
   `/context` per kategori, `/doctor` untuk cek kesehatan.
 - Input multi-baris dan tempelan apa adanya. <kbd>Alt</kbd>+<kbd>Enter</kbd>
@@ -109,38 +179,20 @@ Detail tiap fitur, termasuk batasnya, ada di [docs/fitur.md](docs/fitur.md).
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
-## 🚀 Mulai cepat
+## 🔒 Keamanan
 
-Butuh Node.js ≥ 18. Di Termux pasang dulu dengan
-`pkg install -y nodejs`, lalu:
-
-```sh
-npm install -g agentic-keya
-keya provider   # menu provider, pilih Tambah provider
-cd ~/project-saya
-keya
-```
-
-Wizard provider menanyakan nama, baseURL, API key (input tersembunyi),
-lalu model. Sesudah itu beri tugas dalam bahasa sehari-hari, misalnya
-"audit script ini, jangan ubah apa-apa, aku cuma mau review".
-
-Sekali jalan tanpa REPL juga bisa:
-
-```sh
-keya run "tambah fungsi halo di app.js dan tes" --yolo
-```
-
-Hati-hati dengan `--yolo`: semua gate izin dilewati dan shell-nya
-penuh. Pakai hanya di folder yang memang kamu relakan diubah.
-Instalasi dari source, daftar perintah lengkap, konfigurasi, dan
-environment variable ada di [docs/mulai-cepat.md](docs/mulai-cepat.md).
+Setiap aksi yang mengubah sesuatu melewati gate izin sesuai mode.
+File project pihak ketiga — skills, commands, rules, subagent, hooks,
+instruksi, konfigurasi MCP — tidak aktif sebelum kamu percaya per
+hash lewat `/trust`; isinya berubah, kepercayaan diminta ulang.
+Model izin lengkap dan batasnya ada di
+[docs/keamanan.md](docs/keamanan.md).
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
-## 📌 Catatan
+## 📌 Status
 
-Versi 0.29.5, suite test 441 hijau. Keya dipakai harian di Termux dan
+Versi 0.29.6, suite test 441 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
@@ -151,7 +203,7 @@ diff, dicatat di [docs/roadmap.md](docs/roadmap.md).
 ## 📚 Dokumentasi
 
 - [Fitur](docs/fitur.md) — kemampuan lengkap per kelompok
-- [Mulai cepat](docs/mulai-cepat.md) — instalasi, perintah, konfigurasi, env
+- [Mulai cepat](docs/mulai-cepat.md) — instalasi dua cara, perintah, konfigurasi, env
 - [Arsitektur](docs/arsitektur.md) — struktur kode dan state lokal
 - [Keamanan](docs/keamanan.md) — model izin dan batasnya
 - [Pengembangan](docs/pengembangan.md) — test dan konvensi

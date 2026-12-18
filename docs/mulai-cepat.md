@@ -4,41 +4,44 @@ Instalasi lengkap, perintah CLI dan slash, konfigurasi, dan environment variable
 
 ## Instalasi
 
+Ada dua cara, pilih salah satu. Keduanya memasang perintah `keya`
+yang sama, dan config serta sesi di `~/.keya/` tidak tersentuh update.
+
 ### Prasyarat
 
-- Node.js **≥ 18** (`node --version`)
+- Node.js **≥ 18** (`node --version`). Di Termux:
+  `pkg install -y nodejs`.
 - Provider OpenAI-compatible + API key-nya (atau endpoint lokal tanpa key)
 
-### npm (cara utama)
-
-Di Termux pasang Node.js dulu (`pkg install -y nodejs`), lalu di mana pun:
+### Cara 1 — npm (disarankan)
 
 ```sh
 npm install -g agentic-keya
 keya
 ```
 
-### Dari source (pengembangan)
-
-```sh
-git clone https://github.com/keika-sy/agentic-keya.git
-cd agentic-keya
-sh install.sh        # Termux: deteksi lalu npm install -g .
-npm install -g .     # Linux: perintah `keya` masuk PATH
-keya
-```
-
-Tanpa install global juga bisa: `node bin/keya.js`.
-
-### Update
+Update:
 
 ```sh
 npm update -g agentic-keya
 ```
 
-Dari source: `git pull`, lalu ulangi langkah install di atas.
+### Cara 2 — git clone
 
-> Config dan sesi di `~/.keya/` tidak tersentuh update.
+```sh
+git clone https://github.com/keika-sy/agentic-keya.git
+cd agentic-keya
+./install.sh   # Termux: deteksi prefix lalu install global via npm
+keya
+```
+
+Di Linux, ganti `./install.sh` dengan `npm install -g .` supaya
+perintah `keya` masuk PATH, atau jalankan tanpa install global:
+`node bin/keya.js`. Update:
+
+```sh
+git pull && ./install.sh
+```
 
 ## Mulai cepat
 

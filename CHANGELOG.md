@@ -2,6 +2,11 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.29.6** — informasi README dirapikan: susunan mengalir
+  instalasi → mulai cepat → tampilan → fitur → keamanan →
+  dokumentasi → status, dan seksi Instalasi kini menonjolkan dua
+  cara eksplisit, npm (disarankan) dan git clone, disamakan di
+  `docs/mulai-cepat.md`. Tanpa perubahan perilaku.
 - **v0.29.5** — README dapat hiasan modern: banner hero SVG animasi
   mandiri di `assets/` (gradasi cyan→ungu identitas logo terminal,
   panel kaca gelap + varian terang yang berganti mengikuti tema
