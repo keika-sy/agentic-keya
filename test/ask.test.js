@@ -362,7 +362,7 @@ print(clean)
   assert.ok(flat.includes('? keya bertanya'), out);                       // kotak tanya nested
   assert.ok(flat.includes('[✓] 1. Search internet'), out);                // centangan tampil
   assert.ok(flat.includes('spasi centang'), out);                         // petunjuk tombol
-  assert.ok(flat.includes('? Fitur mana saja yang ditambahkan? → Search internet, Syntax highlighting'), out); // ringkasan tree
+  assert.ok(flat.includes('→ Search internet, Syntax highlighting'), out); // ringkasan tree: jawaban utuh, pertanyaan dipotong elipsis selebar kotak (v0.23.0)
   assert.ok(flat.includes('? Pakai pendekatan yang mana? → Rapi'), out);   // radio ringkasan
   assert.ok(flat.includes('MODEL_DAPAT:'), out);
   assert.ok(flat.includes('Jawaban user untuk "Fitur mana saja yang ditambahkan?" (centang, boleh lebih dari satu): Search internet, Syntax highlighting'), out);

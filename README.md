@@ -2,7 +2,8 @@
 
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
-[![Versi](https://img.shields.io/badge/versi-0.22.0-blue)](package.json)
+[![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
+[![Versi](https://img.shields.io/badge/versi-0.23.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -77,11 +78,16 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   dengan anak ringkasan hasil (`+n −n baris`, output terakhir, hitungan
   cocok), bukan baris lepas. Sesudah `write_file`/`edit_file` berhasil,
   isi baris yang berubah ikut tampil sebagai mini-diff di bawah hitungan
-  itu (maks 10 baris, sisanya diringkas `… +N baris lain`; baris panjang
-  dipotong elipsis; yang berwarna hanya simbol `−`/`+`, kode
-  ter-highlight normal tanpa latar).
-  Matikan dengan `/treediff off` atau `KEYA_TREE_DIFF=0`; output pipa
-  selalu hitungan saja supaya log scripting bersih.
+  itu (maks 10 baris, sisanya diringkas `… +N baris lain · /expand untuk
+  full`; baris panjang dipotong elipsis; yang berwarna hanya simbol
+  `−`/`+`, kode ter-highlight normal tanpa latar). `/expand [file]`
+  (alias `/full`) menampilkan diff perubahan giliran terakhir secara
+  penuh — semua file yang berubah, atau satu file saja; data hanya
+  tersimpan selama sesi berjalan. Baris tree (label tool + anak
+  ringkasan) selalu dipotong elipsis selebar kotak/panel, status
+  `✓`/`✗` + durasi tetap utuh di layar HP sempit.
+  Matikan mini-diff dengan `/treediff off` atau `KEYA_TREE_DIFF=0`;
+  output pipa selalu hitungan saja supaya log scripting bersih.
 - **Render markdown penuh** — heading, bold/italic/coret, kode inline,
   blok kode berlabel bahasa, daftar bullet/nomor/checkbox bersarang,
   kutipan, garis pemisah, tautan, dan tabel yang kolomnya disejajarkan
@@ -162,22 +168,22 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 - Node.js **≥ 18** (`node --version`)
 - Provider OpenAI-compatible + API key-nya (atau endpoint lokal tanpa key)
 
-### Termux
+### npm (cara utama)
+
+Di Termux pasang Node.js dulu (`pkg install -y nodejs`), lalu di mana pun:
 
 ```sh
-pkg install -y nodejs git
-git clone <url-repo-ini> agentic-keya
-cd agentic-keya
-sh install.sh        # deteksi Termux, lalu npm install -g .
+npm install -g agentic-keya
 keya
 ```
 
-### Linux
+### Dari source (pengembangan)
 
 ```sh
-git clone <url-repo-ini> agentic-keya
+git clone https://github.com/keika-sy/agentic-keya.git
 cd agentic-keya
-npm install -g .     # perintah `keya` masuk PATH
+sh install.sh        # Termux: deteksi lalu npm install -g .
+npm install -g .     # Linux: perintah `keya` masuk PATH
 keya
 ```
 
@@ -186,10 +192,10 @@ Tanpa install global juga bisa: `node bin/keya.js`.
 ### Update
 
 ```sh
-cd agentic-keya
-git pull
-sh install.sh        # Termux; di Linux: npm install -g .
+npm update -g agentic-keya
 ```
+
+Dari source: `git pull`, lalu ulangi langkah install di atas.
 
 Config dan sesi di `~/.keya/` tidak tersentuh update.
 
@@ -270,6 +276,7 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/markdown [on\|off]` | Render markdown penuh di jawaban |
 | `/syntax [on\|off]` | Syntax highlighting blok kode + diff |
 | `/treediff [on\|off]` | Mini-diff isi baris berubah di tree eksekusi |
+| `/expand [file]` | Diff perubahan terakhir tampil penuh (alias `/full`; hanya sesi ini) |
 | `/undo` | Pulihkan perubahan file terakhir |
 | `/diff` | Daftar file berubah sesi ini |
 | `/revert <nomor\|path>` | Kembalikan file ke isi sebelum sesi ini |
@@ -574,6 +581,12 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.23.0** — `/expand [file]` (alias `/full`) menampilkan diff
+  perubahan giliran terakhir secara penuh dari penanda
+  `… +N baris lain · /expand untuk full` (data hanya selama sesi);
+  baris tree dipotong elipsis selebar kotak/panel dashboard — label
+  bash panjang + anak output tidak lagi menembus border, status
+  `✓`/`✗` + durasi selalu utuh.
 - **v0.22.0** — pertanyaan pilihan `ask_user`: keya bertanya lewat menu
   radio/centang + Lainnya isi bebas di kotak giliran (dashboard: panel
   EKSEKUSI), ringkasan `? pertanyaan → jawaban` di tree; Esc/Ctrl+C

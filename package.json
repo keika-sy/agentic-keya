@@ -1,17 +1,43 @@
 {
+  "author": "keika-sy",
   "bin": {
     "keya": "./bin/keya.js"
   },
-  "description": "Agentic Keya \u2014 full coding agent untuk terminal Termux. Ringan, clean, zero dependencies, Node.js builtins saja.",
+  "bugs": {
+    "url": "https://github.com/keika-sy/agentic-keya/issues"
+  },
+  "description": "Agentic Keya — full coding agent untuk terminal Termux. Ringan, clean, zero dependencies, Node.js builtins saja.",
   "engines": {
     "node": ">=18"
   },
+  "files": [
+    "bin/",
+    "lib/",
+    "README.md",
+    "LICENSE"
+  ],
+  "homepage": "https://github.com/keika-sy/agentic-keya#readme",
+  "keywords": [
+    "terminal",
+    "coding-agent",
+    "cli",
+    "termux",
+    "ai-agent",
+    "llm"
+  ],
   "license": "MIT",
   "name": "agentic-keya",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/keika-sy/agentic-keya.git"
+  },
   "scripts": {
     "start": "node bin/keya.js",
     "test": "node --test test/*.test.js"
   },
   "type": "commonjs",
-  "version": "0.22.0"
+  "version": "0.23.0"
 }

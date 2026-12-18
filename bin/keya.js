@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const { loadConfig, loadStore, saveStore, publicConfig, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps } = require('../lib/config');
-const { systemPrompt, runTurn, listModels, fetchModels, splitForCompact, buildCompacted, historyStats, summarizeHistory, LinearRenderer } = require('../lib/agent');
+const { systemPrompt, runTurn, listModels, fetchModels, splitForCompact, buildCompacted, historyStats, summarizeHistory, LinearRenderer, expandDiffText } = require('../lib/agent');
 const { runBash } = require('../lib/tools');
 const { expandAtFiles } = require('../lib/atfile');
 const { popUndo, sessionChanges, revertPath } = require('../lib/undo');
@@ -53,7 +53,7 @@ Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_T
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
-Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
+Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
@@ -69,6 +69,7 @@ const SLASH_HELP = [
   ['/markdown [on|off]', 'Render markdown penuh di jawaban (default on; off = tampilan lama)'],
   ['/syntax [on|off]', 'Syntax highlighting blok kode + diff (default on)'],
   ['/treediff [on|off]', 'Mini-diff isi baris berubah di tree eksekusi (default on)'],
+  ['/expand [file]', 'Diff perubahan terakhir tampil penuh (alias /full; hanya sesi ini)'],
   ['/undo', 'Pulihkan perubahan file terakhir (write/edit)'],
   ['/copy', 'Salin jawaban terakhir ke clipboard'],
   ['/clear', 'Bersihkan sesi'],
@@ -557,7 +558,7 @@ function makeCompleter(ctx) {
     if (!line.startsWith('/')) return [[], line];
     const sp = line.indexOf(' ');
     if (sp < 0) {
-      const cmds = [...new Set(SLASH_HELP.map(([c]) => c.split(' ')[0]))];
+      const cmds = [...new Set([...SLASH_HELP.map(([c]) => c.split(' ')[0]), '/full'])];
       return [cmds.filter(c => c.startsWith(line)), line];
     }
     const cmd = line.slice(0, sp);
@@ -571,6 +572,7 @@ function makeCompleter(ctx) {
       } else if (cmd === '/theme') pool = [...ui.THEMES];
       else if (cmd === '/notify' || cmd === '/markdown' || cmd === '/syntax' || cmd === '/treediff') pool = ['on', 'off'];
       else if (cmd === '/skill') pool = skillsLib.discoverSkills({ cwd: ctx.cwd }).skills.map(s => s.name);
+      else if (cmd === '/expand' || cmd === '/full') pool = (ctx.lastDiffs || []).map(d => d.path);
     } catch {}
     if (!pool.length) return [[], line];
     return [pool.filter(x => x.startsWith(partial)).map(x => cmd + ' ' + x), line];
@@ -590,6 +592,7 @@ function doResumeSession(ctx, item) {
   catch (e) { return '[resume] gagal membaca sesi: ' + e.message; }
   if (!Array.isArray(msgs) || !msgs.length) return '[resume] file sesi kosong/rusak: ' + item.file;
   ctx.setMessages(msgs);
+  ctx.lastDiffs = []; // sesi dimuat: diff giliran terakhir sesi lama tidak ikut
   ctx.sessionFile = item.path;
   ctx.resumedMessages = msgs; // REPL linear me-render ulang riwayat dalam kotak (v0.12.0)
   return `[sesi dimuat: ${item.date} · ${msgs.filter(m => m.role !== 'system').length} pesan]`;
@@ -901,6 +904,20 @@ async function processSlash(input, ctx) {
     if (arg) return { handled: true, output: 'Pakai: /treediff [on|off]' };
     return { handled: true, output: `[treediff] ${cfg.treeDiff !== false ? `ON — maks ${cfg.treeDiffLines != null ? cfg.treeDiffLines : 10} baris berubah tampil di tree` : 'OFF — hitungan +n −n saja'}${process.env.KEYA_TREE_DIFF ? ' (dari env KEYA_TREE_DIFF)' : ''} — ubah dengan /treediff on|off` };
   }
+  if (cmd === 'expand' || cmd === 'full') {
+    // Diff penuh giliran terakhir (v0.23.0): data di ctx.lastDiffs,
+    // diisi renderer tiap giliran yang mengubah file; sesi baru kosong.
+    // Lebar mengikuti kotak REPL; dashboard = teks polos di panel chat.
+    const box = !ctx.dashboard && ui.boxEnabled(process.stdout) && !!process.stdin.isTTY;
+    const width = box ? ui.boxWidth(process.stdout) - 4 : (process.stdout.columns || 80);
+    const plain = !!(ctx.dashboard || process.env.NO_COLOR || process.env.TERM === 'dumb' || !process.stdout.isTTY);
+    return {
+      handled: true,
+      output: expandDiffText(ctx.lastDiffs, args.join(' '), {
+        width, plain, syntax: cfg.syntaxHighlight !== false, pad: !ctx.dashboard,
+      }),
+    };
+  }
   if (cmd === 'undo') {
     const r = popUndo(cwd);
     if (!r) return { handled: true, output: '[undo] tidak ada perubahan file yang bisa dibatalkan (bash tidak di-undo)' };
@@ -923,7 +940,7 @@ async function processSlash(input, ctx) {
     if (!last) return { handled: true, output: '[copy] belum ada jawaban assistant' };
     return { handled: true, output: copyText(last) ? `jawaban terakhir tersalin (${last.length} char)` : 'clipboard tidak tersedia di perangkat ini' };
   }
-  if (cmd === 'clear') { ctx.setMessages([{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: ctx.cfg && ctx.cfg.webSearch }) }]); ctx.sessionStart = Date.now(); return { handled: true, output: '[sesi dibersihkan]' }; }
+  if (cmd === 'clear') { ctx.lastDiffs = []; ctx.setMessages([{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: ctx.cfg && ctx.cfg.webSearch }) }]); ctx.sessionStart = Date.now(); return { handled: true, output: '[sesi dibersihkan]' }; }
   if (cmd === 'plan') { gate.mode = 'plan'; return { handled: true, output: '[mode PLAN — read-only]' }; }
   if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; return { handled: true, output: '[mode BUILD — ' + gate.mode + ']' }; }
   if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; return { handled: true, output: gate.mode === 'yolo' ? '[yolo: yolo — shell penuh, tanpa izin]' : '[yolo: ask]' }; }
@@ -1012,7 +1029,7 @@ async function repl(cfg, flags, cwd) {
   const hist = loadHistory();
   const ctx = {
     cfg, gate, cwd, picker: null, modelCache: null, sessionStats: { total: 0 },
-    sessionFile: null, lastDiff: null, sessionStart: Date.now(), log: (m) => console.log(m),
+    sessionFile: null, lastDiff: null, lastDiffs: [], sessionStart: Date.now(), log: (m) => console.log(m),
     readCache: new Map(), // deteksi baca-ulang read_file satu sesi (v0.15.0)
     skillCache: new Map(), // cache load_skill satu sesi (v0.18.0)
     getMessages: () => messages, setMessages: m => { messages = m; },
@@ -1342,7 +1359,7 @@ async function repl(cfg, flags, cwd) {
     messages.push({ role: 'user', content: text });
     ctrl = new AbortController();
     // Renderer eksplisit supaya status bar (bila aktif) ikut mengemudi footer/fase.
-    const renderer = new LinearRenderer(process.stdout, bar, { markdown: cfg.markdown !== false, syntax: cfg.syntaxHighlight !== false, treeDiff: cfg.treeDiff, treeDiffLines: cfg.treeDiffLines });
+    const renderer = new LinearRenderer(process.stdout, bar, { markdown: cfg.markdown !== false, syntax: cfg.syntaxHighlight !== false, treeDiff: cfg.treeDiff, treeDiffLines: cfg.treeDiffLines, diffStore: ctx });
     renderer.sessionStats = ctx.sessionStats;
     renderer.getMessageCount = () => messages.filter(m => m.role !== 'system').length;
     activeRenderer = renderer;
@@ -1371,7 +1388,7 @@ async function replTui(cfg, flags, cwd) {
   let exited = false;
   const ctx = {
     cfg, gate, cwd, picker: null, modelCache: null, sessionStats: { total: 0 },
-    sessionFile: null, lastDiff: null, sessionStart: Date.now(), log: null,
+    sessionFile: null, lastDiff: null, lastDiffs: [], dashboard: true, sessionStart: Date.now(), log: null,
     readCache: new Map(),
     skillCache: new Map(),
     getMessages: () => messages, setMessages: m => { messages = m; },
@@ -1381,6 +1398,7 @@ async function replTui(cfg, flags, cwd) {
     version: VERSION,
     cfg,
     cwd,
+    diffStore: ctx,
     getMode: () => gate.mode,
     onCtrlC: () => {
       if (ctrl) { ctrl.abort(); tui.addChat('system', '[dibatalkan]'); }
