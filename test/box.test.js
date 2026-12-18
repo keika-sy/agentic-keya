@@ -368,3 +368,106 @@ print(clean)
   assert.strictEqual(mid.length - mid.trimStart().length, padL, mid);
   assert.strictEqual(bot.length - bot.trimStart().length, padL, bot);
 });
+
+// ---------- Header banner kotak melengkung terpusat (v0.24.5) ----------
+test('header v0.24.5: kotak melengkung semua terpusat, nol baris dobel/sesi-0', () => {
+  const info = { version: '0.24.5', provider: 'nouse', model: 'nouseCM', mode: 'ask', cwd: require('os').homedir() };
+  for (const w of [40, 60, 72, 80, 120]) {
+    const text = ui.strip(ui.banner({ ...info, width: w }));
+    const lines = text.split('\n').filter(Boolean);
+    assert.strictEqual(lines[0], 'Agentic Keya v0.24.5', text);
+    const box = lines.slice(1);
+    for (const l of box) assert.ok(ui.visLen(l) <= w, `lebar ${w}: ${l}`);
+    const padL = box[0].length - box[0].trimStart().length;
+    const boxW = ui.visLen(box[0].trim());
+    assert.ok(Math.abs(padL - (w - padL - boxW)) <= 1, `kotak terpusat ${w}: ${box[0]}`);
+    for (const l of box) {
+      assert.strictEqual(l.length - l.trimStart().length, padL, `sudut sejajar ${w}: ${l}`);
+      assert.strictEqual(ui.visLen(l.trim()), boxW, `lebar fisik persis ${w}: ${l}`);
+    }
+    const top = box[0].trim().match(/^╭(─+) (.+?) (─+)╮$/);
+    assert.ok(top, `judul di border atas ${w}: ${box[0]}`);
+    assert.ok(Math.abs(top[1].length - top[3].length) <= 1, `judul terpusat ${w}: ${box[0]}`);
+    assert.ok(top[2].startsWith('nouseCM · nouse · mode=ask'), `judul model·provider·mode ${w}: ${top[2]}`);
+    assert.match(box[box.length - 1].trim(), /^╰─+╯$/);
+    // Isi petunjuk utuh (wrap di sempit), terpusat ±1.
+    const body = box.slice(1, -1).map(l => l.trim().match(/^│( +)(.+?)( +)│$/));
+    for (const m of body) {
+      assert.ok(m, `isi berkotak ${w}`);
+      assert.ok(Math.abs(m[1].length - m[3].length) <= 1, `isi terpusat ${w}`);
+    }
+    assert.strictEqual(body.map(m => m[2]).join(' '), '/help · Alt+Enter baris baru · Ctrl+C batal/keluar', text);
+    assert.ok(!text.includes('sesi 0') && !text.includes('total 0 tok'), 'nol sesi-0: ' + text);
+    assert.strictEqual((text.match(/mode=ask/g) || []).length, 1, 'mode sekali: ' + text);
+  }
+  // Cwd panjang: elipsis, judul tetap muat; resumed masuk isi kotak.
+  const long = ui.strip(ui.banner({ ...info, cwd: '/home/x/project-yang-sangat-panjang-sekali/sub', resumed: 12, width: 72 }));
+  for (const l of long.split('\n')) assert.ok(ui.visLen(l) <= 72, l);
+  assert.ok(long.includes('…') && long.includes('sesi dimuat: 12 pesan'), long);
+  // Yolo: peringatan tetap mencolok di bawah kotak.
+  const yolo = ui.strip(ui.banner({ ...info, mode: 'yolo', width: 72 }));
+  assert.ok(yolo.includes('mode=yolo') && yolo.includes('⚠ mode=yolo — shell penuh, tanpa izin'), yolo);
+});
+
+test('PTY: startup header kotak terpusat, nol status sesi-0 (kasus Keika)', { timeout: 30000 }, async (t) => {
+  if (spawnSync('python3', ['-c', 'import pty']).status !== 0) return t.skip('python3/pty tidak tersedia');
+  const driver = `
+import os, pty, time, json, tempfile, select, re, signal, fcntl, termios, struct
+home = tempfile.mkdtemp(); cwd = tempfile.mkdtemp()
+os.makedirs(os.path.join(home, '.keya'))
+cfg = {'activeProvider': 'nouse', 'providers': {'nouse': {'baseURL': 'http://127.0.0.1:9/v1', 'apiKey': '', 'model': 'nouseCM'}}, 'theme': 'default'}
+open(os.path.join(home, '.keya', 'config.json'), 'w').write(json.dumps(cfg))
+env = dict(os.environ, HOME=home, TERM='xterm', TERMUX_VERSION='0.118.3.64')
+for k in ('KEYA_NO_ANIM', 'NO_COLOR', 'KEYA_NO_BOX', 'KEYA_PROVIDER', 'KEYA_MODEL', 'KEYA_BASE_URL'):
+    env.pop(k, None)
+master, slave = pty.openpty()
+fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 72, 0, 0))
+pid = os.fork()
+if pid == 0:
+    os.setsid(); os.chdir(cwd)
+    os.dup2(slave, 0); os.dup2(slave, 1); os.dup2(slave, 2)
+    os.close(master); os.close(slave)
+    os.execvpe('node', ['node', os.path.join(os.environ['KEYA_REPO'], 'bin', 'keya.js')], env)
+os.close(slave)
+out = b''
+def drain(sec):
+    global out
+    end = time.time() + sec
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.1)
+        if r:
+            try: d = os.read(master, 65536)
+            except OSError: break
+            if not d: break
+            out += d
+drain(2.0)
+os.write(master, b'/exit\\r'); drain(1.0)
+try: os.kill(pid, signal.SIGKILL)
+except ProcessLookupError: pass
+raw = out.decode('utf-8', 'replace')
+clean = re.sub(r'\\x1b\\[[0-9;?]*[A-Za-z]', '', raw).replace(chr(27) + '7', '').replace(chr(27) + '8', '')
+print(clean)
+`;
+  const child = spawn('python3', ['-c', driver], {
+    env: { ...process.env, KEYA_REPO: path.join(__dirname, '..') },
+  });
+  let out = '';
+  child.stdout.on('data', d => { out += d; });
+  child.stderr.on('data', d => { out += d; });
+  await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
+  const lines = out.split('\n').map(l => l.replace(/\r$/, ''));
+  const iTop = lines.findIndex(l => /╭─+ nouseCM · nouse · mode=ask/.test(l));
+  assert.ok(iTop >= 0, 'kotak header tidak ditemukan:\n' + out);
+  const top = lines[iTop], mid = lines[iTop + 1], bot = lines[iTop + 2];
+  const tm = top.trim().match(/^╭(─+) (nouseCM · nouse · mode=ask[^─]*) (─+)╮$/);
+  assert.ok(tm, top);
+  assert.ok(Math.abs(tm[1].length - tm[3].length) <= 1, 'judul terpusat: ' + top);
+  const mm = mid.trim().match(/^│( +)(\/help · Alt\+Enter baris baru · Ctrl\+C batal\/keluar)( +)│$/);
+  assert.ok(mm, mid);
+  assert.ok(Math.abs(mm[1].length - mm[3].length) <= 1, 'isi terpusat: ' + mid);
+  assert.match(bot.trim(), /^╰─+╯$/, bot);
+  const padL = top.length - top.trimStart().length;
+  assert.ok(Math.abs(padL - (72 - ui.visLen(top))) <= 1, 'kotak terpusat: ' + top);
+  assert.ok(!out.includes('sesi 0') && !out.includes('total 0 tok'), 'nol status sesi-0:\n' + out);
+  assert.strictEqual((out.match(/mode=ask/g) || []).length, 1, 'mode sekali:\n' + out);
+});

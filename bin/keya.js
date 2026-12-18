@@ -1264,8 +1264,8 @@ async function repl(cfg, flags, cwd) {
     });
   });
   console.log(ui.banner({ version: VERSION, provider: cfg.provider, model: cfg.model, mode: gate.mode, cwd }));
-  // Mode line (Termux): status line pertama dicetak tepat sesudah header.
-  if (bar && bar.mode === 'line') bar.print();
+  // v0.24.5: baris status awal "sesi 0 · total 0 tok" tidak lagi
+  // dicetak sesudah header — info sesi/total ada di kotak selesai.
   showPrompt();
 
   // Audit T3: busy-guard REPL linear. Dulu handler 'line' async tanpa
