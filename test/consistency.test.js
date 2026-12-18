@@ -13,6 +13,12 @@ const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const BIN = path.join(ROOT, 'bin', 'keya.js');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+// Sejak v0.29.4 detail tinggal di docs/*.md + CHANGELOG.md (skill
+// readme-profesional): penjaga konsistensi memindai semuanya.
+const docFiles = ['README.md', 'CHANGELOG.md',
+  ...fs.readdirSync(path.join(ROOT, 'docs')).filter(f => f.endsWith('.md')).sort().map(f => 'docs/' + f)];
+const docs = Object.fromEntries(docFiles.map(f => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
+const allDocs = docFiles.map(f => docs[f]).join('\n');
 const binSrc = fs.readFileSync(BIN, 'utf8');
 const stripAnsi = (s) => String(s).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
@@ -61,7 +67,7 @@ const FORBIDDEN = [
 
 test('42: guard brand/domain memindai semua file tracked, satu daftar terlarang', () => {
   const hits = [];
-  for (const rel of trackedFiles()) {
+  for (const rel of [...new Set([...trackedFiles(), ...docFiles])]) {
     const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     for (const re of FORBIDDEN) {
       const m = text.match(re);
@@ -74,7 +80,7 @@ test('42: guard brand/domain memindai semua file tracked, satu daftar terlarang'
 test('43: slash README <-> SLASH_HELP dua arah sama persis', () => {
   const helpBlock = binSrc.split('const SLASH_HELP = [')[1].split('];')[0];
   const code = new Set([...helpBlock.matchAll(/\['\/([a-z]+)/g)].map(m => m[1]));
-  const sec = readme.split('### Slash command di REPL')[1].split('## Skills')[0];
+  const sec = docs['docs/mulai-cepat.md'].split('### Slash command di REPL')[1].split('## Konfigurasi')[0];
   const doc = new Set();
   for (const line of sec.split('\n')) {
     if (!line.startsWith('| `/')) continue;
@@ -92,13 +98,13 @@ test('43+51: env kode = tabel README = HELP, semantik 0|1 disebut', () => {
       for (const m of src.matchAll(/(?:process\.env|env)\.(KEYA_[A-Z_]+)/g)) code.add(m[1]);
     }
   }
-  const envSec = readme.split('### Environment variable')[1].split('## Mode izin')[0];
+  const envSec = docs['docs/mulai-cepat.md'].split('### Environment variable')[1];
   const doc = new Set([...envSec.matchAll(/KEYA_[A-Z_]+/g)].map(m => m[0]));
   const helpLine = binSrc.split('\n').find(l => l.startsWith('Env override:'));
   const help = new Set([...helpLine.matchAll(/KEYA_[A-Z_]+/g)].map(m => m[0]));
   assert.deepStrictEqual([...code].sort(), [...doc].sort(), 'kode vs README');
   assert.deepStrictEqual([...code].sort(), [...help].sort(), 'kode vs HELP');
-  assert.match(readme, /hanya menerima persis `1`[\s\S]{0,80}nilai lain diabaikan/);
+  assert.match(allDocs, /hanya menerima persis `1`[\s\S]{0,80}nilai lain diabaikan/);
   assert.match(helpLine, /nilai lain diabaikan/);
 });
 
@@ -116,7 +122,7 @@ test('44+46+47: CLI + signature slash terdokumentasi di README dan HELP', () => 
   for (const s of ['`keya provider list`', '`keya skill`', '`keya -h`', '`keya -v`',
     '/checkpoint hapus <nomor\\|id>', '/theme [nama\\|nomor]',
     '/trust [semua\\|<jenis>/<nama>\\|<nama>]', '/revert <nomor\\|path>', '/quit']) {
-    assert.ok(readme.includes(s), 'README memuat ' + s);
+    assert.ok(allDocs.includes(s), 'README/docs memuat ' + s);
   }
   assert.ok(!help.includes('/revert [nomor|path]'), 'revert wajib argumen, bukan []');
 });
@@ -141,12 +147,12 @@ test('48+49+50: semua tool, file arsitektur, dan path state terdokumentasi', () 
   const toolsSrc = fs.readFileSync(path.join(ROOT, 'lib', 'tools.js'), 'utf8');
   const tools = [...toolsSrc.matchAll(/\{ name: '([a-z_]+)'/g)].map(m => m[1]);
   assert.ok(tools.includes('list_skills'));
-  for (const t of tools) assert.ok(readme.includes('`' + t + '`'), 'tool di README: ' + t);
-  const arch = readme.split('## Arsitektur')[1].split('## Pengembangan')[0];
+  for (const t of tools) assert.ok(allDocs.includes('`' + t + '`'), 'tool terdokumentasi: ' + t);
+  const arch = docs['docs/arsitektur.md'];
   for (const f of fs.readdirSync(path.join(ROOT, 'lib'))) {
     if (f.endsWith('.js')) assert.ok(arch.includes('lib/' + f), 'arsitektur memuat lib/' + f);
   }
-  const cfg = readme.split('## Konfigurasi')[1].split('### Environment variable')[0];
+  const cfg = docs['docs/mulai-cepat.md'].split('## Konfigurasi')[1].split('### Environment variable')[0];
   for (const p of ['~/.keya/config.json', '~/.keya/sessions/', '.cost', '~/.keya/backups/',
     '~/.keya/undo/', '~/.keya/checkpoints/', '~/.keya/history', '~/.keya/skills/',
     '.keya/skills/', '~/.keya/commands/', '.keya/commands/', '~/.keya/rules/',
@@ -158,16 +164,16 @@ test('48+49+50: semua tool, file arsitektur, dan path state terdokumentasi', () 
 });
 
 test('40: klaim data dibatasi, pengecualian web/clone disebut', () => {
-  assert.ok(!readme.includes('yang\n  dikirim keluar hanya request ke provider'));
-  assert.match(readme, /Pengecualian[\s\S]{0,200}web_search[\s\S]{0,200}install_skill[\s\S]{0,120}clone/);
+  assert.ok(!allDocs.includes('yang\n  dikirim keluar hanya request ke provider'));
+  assert.match(allDocs, /Pengecualian[\s\S]{0,200}web_search[\s\S]{0,200}install_skill[\s\S]{0,120}clone/);
 });
 
 test('52+53: contoh tampilan hasil renderer + istilah tokens/sesi seragam', () => {
-  const contoh = readme.split('## Tampilan')[1].split('## Fitur')[0];
+  const contoh = readme.split('## Tampilan')[1].split('## Isinya')[0];
   assert.match(contoh, /dihasilkan renderer aslinya/);
   assert.match(contoh, /sesi 6 pesan · total 12\.345 tokens/);
   assert.match(readme, /\btokens\b/, 'README memakai "tokens" (pilihan eksplisit user)');
-  assert.ok(!/total [\d.]+ token\b/.test(readme), 'README tanpa "total N token" singular');
+  assert.ok(!/total [\d.]+ token\b/.test(allDocs), 'docs tanpa "total N token" singular');
   assert.ok(!/ON —|OFF —/.test(binSrc), 'status aktif/mati, bukan ON/OFF');
 });
 
@@ -240,5 +246,15 @@ test('54: error tampil pengguna berawalan ✗ Bahasa Indonesia', () => {
   for (const f of ['bin/keya.js', 'lib/tui.js', 'lib/jobs.js', 'lib/agent.js']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
     assert.ok(!src.includes("'Error: '"), f + ' tanpa prefix Error:');
+  }
+});
+
+test('README landing ringkas: <=250 baris, tautan docs/changelog ada', () => {
+  assert.ok(readme.split('\n').length <= 250, 'README landing page, bukan ensiklopedia');
+  for (const m of readme.matchAll(/\]\((docs\/[a-z-]+\.md|CHANGELOG\.md)(#[^)]+)?\)/g)) {
+    assert.ok(fs.existsSync(path.join(ROOT, m[1])), 'tautan docs ada: ' + m[1]);
+  }
+  for (const f of docFiles.slice(1)) {
+    assert.ok(readme.includes('](' + f + ')'), 'README menautkan ' + f);
   }
 });

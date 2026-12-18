@@ -71,20 +71,47 @@ test('anim menulis: KEYA_NO_ANIM=1 mematikan animEnabled', () => {
 
 // ---------- README profesional ----------
 const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+const allDocs = [readme,
+  fs.readFileSync(path.join(__dirname, '..', 'CHANGELOG.md'), 'utf8'),
+  ...fs.readdirSync(path.join(__dirname, '..', 'docs')).filter(f => f.endsWith('.md')).sort()
+    .map(f => fs.readFileSync(path.join(__dirname, '..', 'docs', f), 'utf8'))].join('\n');
 // Slug anchor gaya GitHub: '&' dibuang, tiap spasi jadi '-' (dobel tetap dobel).
 const slug = (h) => h.toLowerCase().replace(/[^\w\s-]/g, '').replace(/ /g, '-');
 
-test('README: semua anchor internal menunjuk heading yang ada', () => {
-  const headings = new Set([...readme.matchAll(/^#{1,6}\s+(.+)$/gm)].map(m => slug(m[1])));
-  const anchors = [...readme.matchAll(/\]\((#[^)]+)\)/g)].map(m => m[1].slice(1));
-  assert.ok(anchors.length >= 8, 'daftar isi ada');
-  for (const a of anchors) assert.ok(headings.has(a), `anchor #${a} tidak punya heading`);
+test('README+docs: semua anchor internal menunjuk heading yang ada', () => {
+  // Landing README + docs/*.md + CHANGELOG: anchor seberkas dan
+  // lintas berkas (docs/x.md#anchor, ../README.md#anchor) wajib valid.
+  const root = path.join(__dirname, '..');
+  const files = ['README.md', 'CHANGELOG.md',
+    ...fs.readdirSync(path.join(root, 'docs')).filter(f => f.endsWith('.md')).sort().map(f => 'docs/' + f)];
+  const headings = {};
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(root, f), 'utf8');
+    headings[f] = new Set([...text.matchAll(/^#{1,6}\s+(.+)$/gm)].map(m => slug(m[1])));
+  }
+  let checked = 0;
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(root, f), 'utf8');
+    for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const href = m[1];
+      if (/^https?:/.test(href)) continue;
+      const [target, anchor] = href.split('#');
+      const rel = target ? path.posix.normalize(path.posix.join(path.posix.dirname(f), target)) : f;
+      if (!rel.endsWith('.md')) continue;
+      assert.ok(headings[rel], `${f}: tautan ${href} ke berkas tak dikenal`);
+      if (anchor) {
+        checked++;
+        assert.ok(headings[rel].has(anchor), `${f}: anchor ${href} tidak punya heading`);
+      }
+    }
+  }
+  assert.ok(checked >= 8, 'anchor lintas dokumen tercek: ' + checked);
 });
 
 test('README: badge shields statis terbentuk benar, versi cocok package.json', () => {
   const pkg = require('../package.json');
   const badges = [...readme.matchAll(/img\.shields\.io\/badge\/([^)\s]+)/g)].map(m => m[1]);
-  assert.ok(badges.length >= 4, badges.join(','));
+  assert.ok(badges.length >= 2 && badges.length <= 3, 'badge kecil maks 3: ' + badges.join(','));
   assert.ok(badges.some(b => b.includes(pkg.version)), 'badge versi = package.json');
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'LICENSE')), 'LICENSE ada');
   assert.ok(readme.includes('](LICENSE)'));
@@ -93,13 +120,13 @@ test('README: badge shields statis terbentuk benar, versi cocok package.json', (
 test('README: perintah & slash yang didokumentasikan benar-benar ada', () => {
   const bin = fs.readFileSync(path.join(__dirname, '..', 'bin', 'keya.js'), 'utf8');
   // Slash di tabel README harus ada di SLASH_HELP bin/keya.js.
-  const slashReadme = new Set([...readme.matchAll(/^\| `(\/[a-z]+)/gm)].map(m => m[1]));
+  const slashReadme = new Set([...allDocs.matchAll(/^\| `(\/[a-z]+)/gm)].map(m => m[1]));
   assert.ok(slashReadme.size >= 15);
   for (const s of slashReadme) assert.ok(bin.includes(`'${s}`) || bin.includes(`'${s} `), `slash ${s} tidak ada di kode`);
   // Env KEYA_* di README harus dirujuk kode.
   const kode = ['bin/keya.js', ...fs.readdirSync(path.join(__dirname, '..', 'lib')).map(f => 'lib/' + f)]
     .map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
-  const envReadme = new Set([...readme.matchAll(/`(KEYA_[A-Z_]+)/g)].map(m => m[1]));
+  const envReadme = new Set([...allDocs.matchAll(/`(KEYA_[A-Z_]+)/g)].map(m => m[1]));
   for (const e of envReadme) assert.ok(kode.includes(e), `env ${e} tidak dirujuk kode`);
 });
 

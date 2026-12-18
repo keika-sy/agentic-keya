@@ -1,0 +1,217 @@
+# Changelog
+
+Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
+
+- **v0.29.4** — README dirombak jadi landing page ringkas mengikuti
+  skill `readme-profesional`: detail fitur, perintah, konfigurasi,
+  arsitektur, keamanan, pengembangan, dan FAQ pindah ke `docs/*.md`,
+  riwayat versi pindah ke `CHANGELOG.md` ini. Tanpa perubahan
+  perilaku.
+- **v0.29.3** — README diperbarui + dipercantik: header terpusat,
+  navigasi cepat, tabel fitur unggulan, callout keamanan/trust,
+  pemisah seksi, dan riwayat versi lama dilipat. Tanpa perubahan
+  perilaku.
+- **v0.29.2** — perbaikan audit temuan 15–61 (lanjutan 0.29.1) +
+  istilah tampilan **tokens** seragam (kotak selesai `total N tokens`,
+  `/cost`, `/context`, help, README). Perilaku yang mungkin
+  mengejutkan, disebut apa adanya: command/rule/agent/hook/skill/
+  instruksi/server MCP project **wajib `/trust` per hash** sebelum
+  aktif; lampiran `@file` berbatas (maks 10 per prompt, total teks
+  128KB, gambar total 10MB) dan `@.env` ditolak; job background
+  berbatas waktu **60 menit**; file sesi/history/undo/checkpoint
+  ditulis `0600` di folder `0700`; data yang keluar bukan hanya ke
+  provider — pengecualiannya `web_search`/`web_fetch` dan clone
+  `install_skill` dari URL git (selain MCP/bash/hook yang kamu
+  izinkan); baca `.env`/kunci project kini minta izin kategori
+  rahasia sendiri. Sisanya: symlink divalidasi pada fd yang terbuka
+  (anti tukar di tengah jalan), arsip `/compact` + file sesi bebas
+  base64 gambar, `/context` menghitung skema tool, batas langkah
+  melaporkan efek tool terakhir + satu langkah penutup tanpa tool,
+  streaming berbatas buffer/argumen + timeout absolut
+  (`KEYA_STREAM_TIMEOUT_MS`), dan env override
+  (`KEYA_BASE_URL`/`KEYA_API_KEY`/`KEYA_MODEL`) diterapkan ulang
+  sesudah ganti provider, bukan lepas diam-diam.
+- **v0.29.1** — perbaikan audit Kritis+Tinggi (14 temuan): abort saat
+  prompt izin tidak lagi mengeksekusi tool; web anti-SSRF (alamat
+  privat/lokal/metadata + redirect ke lokal ditolak) dan **web di mode
+  plan kini minta izin**; `git_status`/`git_diff` kebal config repo
+  asing; mode frontmatter custom command hanya boleh menurunkan izin
+  sesi; **skill project + `AGENTS.md`/`KEYA.md` wajib `/trust` sekali**
+  per hash sebelum aktif; `install_skill` hanya menerima sumber git
+  https/ssh/git@; **`[a] auto` per kategori** (web/tulis/bash/install/
+  mcp), tidak lagi global; picker pipa basi tidak menelan chat;
+  `/checkpoint hapus` wajib argumen; rollback menampilkan konflik +
+  snapshot pengaman dulu; job background yang mengabaikan SIGTERM
+  di-SIGKILL dan ditunggu mati sebelum keya keluar; menu CRLF/paste
+  tidak bocor ke field berikut; paste tak tertutup bisa dibatalkan
+  <kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>Esc</kbd> + berbatas; config rusak tidak ditimpa dan field tak
+  dikenal dipertahankan.
+- **v0.29.0** — MCP client stdio (`.keya/mcp.json` +
+  `~/.keya/mcp.json`, format `{servers:{nama:{command,args,env,
+  timeout}}}`; JSON-RPC newline-delimited, `initialize` +
+  `notifications/initialized` + `tools/list` + `tools/call`; tool
+  terekspos `mcp__<server>__<tool>` nama tersanitasi + skema
+  `inputSchema`; gate izin tool tulis, mode `plan` menolak semua
+  tool MCP; server project wajib `/trust mcp/<nama>` per hash entri
+  config sebelum di-start, global tanpa trust; timeout default 30
+  maks 300 detik; env anak bersih tanpa API key; server
+  mati/error/timeout = error tool jujur + start ulang panggilan
+  berikut; `/mcp`, `/doctor` memeriksa config+trust tanpa men-start)
+  dan worktree (`/worktree new|list|rm [--force] [--branch]` di
+  `.keya/worktrees/<nama>` branch `keya/<nama>` dari HEAD, nama
+  divalidasi, kotor ditolak tanpa `--force`, branch tidak dihapus
+  diam-diam, bukan repo git ditolak; `spawn_agent`
+  `isolation: "worktree"` menjalankan anak terisolasi di worktree
+  baru, laporan menyebut path+branch, sesi utama tidak berpindah).
+  Custom command bernama `mcp`/`worktree` kini kalah dari builtin.
+- **v0.28.0** — `/rewind [n] [--files]` + `/branch [nama]` (snapshot
+  riwayat per giliran di file sesi format v2, format lama tetap bisa
+  resume + migrasi aditif; rollback file tidak pernah diam-diam —
+  ditawarkan di terminal, di pipa hanya flag `--files`, mode plan
+  menolak), `/goal <kondisi> [--check "<perintah>"] [--max N]` (loop
+  sampai baris `GOAL_DONE` + check exit 0 lewat gate bash, default
+  maks 10 iterasi + budget 200.000 tokens, Ctrl+C bersih, status di
+  baris status, hasil jujur tercapai/mentok/check gagal/batal), dan
+  `/review [provider/model]` (review read-only git diff
+  staged+unstaged, provider/model kedua bila ada, satu provider
+  dilabeli bukan cross-model, temuan bernomor tingkat keparahan,
+  diff besar dipotong + catatan). Custom command bernama `review`/
+  `goal`/`branch`/`rewind` kini kalah dari builtin.
+- **v0.27.0** — subagent (definisi `.keya/agents/*.md` +
+  `~/.keya/agents/*.md`, frontmatter `name`/`description`/`model`/
+  `provider`/`tools`, isi file = system prompt agent; tool
+  `spawn_agent` konteks bersih, allowlist tool anak / default aman
+  read-only, gate + mode plan diwarisi, kedalaman maks 1, laporan
+  akhir + ringkasan langkah/tokens, biaya `/cost` label
+  `subagent:<nama>`, `/agents`; frontmatter `agent:` custom command
+  kini mendelegasikan sungguhan) dan hooks (`.keya/hooks.json` +
+  `~/.keya/hooks.json`; `SessionStart`/`PreToolUse`/`PostToolUse`/
+  `Stop`, `matcher` glob/regex, blokir PreToolUse via exit nonzero /
+  JSON `decision:block`, payload JSON stdin tanpa rahasia, timeout
+  default 10 maks 60 detik, `/hooks`). Agent/hook project wajib
+  `/trust` per hash seperti command/rule; `/doctor` menampilkan
+  agent/hook + status trust.
+- **v0.26.0** — custom commands (`.keya/commands/*.md` +
+  `~/.keya/commands/*.md` jadi slash command; `$ARGUMENTS`/`$1`–`$9`;
+  frontmatter `description`/`argument-hint`/`model`/`mode`/`agent`;
+  bentrok builtin kalah + peringatan; `/commands`), rules path-scoped
+  (`.keya/rules/*.md` + `~/.keya/rules/*.md`; tanpa `paths` selalu
+  aktif di system prompt, dengan `paths` glob disuntikkan saat tool
+  menyentuh file cocok, sekali per sesi; `/rules`), trust project
+  (command/rule project wajib izin eksplisit `/trust` per hash isi
+  file di `~/.keya/trust.json`, pipa menolak yang belum dipercaya),
+  dan `/context` (estimasi tokens per kategori, persen + peringatan
+  40%/60% bila `contextWindow`/`contextWindows` diisi di config).
+- **v0.25.0** — lima fitur baru: `/doctor` + `keya doctor` (cek
+  kesehatan read-only), checkpoint file (`/checkpoint`, `/checkpoints`,
+  `/rollback`, otomatis untuk giliran >3 file/>500 baris), gambar ke
+  model vision lewat `@gambar.png` (maks 5MB, sekali kirim, riwayat
+  bebas base64), `/cost` rincian tokens per model+provider persisten
+  per sesi, dan tugas background (`/bg`, `/jobs`, `/job stop`, tool
+  `bash` `background:true`).
+
+
+<details>
+<summary><strong>Riwayat versi lama (v0.24 ke bawah)</strong></summary>
+
+- **v0.24.8** — pilihan model/provider kini tersimpan permanen:
+  memilih lewat picker `/model`/`/models`, `/model <nama>`, atau
+  picker `/provider` menulis ke config (atomik, field lain utuh),
+  jadi banner dan sesi berikutnya langsung memakai pilihan terakhir.
+  Konfirmasi menyebut status simpan; gagal menulis config memberi
+  peringatan jujur dan pilihan tetap berlaku untuk sesi itu.
+
+- **v0.24.7** — bug picker model diperbaiki: `/model` dan `/models`
+  di TTY membuka menu panah dengan filter ketik (daftar panjang tampil
+  berjendela maks 12 + indikator posisi, model aktif ditandai `•`),
+  `/provider` ikut menu panah; tombol menu tidak lagi bocor jadi pesan
+  chat. Pipa: daftar bernomor ringkas terpotong + ketik nomor memilih.
+  `/model <nama>` asing ditolak dengan saran bila daftar model bisa
+  dicek. Dashboard: picker di panel EKSEKUSI.
+- **v0.24.6** — banner startup dipusatkan: blok logo KEYA + garis
+  gradasi + baris versi kini di tengah selebar kotak giliran,
+  sejajar kotak header di bawahnya; animasi logo berjalan di posisi
+  tengah, `KEYA_NO_ANIM=1` menampilkan logo statis terpusat, pipa
+  tetap teks polos.
+- **v0.24.5** — header startup dirapikan jadi satu kotak melengkung
+  terpusat kayak kotak selesai: judul
+  `model · provider · mode=<mode> · cwd` di border atas, isi
+  petunjuk tombol terpusat; baris dobel provider/model/mode dan
+  status awal `sesi 0 · total 0 tok` hilang.
+- **v0.24.4** — pemisah selesai + baris status digabung jadi satu
+  kotak melengkung, semuanya terpusat: judul
+  `selesai · durasi · langkah` di border atas, isi
+  `model · provider · sesi N pesan · total N tokens` di dalam; baris
+  status lama hilang, terminal sempit provider hilang lalu model
+  elipsis, judul + total tetap utuh.
+- **v0.24.3** — teks pemisah selesai dibungkus kolom melengkung
+  (pill) satu baris terpusat: `╭─ selesai · durasi · langkah ·
+  model ─╮`, border redup teks terbaca, nama model dipotong
+  elipsis di terminal sempit; mode tanpa kotak + pipa pill yang sama.
+- **v0.24.2** — pemisah selesai dirapikan: garis `─` tidak lagi
+  membentang selebar terminal; kini ringkas terpusat selebar kotak
+  giliran dengan garis pengapit pendek (maks 12 kolom per sisi,
+  menyusut/hilang di terminal sempit, nama model dipotong elipsis
+  bila perlu), redup; baris status di bawahnya berindent selaras isi
+  kotak; pemisah footer mode tanpa kotak ikut pendek terpusat.
+- **v0.24.1** — border blok kode dirapikan: fence `bash`/`code`/bahasa
+  lain kini kotak tertutup yang inset 1 kolom dari lebar konten, sudut
+  kanan atas/isi/bawah sejajar dan tidak lagi mepet border kotak luar;
+  baris kode panjang wrap di dalam fence dengan hanging indent.
+- **v0.24.0** — input multi-baris: bracketed paste (tempelan tidak
+  pecah jadi banyak kiriman; tempelan besar tampil `[tempelan N
+  baris]`, isi utuh), Alt+Enter/Ctrl+J baris baru tanpa mengirim,
+  riwayat ↑/↓ satu entri utuh, antrean tengah giliran tetap satu
+  pesan; mode simpel + dashboard, pipa tidak berubah.
+- **v0.23.0** — `/expand [file]` (alias `/full`) menampilkan diff
+  perubahan giliran terakhir secara penuh dari penanda
+  `… +N baris lain · /expand untuk full` (data hanya selama sesi);
+  baris tree dipotong elipsis selebar kotak/panel dashboard — label
+  bash panjang + anak output tidak lagi menembus border, status
+  `✓`/`✗` + durasi selalu utuh.
+- **v0.22.0** — pertanyaan pilihan `ask_user`: keya bertanya lewat menu
+  radio/centang + Lainnya isi bebas di kotak giliran (dashboard: panel
+  EKSEKUSI), ringkasan `? pertanyaan → jawaban` di tree; Esc/Ctrl+C
+  membatalkan pertanyaan saja, pipa/tanpa TTY tidak menggantung.
+- **v0.21.1** — tampilan diff dirapikan: yang berwarna hanya simbol
+  `−`/`+`, latar merah/hijau selebar kotak dihapus (preview izin
+  bertumpuk/berdampingan, mini-diff tree, dashboard); kode tetap
+  ter-highlight normal, konteks redup, wrap lanjutan sejajar isi kode.
+- **v0.21.0** — mini-diff isi baris berubah di tree eksekusi: sesudah
+  write/edit berhasil, baris `−`/`+` tampil di bawah anak `+n −n baris`
+  (maks 10 + penanda sisa, potong elipsis);
+  mode simpel berkotak/tanpa kotak + panel eksekusi dashboard, toggle
+  `/treediff` + `KEYA_TREE_DIFF=0` + config `treeDiffLines`; pipa
+  hitungan saja.
+- **v0.20.1** — cabang terakhir tree eksekusi memakai sudut membulat
+  `╰─` (sama kayak sudut kotak), menggantikan `└─`.
+- **v0.20.0** — syntax highlighting penuh: tokenizer sendiri 18 bahasa di
+  blok kode markdown (simpel + dashboard), preview diff izin, dan
+  riwayat; palet per tema, toggle `/syntax` +
+  `KEYA_SYNTAX=0`.
+- **v0.19.0** — search internet: tool `web_search` + `web_fetch` tanpa
+  API key (izin ask per panggilan; sejak perbaikan audit, plan juga minta izin untuk web); parser frontmatter skill
+  mendukung block scalar `description: >`/`|`.
+- **v0.18.0** — fitur Skills: discovery global + project, indeks hemat
+  tokens, `load_skill` on-demand, `/skills` menu panah, pasang dari
+  folder/git — termasuk disuruh pasang sendiri di tengah sesi.
+- **v0.17.0** — README profesional + animasi menulis kode (pena, penghitung
+  baris, gradasi) di mode simpel dan dashboard.
+- **v0.16.x** — render markdown penuh (simpel + dashboard); wizard provider
+  tanpa preset, baseURL diisi langsung.
+- **v0.15.0** — batas langkah 50 + tanya lanjut, diff berdampingan, tree
+  satu pohon per giliran, hemat tokens, saring reasoning berpenanda.
+- **v0.14.0** — menu interaktif `keya provider`.
+- **v0.13.x** — wizard provider interaktif penuh; rapihan segmen izin.
+- **v0.12.0** — tampilan kotak per giliran.
+- **v0.11.0** — hardening: 21 temuan audit diperbaiki, test regresi per temuan.
+- **v0.10.0** — tampilan eksekusi tree.
+- **v0.9.0** — `/compact`, picker `/resume`, fetch model otomatis,
+  riwayat input + autocomplete, notifikasi Termux, `/diff` + `/revert`.
+- **v0.4.0–v0.8.x** — tampilan simpel jadi default, picker, `@file`, diff di
+  gate, `/undo`, tema, animasi + gradasi, status bar/line.
+- **v0.1.0–v0.3.x** — fondasi agent + tool, provider kustom, dashboard.
+
+</details>
+
+
