@@ -59,10 +59,36 @@ test('boxEnabled: TTY lebar aktif; sempit/KEYA_NO_BOX/NO_COLOR/dumb/pipa nonakti
   assert.strictEqual(ui.boxWidth({ columns: 60 }), 60);
 });
 
-test('separator: label di tengah, lebar tepat', () => {
-  const s = ui.strip(ui.turnSeparator('selesai · 3.6s · 1 langkah · model-x', 60));
-  assert.strictEqual(ui.visLen(s), 60);
-  assert.match(s, /^─+ selesai · 3\.6s · 1 langkah · model-x ─+$/);
+test('separator v0.24.2: ringkas di tengah, garis pengapit maks 12, bukan selebar terminal', () => {
+  const label = 'selesai · 2.3s · 1 langkah · nouseCM';
+  for (const w of [40, 60, 72, 80, 120]) {
+    const s = ui.strip(ui.turnSeparator(label, w));
+    assert.ok(ui.visLen(s) <= w, `lebar ${w}: ${s}`);
+    assert.ok(s.includes(label), `teks utuh di lebar ${w}: ${s}`);
+    const m = s.match(/^( *)(─*) ?selesai/);
+    const dashL = (s.match(/─/g) || []).length;
+    assert.ok(dashL <= 24, `garis total <=24 di lebar ${w}: ${s}`);
+    if (w >= 60) {
+      // terpusat: pad kiri ≈ sisa kanan, garis tiap sisi 3..12
+      const core = s.trim();
+      const side = core.match(/^(─+) /)[1].length;
+      assert.ok(side >= 3 && side <= 12, `sisi ${side} di lebar ${w}`);
+      const padL = s.length - s.trimStart().length;
+      const padR = w - ui.visLen(s);
+      assert.ok(Math.abs(padL - padR) <= 1, `terpusat di lebar ${w}: kiri ${padL} kanan ${padR}`);
+      assert.ok(m, s);
+    }
+  }
+  // Sempit 40: garis hilang, teks utuh terpusat.
+  const s40 = ui.strip(ui.turnSeparator(label, 40));
+  assert.ok(!s40.includes('─'), s40);
+  assert.strictEqual(s40.trim(), label);
+  // Model sangat panjang di lebar sempit: model dipotong elipsis,
+  // durasi + langkah utuh.
+  const long = ui.strip(ui.turnSeparator('selesai · 12.3s · 7 langkah · model-yang-namanya-sangat-panjang-sekali', 40));
+  assert.ok(ui.visLen(long) <= 40, long);
+  assert.ok(long.includes('selesai · 12.3s · 7 langkah · model'), long);
+  assert.ok(long.trimEnd().endsWith('…'), long);
 });
 
 test('kotak izin: label "? keya bertanya" + diff preview + peringatan terpotong', () => {
@@ -120,6 +146,10 @@ test('giliran kotak: border atas -> teks -> tree di dalam -> teks -> border bawa
   assert.ok(lines[iTree].endsWith('│'), lines[iTree]);
   assert.ok(!text.includes('keya ❯'));
   assert.ok(text.includes('╰─ ⚙') && !text.includes('└'), text); // cabang terakhir membulat ╰─ (v0.20.1)
+  // Separator selesai ringkas (v0.24.2): garis pengapit pendek, bukan
+  // selebar kotak/terminal.
+  assert.ok((lines[iSep].match(/─/g) || []).length <= 24, lines[iSep]);
+  assert.match(lines[iSep], /^ *─{3,12} selesai · 3\.6s · 2 langkah · model-x ─{3,12}$/);
   for (const l of lines) assert.ok(ui.visLen(l) <= 60, l);
 });
 
@@ -153,6 +183,10 @@ test('KEYA_NO_BOX=1: tampilan lama persis, nol kotak', async () => {
   assert.ok(text.includes('keya ❯'));
   assert.ok(!/╭|╰─+╯/.test(text), text);
   assert.ok(!text.includes('selesai ·'));
+  // Pemisah footer tanpa kotak juga pendek terpusat (v0.24.2).
+  for (const l of text.split('\n')) {
+    assert.ok(!/^─{25,}$/.test(l.trim()), 'garis selebar terminal: ' + l);
+  }
 });
 
 test('pipa non-TTY: nol karakter kotak, footer lama tetap', async () => {
@@ -166,9 +200,12 @@ test('pipa non-TTY: nol karakter kotak, footer lama tetap', async () => {
 });
 
 test('status: format keya · model · fase; info sesi/token tetap', () => {
-  const line = new ui.LineStatus(fakeOut(120));
+  const lineOut = fakeOut(120);
+  const line = new ui.LineStatus(lineOut);
   line.start({ provider: 'prov', model: 'model-x', mode: 'ask', messages: 4, total: 1234 });
   assert.match(line.text(), /^keya · model-x · prov · mode=ask · sesi 4 · total 1\.234 tok$/);
+  line.print(); // indent 2 selaras isi kotak (v0.24.2)
+  assert.match(lineOut.text(), /^  keya · model-x · prov · mode=ask · sesi 4 · total 1\.234 tok\n$/);
   const bar = new ui.StatusBar(fakeOut(100));
   bar.info = { provider: 'prov', model: 'model-x', mode: 'ask', messages: 4, total: 1234, phase: 'eksekusi 1.2s' };
   const busy = bar._plainLine().text;
