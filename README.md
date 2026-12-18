@@ -2,7 +2,7 @@
 
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
-[![Versi](https://img.shields.io/badge/versi-0.20.1-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.21.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -52,6 +52,7 @@ tepi layar:
 │ ╰──────────────────────────────────────────────────────────╯ │
 │ ├─ ⚙ write_file halo.js ✓ 0.0s                               │
 │ │    ╰─ +1 −0 baris                                          │
+│ │       + console.log('halo');                               │
 │ ╰─ ⚙ bash node halo.js ✓ 0.1s                                │
 │      ╰─ halo                                                 │
 │ Beres. `halo.js` mencetak **halo** saat dijalankan.          │
@@ -73,7 +74,12 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   border membulat, wrap sadar lebar terminal dan ANSI.
 - **Tree eksekusi satu pohon** — tool tampil sebagai cabang `├─`/`╰─`
   dengan anak ringkasan hasil (`+n −n baris`, output terakhir, hitungan
-  cocok), bukan baris lepas.
+  cocok), bukan baris lepas. Sesudah `write_file`/`edit_file` berhasil,
+  isi baris yang berubah ikut tampil sebagai mini-diff di bawah hitungan
+  itu (maks 10 baris, sisanya diringkas `… +N baris lain`; baris panjang
+  dipotong elipsis, token ter-highlight di atas latar merah/hijau gelap).
+  Matikan dengan `/treediff off` atau `KEYA_TREE_DIFF=0`; output pipa
+  selalu hitungan saja supaya log scripting bersih.
 - **Render markdown penuh** — heading, bold/italic/coret, kode inline,
   blok kode berlabel bahasa, daftar bullet/nomor/checkbox bersarang,
   kutipan, garis pemisah, tautan, dan tabel yang kolomnya disejajarkan
@@ -258,6 +264,7 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/steps [n]` | Batas langkah model per giliran (default 50, 1–500) |
 | `/markdown [on\|off]` | Render markdown penuh di jawaban |
 | `/syntax [on\|off]` | Syntax highlighting blok kode + diff |
+| `/treediff [on\|off]` | Mini-diff isi baris berubah di tree eksekusi |
 | `/undo` | Pulihkan perubahan file terakhir |
 | `/diff` | Daftar file berubah sesi ini |
 | `/revert <nomor\|path>` | Kembalikan file ke isi sebelum sesi ini |
@@ -384,7 +391,8 @@ Contoh `config.json`:
 
 Kunci opsional: `theme`, `notify` (boolean), `maxSteps` (1–500),
 `stripReasoning` (boolean), `markdown` (boolean), `syntaxHighlight`
-(boolean). Config format lama
+(boolean), `treeDiff` (boolean), `treeDiffLines` (0–100, default 10;
+0 = mini-diff mati). Config format lama
 (flat) dimigrasi otomatis dengan backup `.bak`; config rusak menghentikan
 proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 
@@ -402,6 +410,7 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_DIFF=side\|stack` | Paksa diff izin berdampingan / bertumpuk |
 | `KEYA_MARKDOWN=0` | Matikan render markdown (pipa selalu markdown mentah) |
 | `KEYA_SYNTAX=0` | Matikan syntax highlighting (kode tampil polos) |
+| `KEYA_TREE_DIFF=0` | Matikan mini-diff isi baris berubah di tree (hitungan saja) |
 | `KEYA_MAX_STEPS` | Batas langkah model per giliran |
 | `KEYA_STRIP_REASONING=0` | Jangan saring blok `<think>` yang bocor ke jawaban |
 | `KEYA_WEB_SEARCH=0` | Matikan tool `web_search`/`web_fetch` |
@@ -450,7 +459,7 @@ lib/provider-menu.js   Menu interaktif provider
 lib/provider-wizard.js Wizard tambah provider
 lib/skills.js          Discovery, indeks, muat & pasang skill (SKILL.md)
 lib/config.js          Config multi-provider + migrasi + env override
-lib/diff.js            Diff baris (gate izin + statistik perubahan)
+lib/diff.js            Diff baris (gate izin + statistik + mini-diff tree)
 lib/undo.js            Stack undo/revert per folder project
 lib/atfile.js          Ekspansi lampiran @file
 lib/clipboard.js       Clipboard (termux / pbcopy / xclip / xsel)
@@ -516,6 +525,12 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.21.0** — mini-diff isi baris berubah di tree eksekusi: sesudah
+  write/edit berhasil, baris `−`/`+` tampil di bawah anak `+n −n baris`
+  (maks 10 + penanda sisa, syntax di atas latar diff, potong elipsis);
+  mode simpel berkotak/tanpa kotak + panel eksekusi dashboard, toggle
+  `/treediff` + `KEYA_TREE_DIFF=0` + config `treeDiffLines`; pipa
+  hitungan saja.
 - **v0.20.1** — cabang terakhir tree eksekusi memakai sudut membulat
   `╰─` (sama kayak sudut kotak), menggantikan `└─`.
 - **v0.20.0** — syntax highlighting penuh: tokenizer sendiri 18 bahasa di
