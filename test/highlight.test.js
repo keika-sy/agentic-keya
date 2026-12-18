@@ -1,6 +1,6 @@
 'use strict';
 // Test v0.20.0 — syntax highlighting penuh (lib/highlight.js): tokenizer
-// per bahasa, state lintas baris, palet tema, diff berlatar, toggle
+// per bahasa, state lintas baris, palet tema, diff simbol berwarna, toggle
 // KEYA_SYNTAX//syntax, performa, PTY jawaban blok python+js.
 const fs = require('fs');
 const os = require('os');
@@ -181,29 +181,43 @@ test('markdown fence python/js ter-highlight di kotak; asing + syntax off polos'
   assert.ok(strip(out).includes('print("halo")'));
 });
 
-test('diff izin: token syntax di atas latar merah/hijau, stack + side, mono, off lama', () => {
+test('diff izin: hanya simbol −/+ berwarna tanpa latar, stack + side, mono, syntax off', () => {
   const summary = 'write_file: src/app.py (90 char)\n  import os\n- def halo(nama):\n-     return "halo " + nama\n+ def halo(nama: str) -> str:\n+     return f"halo {nama}!"';
   const stack = ui.permissionBox(summary, 64, { color: true, syntax: true });
-  assert.ok(stack.includes('48;5;52'), 'latar merah gelap baris hapus');
-  assert.ok(stack.includes('48;5;22'), 'latar hijau gelap baris tambah');
-  assert.ok(stack.includes(hl.PALETTES.default.keyword + ';48;5;52'), 'token keyword di atas latar merah');
-  assert.ok(stack.includes(hl.PALETTES.default.string + ';48;5;22'), 'token string di atas latar hijau');
+  assert.ok(!stack.includes('48;'), 'nol latar baris penuh: ' + JSON.stringify(stack));
+  assert.ok(stack.includes('\x1b[1;38;5;203m−\x1b[0m '), 'simbol − merah terang tebal saja');
+  assert.ok(stack.includes('\x1b[1;38;5;82m+\x1b[0m '), 'simbol + hijau terang tebal saja');
+  assert.ok(stack.includes(hl.PALETTES.default.keyword), 'token keyword tetap ter-highlight');
+  assert.ok(stack.includes(hl.PALETTES.default.string), 'token string tetap ter-highlight');
+  assert.ok(stack.includes('\x1b[2mimport os\x1b[0m'), 'konteks redup tanpa warna simbol');
   for (const l of stack.split('\n')) assert.strictEqual(ui.visLen(l), 64, JSON.stringify(strip(l)));
   const side = ui.permissionBox(summary, 110, { color: true, syntax: true, termWidth: 120 });
-  assert.ok(side.includes('48;5;52') && side.includes('48;5;22'));
+  assert.ok(!side.includes('48;'), 'side nol latar');
+  assert.ok(side.includes('\x1b[1;38;5;203m−\x1b[0m ') && side.includes('\x1b[1;38;5;82m+\x1b[0m '));
+  assert.ok(side.includes(hl.PALETTES.default.keyword), 'side token tetap ter-highlight');
   for (const l of side.split('\n')) assert.strictEqual(ui.visLen(l), 110, JSON.stringify(strip(l)));
-  // Syntax off: perilaku lama (tanpa latar).
+  // Syntax off: kode polos, simbol tetap berwarna, nol latar.
   const off = ui.permissionBox(summary, 64, { color: true, syntax: false });
-  assert.ok(!off.includes('48;5;'), 'syntax off tanpa latar');
-  assert.ok(strip(off).includes('− def halo(nama):') || strip(off).includes('- def halo(nama):'));
-  // Mono: tanpa warna/latar, awalan tebal.
+  assert.ok(!off.includes('48;'), 'syntax off tanpa latar');
+  assert.ok(off.includes('\x1b[1;38;5;203m−\x1b[0m def halo(nama):'), 'syntax off: simbol berwarna + kode polos');
+  assert.ok(!off.includes(hl.PALETTES.default.keyword), 'syntax off: tidak ada token syntax');
+  assert.ok(!off.includes(hl.PALETTES.default.string), 'syntax off: string polos');
+  // Warna mati (NO_COLOR/pipa): nol ANSI, teks polos lama.
+  const plain = ui.permissionBox(summary, 64, { color: false, syntax: true });
+  assert.ok(!plain.includes('\x1b['), 'warna mati nol ANSI');
+  assert.ok(strip(plain).includes('- def halo(nama):'), 'polos stack awalan - lama');
+  // Mono: tanpa warna/latar, simbol tebal saja.
   const mono = ui.diffStackLines(['- const x = 1;', '+ const x = 2;'], 40, { lang: 'js', color: true, syntax: true, theme: 'mono' });
-  assert.ok(!mono.join('').includes('48;5') && !mono.join('').includes('38;5'));
-  assert.ok(mono[0].includes('\x1b[1m'));
-  // Wrap baris diff panjang: latar + lebar tetap rapi.
-  const long = ui.diffStackLines(['+ const pesan = "' + 'kata '.repeat(30) + '";'], 48, { lang: 'js', color: true, syntax: true });
+  assert.ok(!mono.join('').includes('48;') && !mono.join('').includes('38;5'));
+  assert.ok(mono[0].includes('\x1b[1m−\x1b[0m '), 'mono simbol − tebal saja');
+  assert.ok(mono[1].includes('\x1b[1m+\x1b[0m '), 'mono simbol + tebal saja');
+  // Wrap baris diff panjang: lanjutan menjorok sejajar isi kode
+  // (hanging indent sesudah simbol), nol latar, lebar tetap rapi.
+  const long = ui.diffStackLines(['+     req = urllib.request.Request(url, data=data, headers=headers, method=method)'], 48, { lang: 'py', color: true, syntax: true });
   assert.ok(long.length > 1);
+  assert.ok(!long.join('').includes('48;'), 'wrap nol latar/bercak');
   for (const l of long) assert.strictEqual(ui.visLen(l), 48, JSON.stringify(strip(l)));
+  assert.match(strip(long[1]), /^ {6}\S/, 'lanjutan sejajar isi kode: ' + JSON.stringify(strip(long[1])));
 });
 
 test('performa: blok 500 baris ter-highlight cepat', () => {

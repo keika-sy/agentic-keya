@@ -2,7 +2,7 @@
 
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
-[![Versi](https://img.shields.io/badge/versi-0.21.0-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.21.1-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -77,7 +77,8 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   cocok), bukan baris lepas. Sesudah `write_file`/`edit_file` berhasil,
   isi baris yang berubah ikut tampil sebagai mini-diff di bawah hitungan
   itu (maks 10 baris, sisanya diringkas `… +N baris lain`; baris panjang
-  dipotong elipsis, token ter-highlight di atas latar merah/hijau gelap).
+  dipotong elipsis; yang berwarna hanya simbol `−`/`+`, kode
+  ter-highlight normal tanpa latar).
   Matikan dengan `/treediff off` atau `KEYA_TREE_DIFF=0`; output pipa
   selalu hitungan saja supaya log scripting bersih.
 - **Render markdown penuh** — heading, bold/italic/coret, kode inline,
@@ -89,8 +90,8 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   SQL, YAML, TOML, Markdown, C/C++, Java, dan Kotlin: kata kunci, string,
   angka, komentar, fungsi, tipe, properti, dan dekorator masing-masing
   berwarna mengikuti tema. Berlaku di blok kode jawaban (mode simpel +
-  dashboard), preview diff izin (token di atas latar merah/hijau gelap),
-  dan riwayat sesi. Komentar blok/template literal lintas baris tetap
+  dashboard), preview diff izin (hanya simbol `−`/`+` berwarna,
+  tanpa latar baris penuh), dan riwayat sesi. Komentar blok/template literal lintas baris tetap
   benar saat streaming. Matikan dengan `/syntax off` atau
   `KEYA_SYNTAX=0`; bahasa asing tampil polos apa adanya.
 - **Animasi menulis kode** — pena + penghitung baris saat `write_file` /
@@ -525,17 +526,21 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.21.1** — tampilan diff dirapikan: yang berwarna hanya simbol
+  `−`/`+`, latar merah/hijau selebar kotak dihapus (preview izin
+  bertumpuk/berdampingan, mini-diff tree, dashboard); kode tetap
+  ter-highlight normal, konteks redup, wrap lanjutan sejajar isi kode.
 - **v0.21.0** — mini-diff isi baris berubah di tree eksekusi: sesudah
   write/edit berhasil, baris `−`/`+` tampil di bawah anak `+n −n baris`
-  (maks 10 + penanda sisa, syntax di atas latar diff, potong elipsis);
+  (maks 10 + penanda sisa, potong elipsis);
   mode simpel berkotak/tanpa kotak + panel eksekusi dashboard, toggle
   `/treediff` + `KEYA_TREE_DIFF=0` + config `treeDiffLines`; pipa
   hitungan saja.
 - **v0.20.1** — cabang terakhir tree eksekusi memakai sudut membulat
   `╰─` (sama kayak sudut kotak), menggantikan `└─`.
 - **v0.20.0** — syntax highlighting penuh: tokenizer sendiri 18 bahasa di
-  blok kode markdown (simpel + dashboard), preview diff izin berlatar
-  merah/hijau gelap, dan riwayat; palet per tema, toggle `/syntax` +
+  blok kode markdown (simpel + dashboard), preview diff izin, dan
+  riwayat; palet per tema, toggle `/syntax` +
   `KEYA_SYNTAX=0`.
 - **v0.19.0** — search internet: tool `web_search` + `web_fetch` tanpa
   API key (izin ask per panggilan, plan boleh); parser frontmatter skill

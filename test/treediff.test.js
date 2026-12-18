@@ -87,19 +87,30 @@ test('formatTree childLines: menjorok sejajar anak, cabang tengah + penutup', ()
   assert.deepStrictEqual(last, ['╰─ ⚙ write_file a.js ✓', '     ╰─ +1 −0 baris', '        + isi']);
 });
 
-test('miniDiffLines berwarna: syntax di atas latar diff, awalan −/+, penanda sisa', () => {
+test('miniDiffLines berwarna: hanya simbol −/+ berwarna tanpa latar, penanda sisa', () => {
   const lines = ui.miniDiffLines(
     ['- const lama = 1', '+ const baru = "dua";', '… +7 baris lain'],
     40, { path: 'app.js', color: true, syntax: true });
   assert.strictEqual(lines.length, 3);
-  assert.ok(lines[0].includes('48;5;52'), 'latar merah gelap baris hapus');
-  assert.ok(lines[1].includes('48;5;22'), 'latar hijau gelap baris tambah');
-  assert.ok(lines[0].includes(hl.PALETTES.default.keyword + ';48;5;52'), 'token keyword di atas latar merah');
-  assert.ok(lines[1].includes(hl.PALETTES.default.string + ';48;5;22'), 'token string di atas latar hijau');
+  assert.ok(!lines.join('').includes('48;'), 'nol latar baris penuh');
+  assert.ok(lines[0].includes('\x1b[1;38;5;203m−\x1b[0m '), 'simbol − merah terang tebal saja');
+  assert.ok(lines[1].includes('\x1b[1;38;5;82m+\x1b[0m '), 'simbol + hijau terang tebal saja');
+  assert.ok(lines[0].includes(hl.PALETTES.default.keyword), 'token keyword tetap ter-highlight');
+  assert.ok(lines[1].includes(hl.PALETTES.default.string), 'token string tetap ter-highlight');
   assert.ok(ui.strip(lines[0]).startsWith('− const lama = 1'));
   assert.ok(ui.strip(lines[1]).startsWith('+ const baru'));
   assert.strictEqual(ui.strip(lines[2]), '… +7 baris lain');
+  assert.ok(lines[2].includes('\x1b[2m'), 'penanda sisa redup');
   for (const l of lines.slice(0, 2)) assert.strictEqual(ui.visLen(l), 40, JSON.stringify(ui.strip(l)));
+  // Syntax off: kode polos, simbol tetap berwarna.
+  const off = ui.miniDiffLines(['- const lama = 1', '+ const baru = 2'], 40,
+    { path: 'app.js', color: true, syntax: false });
+  assert.ok(!off.join('').includes('48;'), 'syntax off nol latar');
+  assert.ok(off[0].includes('\x1b[1;38;5;203m−\x1b[0m const lama = 1'), 'syntax off: simbol berwarna + kode polos');
+  assert.ok(!off.join('').includes(hl.PALETTES.default.keyword), 'syntax off: tidak ada token syntax');
+  // Warna mati: nol ANSI.
+  const plain = ui.miniDiffLines(['- const lama = 1', '+ const baru = 2'], 40, { color: false });
+  for (const l of plain) assert.ok(!l.includes('\x1b['), JSON.stringify(l));
 });
 
 test('miniDiffLines: baris panjang dipotong elipsis satu baris, tab + kontrol aman', () => {
@@ -312,7 +323,7 @@ except ProcessLookupError: pass
 raw = out.decode('utf-8', 'replace')
 clean = re.sub(r'\\x1b\\[[0-9;?]*[A-Za-z]', '', raw)
 print(clean)
-print('RAW_BG_OK' if '48;5;52' in raw and '48;5;22' in raw else 'RAW_BG_MISSING')
+print('RAW_SYM_OK' if '\\x1b[1;38;5;203m' in raw and '\\x1b[1;38;5;82m' in raw and '48;5;52' not in raw and '48;5;22' not in raw else 'RAW_SYM_MISSING')
 print('FILE_OK' if open(os.path.join(cwd, 'app.js')).read() == 'const baru = 2\\nconsole.log(baru)\\n' else 'FILE_BAD')
 `;
   const child = spawn('python3', ['-c', driver], {
@@ -326,7 +337,7 @@ print('FILE_OK' if open(os.path.join(cwd, 'app.js')).read() == 'const baru = 2\\
   assert.ok(out.includes('− const lama = 1'), out);          // isi baris hapus
   assert.ok(out.includes('+ const baru = 2'), out);          // isi baris tambah
   assert.ok(out.includes('+ console.log(baru)'), out);
-  assert.ok(out.includes('RAW_BG_OK'), out);                 // latar diff merah/hijau
+  assert.ok(out.includes('RAW_SYM_OK'), out);                // simbol −/+ berwarna, nol latar diff
   assert.ok(out.includes('[treediff] ON'), out);             // slash status
   assert.ok(out.includes('[treediff off]'), out);            // slash off tersimpan
   assert.ok(out.includes('FILE_OK'), out);
