@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.24.5-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.24.6-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -42,6 +42,11 @@ semuanya tinggal di dalam kotak yang sama — tidak ada baris yang bocor ke
 tepi layar:
 
 ```text
+                        █▄▀ █▀▀ ▀▄▀ ▄▀█
+                        █▀▄ ██▄  █  █▀█
+                        ▀ ▀ ▀▀▀  ▀  ▀ ▀
+                        ━━━━━━━━━━━━━━━
+                      Agentic Keya v0.24.6
      ╭─────── nama-model · provider · mode=ask · ~ ───────╮
      │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
      ╰────────────────────────────────────────────────────╯
@@ -600,6 +605,11 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.24.6** — banner startup dipusatkan: blok logo KEYA + garis
+  gradasi + baris versi kini di tengah selebar kotak giliran,
+  sejajar kotak header di bawahnya; animasi logo berjalan di posisi
+  tengah, `KEYA_NO_ANIM=1` menampilkan logo statis terpusat, pipa
+  tetap teks polos.
 - **v0.24.5** — header startup dirapikan jadi satu kotak melengkung
   terpusat kayak kotak selesai: judul
   `model · provider · mode=<mode> · cwd` di border atas, isi

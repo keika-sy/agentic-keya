@@ -371,11 +371,14 @@ print(clean)
 
 // ---------- Header banner kotak melengkung terpusat (v0.24.5) ----------
 test('header v0.24.5: kotak melengkung semua terpusat, nol baris dobel/sesi-0', () => {
-  const info = { version: '0.24.5', provider: 'nouse', model: 'nouseCM', mode: 'ask', cwd: require('os').homedir() };
+  const info = { version: '0.24.6', provider: 'nouse', model: 'nouseCM', mode: 'ask', cwd: require('os').homedir() };
   for (const w of [40, 60, 72, 80, 120]) {
     const text = ui.strip(ui.banner({ ...info, width: w }));
     const lines = text.split('\n').filter(Boolean);
-    assert.strictEqual(lines[0], 'Agentic Keya v0.24.5', text);
+    // Baris versi terpusat sejajar blok logo (v0.24.6).
+    assert.strictEqual(lines[0].trim(), 'Agentic Keya v0.24.6', text);
+    const vPad = lines[0].length - lines[0].trimStart().length;
+    assert.ok(Math.abs(vPad - (w - vPad - ui.visLen(lines[0].trim()))) <= 1, `versi terpusat ${w}: ${lines[0]}`);
     const box = lines.slice(1);
     for (const l of box) assert.ok(ui.visLen(l) <= w, `lebar ${w}: ${l}`);
     const padL = box[0].length - box[0].trimStart().length;
@@ -470,4 +473,36 @@ print(clean)
   assert.ok(Math.abs(padL - (72 - ui.visLen(top))) <= 1, 'kotak terpusat: ' + top);
   assert.ok(!out.includes('sesi 0') && !out.includes('total 0 tok'), 'nol status sesi-0:\n' + out);
   assert.strictEqual((out.match(/mode=ask/g) || []).length, 1, 'mode sekali:\n' + out);
+  // Banner logo + baris versi terpusat (v0.24.6, kasus Keika): frame
+  // animasi terakhir tiap baris logo berindent sama (blok utuh),
+  // baris versi terpusat terhadap lebar 72.
+  const segs = out.split(/[\r\n]/);
+  const logoSegs = ui.LOGO.map(l => segs.filter(s => s.trim() === l).pop());
+  for (const [i, s] of logoSegs.entries()) {
+    assert.ok(s, `baris logo ${i} tidak ditemukan:\n` + out);
+    const pad = s.length - s.trimStart().length;
+    assert.ok(Math.abs(pad - (72 - pad - 15)) <= 1, `logo terpusat baris ${i}: "${s}"`);
+    assert.strictEqual(pad, logoSegs[0].length - logoSegs[0].trimStart().length, 'indent blok sama');
+  }
+  const vSeg = segs.find(s => s.trim().startsWith('Agentic Keya v'));
+  assert.ok(vSeg, 'baris versi tidak ditemukan:\n' + out);
+  const vPad = vSeg.length - vSeg.trimStart().length;
+  assert.ok(Math.abs(vPad - (72 - vPad - ui.visLen(vSeg.trim()))) <= 1, `versi terpusat: "${vSeg}"`);
+});
+
+// ---------- Banner logo terpusat (v0.24.6) ----------
+test('banner logo v0.24.6: blok logo terpusat utuh per lebar', () => {
+  for (const w of [40, 60, 72, 80, 120]) {
+    const lines = ui.bannerLogo(w).map(l => ui.strip(l));
+    assert.strictEqual(lines.length, ui.LOGO.length);
+    const pads = lines.map(l => l.length - l.trimStart().length);
+    // Blok utuh: indent sama semua baris, logo tidak rusak/dipotong.
+    assert.ok(pads.every(p => p === pads[0]), `indent blok sama ${w}: ${JSON.stringify(lines)}`);
+    lines.forEach((l, i) => assert.strictEqual(l.trim(), ui.LOGO[i], `logo utuh ${w} baris ${i}`));
+    assert.ok(Math.abs(pads[0] - (w - pads[0] - 15)) <= 1, `blok terpusat ${w}: pad=${pads[0]}`);
+    for (const l of lines) assert.ok(ui.visLen(l) <= w, `tidak tembus ${w}: ${l}`);
+  }
+  // Lebih sempit dari logo: indent 0, logo tetap utuh.
+  const narrow = ui.bannerLogo(10).map(l => ui.strip(l));
+  narrow.forEach((l, i) => assert.strictEqual(l, ui.LOGO[i]));
 });
