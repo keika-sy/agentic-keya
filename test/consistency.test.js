@@ -15,7 +15,7 @@ const BIN = path.join(ROOT, 'bin', 'keya.js');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 // Sejak v0.29.4 detail tinggal di docs/*.md + CHANGELOG.md (skill
 // readme-profesional): penjaga konsistensi memindai semuanya.
-const docFiles = ['README.md', 'CHANGELOG.md',
+const docFiles = ['README.md', 'README.npm.md', 'CHANGELOG.md',
   ...fs.readdirSync(path.join(ROOT, 'docs')).filter(f => f.endsWith('.md')).sort().map(f => 'docs/' + f)];
 const docs = Object.fromEntries(docFiles.map(f => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
 const allDocs = docFiles.map(f => docs[f]).join('\n');
@@ -260,6 +260,51 @@ test('README landing ringkas: <=250 baris, tautan docs/changelog ada', () => {
     assert.ok(fs.existsSync(path.join(ROOT, m[1])), 'tautan docs ada: ' + m[1]);
   }
   for (const f of docFiles.slice(1)) {
+    if (f === 'README.npm.md') continue; // versi npm, bukan tautan landing
     assert.ok(readme.includes('](' + f + ')'), 'README menautkan ' + f);
   }
+});
+
+test('README npm beda dari GitHub; npm pack menukar lalu memulihkan', () => {
+  const npmReadme = fs.readFileSync(path.join(ROOT, 'README.npm.md'), 'utf8');
+  assert.notStrictEqual(npmReadme, readme, 'dua README memang berbeda');
+  assert.match(npmReadme, /npm install -g agentic-keya/, 'README npm fokus instalasi npm');
+  assert.ok(!npmReadme.includes('assets/banner'), 'README npm tanpa banner besar');
+  assert.ok(!npmReadme.includes('assets/demo'), 'README npm tanpa demo SVG');
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.strictEqual(pkg.scripts.prepack, 'node scripts/pack-readme.js swap');
+  assert.strictEqual(pkg.scripts.postpack, 'node scripts/pack-readme.js restore');
+
+  // Pack sungguhan di salinan temp (menukar README di ROOT bisa
+  // balapan dengan test lain yang membaca README): tarball berisi
+  // README versi npm, salinan pulih utuh sesudahnya.
+  const salin = tmp('keya-pack-src-');
+  for (const f of ['package.json', 'README.md', 'README.npm.md', 'LICENSE']) {
+    fs.copyFileSync(path.join(ROOT, f), path.join(salin, f));
+  }
+  for (const d of ['bin', 'lib', 'scripts']) {
+    fs.cpSync(path.join(ROOT, d), path.join(salin, d), { recursive: true });
+  }
+  const dest = tmp('keya-pack-');
+  const before = fs.readFileSync(path.join(salin, 'README.md'), 'utf8');
+  const r = spawnSync('npm', ['pack', '--pack-destination', dest],
+    { cwd: salin, encoding: 'utf8', timeout: 60000 });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const tgz = fs.readdirSync(dest).find(f => f.endsWith('.tgz'));
+  assert.ok(tgz, 'tarball terbentuk');
+  const isi = spawnSync('tar', ['-xzOf', path.join(dest, tgz), 'package/README.md'],
+    { encoding: 'utf8', timeout: 20000 });
+  assert.strictEqual(isi.stdout, npmReadme, 'README di tarball = versi npm');
+  const daftar = spawnSync('tar', ['-tzf', path.join(dest, tgz)],
+    { encoding: 'utf8', timeout: 20000 }).stdout;
+  // npm selalu menyertakan file README*, jadi README.npm.md ikut
+  // tarball sebagai file ekstra kecil; yang tampil di npm tetap
+  // package/README.md versi npm di atas.
+  assert.ok(!daftar.includes('.readme-github-backup'), 'backup tidak ikut tarball');
+  assert.strictEqual(fs.readFileSync(path.join(salin, 'README.md'), 'utf8'), before,
+    'README GitHub pulih utuh sesudah pack');
+  assert.ok(!fs.existsSync(path.join(salin, '.readme-github-backup.md')),
+    'backup dibersihkan sesudah pack');
+  assert.strictEqual(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8'), readme,
+    'README ROOT tidak tersentuh test pack');
 });

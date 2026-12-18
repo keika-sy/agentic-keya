@@ -1,0 +1,75 @@
+# Agentic Keya
+
+[![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
+[![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](https://github.com/keika-sy/agentic-keya/blob/main/LICENSE)
+
+Coding agent untuk terminal yang betah dipakai dari HP. Di Termux
+layarnya sempit dan keyboard-nya buka-tutup, jadi tampilannya kotak
+per giliran yang sadar lebar layar, bukan dashboard lebar yang
+dipaksakan kecil.
+
+Zero dependencies: hanya Node.js builtins dan `fetch` bawaan.
+Providernya bebas, endpoint OpenAI-compatible apa pun, tanpa preset
+bawaan. Endpoint, API key, dan model kamu yang menentukan.
+
+## Instalasi
+
+Syaratnya Node.js ≥ 18. Di Termux: `pkg install -y nodejs` dulu.
+
+```sh
+npm install -g agentic-keya
+keya
+```
+
+Update: `npm update -g agentic-keya`. Config dan sesi di `~/.keya/`
+tidak tersentuh update. Cara git clone dan dokumentasi lengkap ada
+di [repo GitHub](https://github.com/keika-sy/agentic-keya#readme).
+
+## Mulai cepat
+
+```sh
+keya provider   # menu provider, pilih Tambah provider
+cd ~/project-saya
+keya
+```
+
+Wizard menanyakan nama, baseURL endpoint, API key (input
+tersembunyi), lalu model. Sesudah itu beri tugas dalam bahasa
+sehari-hari.
+
+Mode izinnya tiga: `ask` minta izin tiap aksi yang mengubah sesuatu
+(bawaan), `plan` hanya membaca dan merencanakan, `yolo` tanpa gate.
+Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya penuh.
+
+## Fitur inti
+
+- Baca/tulis/edit file, `bash`, git, search internet, gambar untuk
+  model vision. Path file terkunci ke folder project.
+- Kotak per giliran, tree eksekusi, mini-diff, render markdown,
+  syntax highlighting 18 bahasa.
+- Provider dan model diganti di tengah sesi lewat menu panah dengan
+  filter ketik; pilihan tersimpan di config.
+- Checkpoint + `/rollback`, `/rewind`, `/branch`, `/undo`, `/goal`,
+  `/review`.
+- Bisa diperluas: skills, custom commands, rules, subagent, hooks,
+  server MCP.
+- `/cost` per model+provider, `/context`, dan `/doctor` untuk cek
+  kesehatan config.
+
+## Keamanan
+
+Setiap aksi yang mengubah sesuatu melewati gate izin sesuai mode.
+File project pihak ketiga (skills, commands, rules, subagent, hooks,
+instruksi, konfigurasi MCP) tidak aktif sebelum dipercaya per hash
+lewat `/trust`; isinya berubah, kepercayaan diminta ulang. Detailnya
+di [docs/keamanan.md](https://github.com/keika-sy/agentic-keya/blob/main/docs/keamanan.md).
+
+## Dokumentasi
+
+- [README GitHub](https://github.com/keika-sy/agentic-keya#readme) — tampilan dan demo
+- [Fitur](https://github.com/keika-sy/agentic-keya/blob/main/docs/fitur.md)
+- [Mulai cepat](https://github.com/keika-sy/agentic-keya/blob/main/docs/mulai-cepat.md)
+- [Keamanan](https://github.com/keika-sy/agentic-keya/blob/main/docs/keamanan.md)
+- [Changelog](https://github.com/keika-sy/agentic-keya/blob/main/CHANGELOG.md)
+
+Lisensi [MIT](https://github.com/keika-sy/agentic-keya/blob/main/LICENSE).

@@ -2,6 +2,12 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.29.9** — README npm dibedakan dari README GitHub. Yang di
+  npm sekarang ringkas dan fokus instalasi (`README.npm.md`, ditukar
+  otomatis saat `npm pack` lalu README GitHub dipulihkan); yang di
+  GitHub tetap landing berhias banner dan demo. Konvensi pesan
+  commit manusiawi ditulis di `docs/pengembangan.md`. Tanpa
+  perubahan perilaku.
 - **v0.29.8** — tombol "↑ Kembali ke atas" dihapus dari README
   (sembilan tombol terasa kebanyakan); daftar isi tetap jadi
   navigasi. Tanpa perubahan perilaku.
