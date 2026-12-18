@@ -11,6 +11,7 @@
 [![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
 [![Versi](https://img.shields.io/badge/versi-0.30.0-blue?style=flat-square)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
+[![CI](https://github.com/keika-sy/agentic-keya/actions/workflows/main.yml/badge.svg)](https://github.com/keika-sy/agentic-keya/actions/workflows/main.yml)
 
 **[Instalasi](#-instalasi)** · **[Mulai cepat](#-mulai-cepat)** ·
 **[Tampilan](#-tampilan)** · **[Fitur](#-fitur)** ·
