@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.24.2-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.24.3-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -59,7 +59,7 @@ tepi layar:
 │      ╰─ halo                                                 │
 │ Beres. `halo.js` mencetak **halo** saat dijalankan.          │
 ╰──────────────────────────────────────────────────────────────╯
-─────────── selesai · 3.2s · 3 langkah · nama-model ───────────
+         ╭─ selesai · 3.2s · 3 langkah · nama-model ─╮
 ```
 
 Jawaban dirender sebagai markdown sungguhan saat mengalir — heading,
@@ -593,6 +593,10 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.24.3** — teks pemisah selesai dibungkus kolom melengkung
+  (pill) satu baris terpusat: `╭─ selesai · durasi · langkah ·
+  model ─╮`, border redup teks terbaca, nama model dipotong
+  elipsis di terminal sempit; mode tanpa kotak + pipa pill yang sama.
 - **v0.24.2** — pemisah selesai dirapikan: garis `─` tidak lagi
   membentang selebar terminal; kini ringkas terpusat selebar kotak
   giliran dengan garis pengapit pendek (maks 12 kolom per sisi,

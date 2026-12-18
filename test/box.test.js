@@ -4,6 +4,8 @@
 // di dalam kotak keya, kotak izin, separator, format status.
 const test = require('node:test');
 const assert = require('node:assert');
+const path = require('path');
+const { spawn, spawnSync } = require('child_process');
 const ui = require('../lib/ui');
 const { LinearRenderer } = require('../lib/agent');
 
@@ -59,36 +61,30 @@ test('boxEnabled: TTY lebar aktif; sempit/KEYA_NO_BOX/NO_COLOR/dumb/pipa nonakti
   assert.strictEqual(ui.boxWidth({ columns: 60 }), 60);
 });
 
-test('separator v0.24.2: ringkas di tengah, garis pengapit maks 12, bukan selebar terminal', () => {
+test('separator v0.24.3: pill melengkung terpusat, border utuh, bukan selebar terminal', () => {
   const label = 'selesai · 2.3s · 1 langkah · nouseCM';
   for (const w of [40, 60, 72, 80, 120]) {
     const s = ui.strip(ui.turnSeparator(label, w));
     assert.ok(ui.visLen(s) <= w, `lebar ${w}: ${s}`);
-    assert.ok(s.includes(label), `teks utuh di lebar ${w}: ${s}`);
-    const m = s.match(/^( *)(─*) ?selesai/);
-    const dashL = (s.match(/─/g) || []).length;
-    assert.ok(dashL <= 24, `garis total <=24 di lebar ${w}: ${s}`);
-    if (w >= 60) {
-      // terpusat: pad kiri ≈ sisa kanan, garis tiap sisi 3..12
-      const core = s.trim();
-      const side = core.match(/^(─+) /)[1].length;
-      assert.ok(side >= 3 && side <= 12, `sisi ${side} di lebar ${w}`);
-      const padL = s.length - s.trimStart().length;
-      const padR = w - ui.visLen(s);
-      assert.ok(Math.abs(padL - padR) <= 1, `terpusat di lebar ${w}: kiri ${padL} kanan ${padR}`);
-      assert.ok(m, s);
-    }
+    // Pill utuh: ╭─ teks ─╮, tanpa garis pengapit tambahan.
+    assert.match(s.trim(), /^╭─ selesai · 2\.3s · 1 langkah · [^ ]+ ─╮$/, `pill di lebar ${w}: ${s}`);
+    assert.strictEqual((s.match(/─/g) || []).length, 2, `hanya border pill di lebar ${w}: ${s}`);
+    // Terpusat: pad kiri ≈ sisa kanan.
+    const padL = s.length - s.trimStart().length;
+    const padR = w - ui.visLen(s);
+    assert.ok(Math.abs(padL - padR) <= 1, `terpusat di lebar ${w}: kiri ${padL} kanan ${padR}`);
+    if (w >= 60) assert.ok(s.includes(label), `teks utuh di lebar ${w}: ${s}`);
   }
-  // Sempit 40: garis hilang, teks utuh terpusat.
+  // Sempit 40: pill menyusut, nama model elipsis, durasi+langkah utuh.
   const s40 = ui.strip(ui.turnSeparator(label, 40));
-  assert.ok(!s40.includes('─'), s40);
-  assert.strictEqual(s40.trim(), label);
+  assert.ok(s40.includes('selesai · 2.3s · 1 langkah · nous'), s40);
+  assert.ok(s40.trim().endsWith('… ─╮'), s40);
   // Model sangat panjang di lebar sempit: model dipotong elipsis,
-  // durasi + langkah utuh.
+  // durasi + langkah + border pill utuh.
   const long = ui.strip(ui.turnSeparator('selesai · 12.3s · 7 langkah · model-yang-namanya-sangat-panjang-sekali', 40));
   assert.ok(ui.visLen(long) <= 40, long);
-  assert.ok(long.includes('selesai · 12.3s · 7 langkah · model'), long);
-  assert.ok(long.trimEnd().endsWith('…'), long);
+  assert.ok(long.includes('╭─ selesai · 12.3s · 7 langkah · mod'), long);
+  assert.ok(long.trimEnd().endsWith('… ─╮'), long);
 });
 
 test('kotak izin: label "? keya bertanya" + diff preview + peringatan terpotong', () => {
@@ -146,10 +142,8 @@ test('giliran kotak: border atas -> teks -> tree di dalam -> teks -> border bawa
   assert.ok(lines[iTree].endsWith('│'), lines[iTree]);
   assert.ok(!text.includes('keya ❯'));
   assert.ok(text.includes('╰─ ⚙') && !text.includes('└'), text); // cabang terakhir membulat ╰─ (v0.20.1)
-  // Separator selesai ringkas (v0.24.2): garis pengapit pendek, bukan
-  // selebar kotak/terminal.
-  assert.ok((lines[iSep].match(/─/g) || []).length <= 24, lines[iSep]);
-  assert.match(lines[iSep], /^ *─{3,12} selesai · 3\.6s · 2 langkah · model-x ─{3,12}$/);
+  // Separator selesai pill melengkung (v0.24.3), bukan selebar terminal.
+  assert.match(lines[iSep], /^ *╭─ selesai · 3\.6s · 2 langkah · model-x ─╮$/);
   for (const l of lines) assert.ok(ui.visLen(l) <= 60, l);
 });
 
@@ -166,35 +160,37 @@ test('giliran gagal: kotak ditutup separator berhenti', async () => {
   assert.match(text, /berhenti · [\d.]+s · 1 langkah/);
 });
 
-test('terminal sempit <40: fallback label lama, nol kotak', async () => {
+test('terminal sempit <40: fallback label lama, nol kotak giliran, pill tetap', async () => {
   const out = fakeOut(39);
   const r = await mockTurn(out, { env: {} });
   assert.strictEqual(r.box, false);
   const text = out.text();
   assert.ok(text.includes('keya ❯ Siap, aku kerjakan.'));
-  assert.ok(!/╭|╰─+╯/.test(text), text);
+  assert.ok(!/╭─ (You|keya) |╰─+╯/.test(text), text);
+  assert.match(text, /╭─ selesai · 3\.6s · 2 langkah · model-x ─╮/);
 });
 
-test('KEYA_NO_BOX=1: tampilan lama persis, nol kotak', async () => {
+test('KEYA_NO_BOX=1: tampilan lama, nol kotak giliran, pill pemisah sama', async () => {
   const out = fakeOut(80);
   const r = await mockTurn(out, { env: { KEYA_NO_BOX: '1' } });
   assert.strictEqual(r.box, false);
   const text = out.text();
   assert.ok(text.includes('keya ❯'));
-  assert.ok(!/╭|╰─+╯/.test(text), text);
-  assert.ok(!text.includes('selesai ·'));
-  // Pemisah footer tanpa kotak juga pendek terpusat (v0.24.2).
+  assert.ok(!/╭─ (You|keya) |╰─+╯/.test(text), text);
+  // Pemisah footer tanpa kotak = pill melengkung terpusat (v0.24.3).
+  assert.match(text, /^ *╭─ selesai · 3\.6s · 2 langkah · model-x ─╮$/m);
   for (const l of text.split('\n')) {
     assert.ok(!/^─{25,}$/.test(l.trim()), 'garis selebar terminal: ' + l);
   }
 });
 
-test('pipa non-TTY: nol karakter kotak, footer lama tetap', async () => {
+test('pipa non-TTY: nol kotak giliran, pill glyph tampil tanpa ANSI', async () => {
   const out = fakeOut(80, false);
   const r = await mockTurn(out, { env: {} });
   assert.strictEqual(r.box, false);
   const text = out.text();
-  assert.ok(!/[╭│]/.test(text.replace(/│ {4}╰─/g, '')) && !/╰─+╯/.test(text), text);
+  assert.ok(!/╭─ (You|keya) |╰─+╯/.test(text), text);
+  assert.match(text, /╭─ selesai · 3\.6s · 2 langkah · model-x ─╮/);
   assert.ok(text.includes('keya ❯ Siap, aku kerjakan.'));
   assert.ok(text.includes('prov · model-x · 42 tokens'));
 });
@@ -272,4 +268,70 @@ test('wrap: token panjang putus sesudah pemisah alami, bukan tengah suku kata', 
   for (const l of lines) assert.ok(ui.visLen(l) <= 30, l);
   assert.ok(lines.some(l => l.endsWith('-')), lines.join(' / '));
   assert.strictEqual(lines.join('').replace(/ /g, ''), 'echohalo-dunia-ini-output-yang-cukup-panjang-untuk-dipotong');
+});
+
+// ---------- PTY asli: pill pemisah selesai persis kasus Keika ----------
+test('PTY: pill ╭─ selesai · … · nouseCM ─╮ terpusat sesudah giliran', { timeout: 30000 }, async (t) => {
+  if (spawnSync('python3', ['-c', 'import pty']).status !== 0) return t.skip('python3/pty tidak tersedia');
+  const driver = `
+import os, pty, time, json, threading, tempfile, select, re, signal, fcntl, termios, struct
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get('Content-Length', 0)))
+        self.send_response(200); self.send_header('Content-Type', 'text/event-stream'); self.end_headers()
+        def ev(d): return ('data: ' + json.dumps(d) + '\\n\\n').encode()
+        self.wfile.write(ev({'choices': [{'delta': {'content': 'Halo juga.'}}]}))
+        self.wfile.write(ev({'choices': [], 'usage': {'total_tokens': 5}}))
+        self.wfile.write(b'data: [DONE]\\n\\n'); self.wfile.flush()
+srv = ThreadingHTTPServer(('127.0.0.1', 0), H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+base = 'http://127.0.0.1:%d/v1' % srv.server_address[1]
+home = tempfile.mkdtemp(); cwd = tempfile.mkdtemp()
+env = dict(os.environ, HOME=home, KEYA_BASE_URL=base, KEYA_API_KEY='', KEYA_MODEL='nouseCM', TERM='xterm')
+for k in ('KEYA_NO_ANIM', 'NO_COLOR', 'KEYA_NO_BOX'):
+    env.pop(k, None)
+master, slave = pty.openpty()
+fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 72, 0, 0))
+pid = os.fork()
+if pid == 0:
+    os.setsid(); os.chdir(cwd)
+    os.dup2(slave, 0); os.dup2(slave, 1); os.dup2(slave, 2)
+    os.close(master); os.close(slave)
+    os.execvpe('node', ['node', os.path.join(os.environ['KEYA_REPO'], 'bin', 'keya.js')], env)
+os.close(slave)
+out = b''
+def drain(sec):
+    global out
+    end = time.time() + sec
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.1)
+        if r:
+            try: d = os.read(master, 65536)
+            except OSError: break
+            if not d: break
+            out += d
+drain(1.5); os.write(master, b'halo\\r'); drain(3.5)
+os.write(master, b'/exit\\r'); drain(1.0)
+try: os.kill(pid, signal.SIGKILL)
+except ProcessLookupError: pass
+raw = out.decode('utf-8', 'replace')
+clean = re.sub(r'\\x1b\\[[0-9;?]*[A-Za-z]', '', raw).replace(chr(27) + '7', '').replace(chr(27) + '8', '')
+print(clean)
+`;
+  const child = spawn('python3', ['-c', driver], {
+    env: { ...process.env, KEYA_REPO: path.join(__dirname, '..') },
+  });
+  let out = '';
+  child.stdout.on('data', d => { out += d; });
+  child.stderr.on('data', d => { out += d; });
+  await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
+  const pill = out.split('\n').map(l => l.replace(/\r$/, '')).find(l => l.includes('╭─ selesai ·'));
+  assert.ok(pill, 'pill tidak ditemukan:\n' + out);
+  assert.match(pill, /^ *╭─ selesai · [\d.]+s · 1 langkah · nouseCM ─╮$/, pill);
+  assert.ok(ui.visLen(pill) <= 72, pill);
+  // Terpusat selebar kotak 72: pad kiri ≈ sisa kanan.
+  const padL = pill.length - pill.trimStart().length;
+  assert.ok(Math.abs(padL - (72 - ui.visLen(pill))) <= 1, pill);
 });
