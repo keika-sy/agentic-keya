@@ -9,7 +9,7 @@
 # Agentic Keya
 
 [![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.29.9-blue?style=flat-square)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.29.10-blue?style=flat-square)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
 
 **[Instalasi](#-instalasi)** · **[Mulai cepat](#-mulai-cepat)** ·
@@ -179,7 +179,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.29.9, suite test 442 hijau. Keya dipakai harian di Termux dan
+Versi 0.29.10, suite test 445 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk

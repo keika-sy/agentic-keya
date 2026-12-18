@@ -197,11 +197,16 @@ function untrustedProjectItems(cwd) {
   }
   return items;
 }
+// Pemberitahuan startup cukup satu baris: daftar nama lengkap ada di
+// /trust. Dinding nama di bawah banner bikin awalan terlihat berantakan,
+// apalagi di HP. Satu-dua item masih enak disebut namanya.
 function untrustedNotice(cwd) {
   const items = untrustedProjectItems(cwd);
   if (!items.length) return null;
-  const names = items.map(({ kind, item }) => `${kind}/${item.name}`).join(', ');
-  return `[trust] ${items.length} command/rule/agent/hook/skill/instruksi/server MCP project belum dipercaya dan tidak aktif: ${names} — baca dulu isinya, lalu izinkan dengan /trust <nama> atau /trust semua (detail /commands, /rules, /agents, /hooks, /skills, /mcp).`;
+  const names = items.length <= 2
+    ? ` (${items.map(({ kind, item }) => `${kind}/${item.name}`).join(', ')})`
+    : '';
+  return `⚠ ${items.length} item project belum dipercaya${names} · /trust untuk melihat`;
 }
 
 // Catatan jujur saat custom command jalan: model/mode giliran itu dan
@@ -1417,12 +1422,21 @@ function processTrust(arg, cwd) {
     if (!pending.length) {
       return '[trust] tidak ada command/rule/agent/hook/skill/instruksi/server MCP project yang menunggu izin. Yang global di ~/.keya milikmu sendiri, tidak perlu trust.';
     }
-    const lines = ['Command/rule/agent/hook/skill/instruksi/server MCP project yang belum dipercaya (belum aktif):'];
-    for (const { kind, item } of pending) {
-      lines.push(`  ${kind}/${item.name} — ${item.path}`);
-      if (item.description) lines.push('      ' + item.description);
+    const labels = {
+      commands: 'Command', rules: 'Rule', agents: 'Agent', hooks: 'Hook',
+      skills: 'Skill', instruksi: 'Instruksi', mcp: 'Server MCP',
+    };
+    const lines = [`${pending.length} item project belum dipercaya (belum aktif):`];
+    for (const kind of Object.keys(labels)) {
+      const group = pending.filter(p => p.kind === kind);
+      if (!group.length) continue;
+      lines.push('', `${labels[kind]} (${group.length}):`);
+      for (const { item } of group) {
+        lines.push(`  ${kind}/${item.name} — ${item.path}`);
+        if (item.description) lines.push('      ' + item.description);
+      }
     }
-    lines.push('Baca dulu isinya, lalu izinkan: /trust <nama> · /trust commands/<nama> · /trust rules/<nama> · /trust agents/<nama> · /trust hooks · /trust skills/<nama> · /trust instruksi/AGENTS.md (alias /trust AGENTS.md, /trust agents-md) · /trust mcp/<nama> · /trust semua');
+    lines.push('', 'Baca dulu isinya, lalu izinkan per nama: /trust <jenis>/<nama> (mis. /trust skills/demo), atau semuanya: /trust semua.');
     return lines.join('\n');
   }
   const record = ({ kind, item }) => {
@@ -2459,7 +2473,10 @@ async function repl(cfg, flags, cwd) {
   });
   console.log(ui.banner({ version: VERSION, provider: cfg.provider, model: cfg.model, mode: gate.mode, cwd }));
   const trustNotice = untrustedNotice(cwd);
-  if (trustNotice) console.log(C.dim(trustNotice));
+  if (trustNotice) {
+    const pad = ' '.repeat(Math.max(0, Math.floor((ui.boxWidth(process.stdout) - ui.visLen(trustNotice)) / 2)));
+    console.log(pad + C.dim(trustNotice));
+  }
   // v0.24.5: baris status awal "sesi 0 · total 0 tok" tidak lagi
   // dicetak sesudah header — info sesi/total ada di kotak selesai.
   showPrompt();

@@ -2,6 +2,11 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.29.10** — pemberitahuan trust saat startup diringkas jadi satu
+  baris terpusat (`⚠ N item project belum dipercaya · /trust untuk
+  melihat`), tidak lagi mendaftar semua nama di bawah banner. Detail
+  lengkapnya ada di `/trust`, berkelompok per jenis. Keamanan tidak
+  berubah: yang belum dipercaya tetap tidak aktif.
 - **v0.29.9** — README npm dibedakan dari README GitHub. Yang di
   npm sekarang ringkas dan fokus instalasi (`README.npm.md`, ditukar
   otomatis saat `npm pack` lalu README GitHub dipulihkan); yang di
