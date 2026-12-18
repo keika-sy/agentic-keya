@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
-const { loadConfig, loadStore, saveStore, persistProviderModel, persistActiveProvider, publicConfig, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps } = require('../lib/config');
+const { loadConfig, loadStore, saveStore, persistProviderModel, persistActiveProvider, publicConfig, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps, resolveContextWindow } = require('../lib/config');
 const { systemPrompt, runTurn, listModels, fetchModels, splitForCompact, buildCompacted, historyStats, summarizeHistory, LinearRenderer, expandDiffText } = require('../lib/agent');
 const { runBash } = require('../lib/tools');
 const { expandAtFiles, userContent, imageMarker } = require('../lib/atfile');
@@ -23,6 +23,10 @@ const { providerMenu } = require('../lib/provider-menu');
 const { Tui } = require('../lib/tui');
 const { renderMarkdown } = require('../lib/markdown');
 const skillsLib = require('../lib/skills');
+const commandsLib = require('../lib/commands');
+const rulesLib = require('../lib/rules');
+const trustLib = require('../lib/trust');
+const contextLib = require('../lib/context');
 const highlightLib = require('../lib/highlight');
 const { InputTransformer, NL } = require('../lib/multiline');
 const { PassThrough } = require('stream');
@@ -62,7 +66,8 @@ REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI k
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks; @gambar.jpg/png/webp/gif (maks 5MB, di dalam project) melampirkan gambar untuk model vision.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
 Input multi-baris: tempel teks multi-baris apa adanya (bracketed paste — newline tempelan tidak mengirim; tempelan besar tampil sebagai [tempelan N baris]), Alt+Enter / Ctrl+J menyisipkan baris baru tanpa mengirim, Enter mengirim utuh. Slash command tetap satu baris.
-Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] /doctor /checkpoint [nama|file…] /checkpoints /rollback [id] /cost /bg <perintah> /jobs /job [stop] <id> /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit`;
+Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] /doctor /checkpoint [nama|file…] /checkpoints /rollback [id] /cost /context /commands /rules /trust [nama] /bg <perintah> /jobs /job [stop] <id> /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit
+Custom commands: .keya/commands/<nama>.md (project) + ~/.keya/commands/<nama>.md (global) jadi /<nama> ($ARGUMENTS, $1..$9). Rules: .keya/rules/*.md + ~/.keya/rules/*.md (frontmatter paths: glob = path-scoped, tanpa paths = selalu aktif). Command/rule project wajib dipercaya dulu lewat /trust (hash isi file); global milikmu sendiri.`;
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
@@ -84,6 +89,10 @@ const SLASH_HELP = [
   ['/checkpoints', 'Daftar checkpoint tersimpan'],
   ['/rollback [id]', 'Balikkan file ke checkpoint (default: terakhir; konfirmasi di mode ask)'],
   ['/cost', 'Rincian token sesi per model+provider'],
+  ['/context', 'Estimasi pemakaian konteks per kategori (system/rules/skill/riwayat/tool/gambar)'],
+  ['/commands', 'Daftar custom command (.keya/commands + ~/.keya/commands)'],
+  ['/rules', 'Daftar rules + status aktif (.keya/rules + ~/.keya/rules)'],
+  ['/trust [nama]', 'Izinkan command/rule project (tanpa nama: daftar yang belum dipercaya)'],
   ['/bg <perintah>', 'Jalankan perintah bash di background'],
   ['/jobs', 'Daftar tugas background'],
   ['/job <id>', 'Output terakhir tugas background'],
@@ -106,6 +115,51 @@ const SLASH_HELP = [
 function slashHelpText() {
   const w = Math.max(...SLASH_HELP.map(([c]) => c.length));
   return SLASH_HELP.map(([c, d]) => `  ${c.padEnd(w)}  ${d}`).join('\n');
+}
+
+// Nama slash builtin: custom command bernama sama kalah (builtin menang)
+// dan ditandai bentrok di /commands.
+const BUILTIN_SLASH = [...new Set([...SLASH_HELP.map(([c]) => c.slice(1).split(' ')[0]), 'full', 'quit'])];
+
+// System prompt segar: indeks skill + rules selalu-aktif terpercaya
+// (v0.26.0). Bagian-bagiannya dicatat ke ctx.systemParts supaya /context
+// bisa memisahkan kategori system/rules/indeks skill dengan jujur.
+function buildSystemPrompt(cwd, cfg, ctx) {
+  const skills = skillsLib.discoverSkills({ cwd });
+  const rulesText = rulesLib.alwaysRulesText(rulesLib.discoverRules({ cwd }));
+  if (ctx) ctx.systemParts = { rules: rulesText, skills: skillsLib.skillIndexPrompt(skills) };
+  return systemPrompt(cwd, skills, { webSearch: cfg && cfg.webSearch, rulesText });
+}
+
+// Command/rule project yang belum dipercaya (prompt pihak ketiga yang
+// belum diizinkan user) — tidak aktif sampai /trust.
+function untrustedProjectItems(cwd) {
+  const items = [];
+  for (const c of commandsLib.discoverCommands({ cwd, builtinNames: BUILTIN_SLASH }).commands) {
+    if (c.source === 'project' && !c.trusted && !c.conflict) items.push({ kind: 'commands', item: c });
+  }
+  for (const r of rulesLib.discoverRules({ cwd }).rules) {
+    if (r.source === 'project' && !r.trusted) items.push({ kind: 'rules', item: r });
+  }
+  return items;
+}
+function untrustedNotice(cwd) {
+  const items = untrustedProjectItems(cwd);
+  if (!items.length) return null;
+  const names = items.map(({ kind, item }) => `${kind}/${item.name}`).join(', ');
+  return `[trust] ${items.length} command/rule project belum dipercaya dan tidak aktif: ${names} — izinkan dengan /trust <nama> (detail /commands + /rules).`;
+}
+
+// Catatan jujur saat custom command jalan: model/mode giliran itu dan
+// agent yang belum didukung tidak disembunyikan.
+function commandMetaNote(meta) {
+  if (!meta) return null;
+  const parts = [`[command /${meta.name} · ${meta.source}`];
+  if (meta.mode) parts.push(`mode=${meta.mode} (giliran ini)`);
+  if (meta.model) parts.push(`model=${meta.model} (giliran ini)`);
+  let note = parts.join(' · ') + ']';
+  if (meta.agent) note += `\n[catatan: agent "${meta.agent}" belum didukung — command dijalankan sebagai prompt biasa]`;
+  return note;
 }
 
 
@@ -583,7 +637,12 @@ function makeCompleter(ctx) {
     if (!line.startsWith('/')) return [[], line];
     const sp = line.indexOf(' ');
     if (sp < 0) {
-      const cmds = [...new Set([...SLASH_HELP.map(([c]) => c.split(' ')[0]), '/full'])];
+      let custom = [];
+      try {
+        custom = commandsLib.discoverCommands({ cwd: ctx.cwd, builtinNames: BUILTIN_SLASH })
+          .commands.filter(c => !c.conflict).map(c => '/' + c.name);
+      } catch {}
+      const cmds = [...new Set([...SLASH_HELP.map(([c]) => c.split(' ')[0]), '/full', ...custom])];
       return [cmds.filter(c => c.startsWith(line)), line];
     }
     const cmd = line.slice(0, sp);
@@ -597,6 +656,7 @@ function makeCompleter(ctx) {
       } else if (cmd === '/theme') pool = [...ui.THEMES];
       else if (cmd === '/notify' || cmd === '/markdown' || cmd === '/syntax' || cmd === '/treediff') pool = ['on', 'off'];
       else if (cmd === '/skill') pool = skillsLib.discoverSkills({ cwd: ctx.cwd }).skills.map(s => s.name);
+      else if (cmd === '/trust') pool = ['semua', ...untrustedProjectItems(ctx.cwd).map(({ kind, item }) => `${kind}/${item.name}`)];
       else if (cmd === '/expand' || cmd === '/full') pool = (ctx.lastDiffs || []).map(d => d.path);
     } catch {}
     if (!pool.length) return [[], line];
@@ -618,6 +678,15 @@ function doResumeSession(ctx, item) {
   if (!Array.isArray(msgs) || !msgs.length) return '[resume] file sesi kosong/rusak: ' + item.file;
   ctx.setMessages(msgs);
   ctx.sessionStats = costLib.loadCostSidecar(item.path); // rincian /cost ikut sesi (v0.25.0)
+  // Rule path-scoped yang sudah disuntikkan di sesi lama (penanda
+  // [rule: nama] di hasil tool) tidak disuntikkan ulang (v0.26.0).
+  ctx.ruleInjected = new Set();
+  for (const m of msgs) {
+    if (m.role === 'tool' && typeof m.content === 'string') {
+      for (const hit of m.content.matchAll(/\[rule: ([A-Za-z0-9_-]+) \(/g)) ctx.ruleInjected.add(hit[1]);
+    }
+  }
+  ctx.systemParts = null; // dihitung segar oleh /context bila perlu
   ctx.lastDiffs = []; // sesi dimuat: diff giliran terakhir sesi lama tidak ikut
   ctx.sessionFile = item.path;
   ctx.resumedMessages = msgs; // REPL linear me-render ulang riwayat dalam kotak (v0.12.0)
@@ -659,16 +728,50 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   if (interactiveEnabled()) {
     gate.askUser = (spec) => askUserInteractive(spec, { nested: ui.boxEnabled(process.stdout) });
   }
-  const { text, notes, images } = expandAtFiles(prompt, cwd);
+  // Custom command (v0.26.0): keya run "/nama argumen" menjalankan
+  // template .keya/commands. Non-interaktif tidak bisa meminta trust:
+  // command project yang belum dipercaya ditolak jujur, tidak jalan
+  // diam-diam. Flag --plan/--yolo eksplisit menang atas mode frontmatter.
+  let promptText = prompt;
+  const slashMatch = prompt.match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
+  if (slashMatch) {
+    const custom = commandsLib.findCommand(
+      commandsLib.discoverCommands({ cwd, builtinNames: BUILTIN_SLASH }), slashMatch[1]);
+    if (custom && !custom.conflict) {
+      if (custom.mode && !commandsLib.VALID_MODES.includes(custom.mode)) {
+        console.error(`[command /${custom.name}] mode "${custom.mode}" tidak valid (ask/plan/yolo) — tidak dijalankan.`);
+        process.exitCode = 1;
+        return;
+      }
+      if (!custom.trusted) {
+        console.error(`[command /${custom.name}] command project belum dipercaya — tidak dijalankan. Buka REPL lalu izinkan dengan /trust ${custom.name} (file: ${custom.path}).`);
+        process.exitCode = 1;
+        return;
+      }
+      if (!custom.body) {
+        console.error(`[command /${custom.name}] isi command kosong — tidak dijalankan.`);
+        process.exitCode = 1;
+        return;
+      }
+      promptText = commandsLib.expandCommand(custom, slashMatch[2] || '');
+      if (custom.model) cfg.model = custom.model;
+      if (custom.mode && !flags.plan && !flags.yolo) gate.mode = custom.mode;
+      const note = commandMetaNote(custom);
+      if (note) console.error(note);
+    }
+  }
+  const notice = untrustedNotice(cwd);
+  if (notice) console.error(notice);
+  const { text, notes, images } = expandAtFiles(promptText, cwd);
   for (const n of notes) console.log('⚠ @file: ' + n);
   // Mode kotak (TTY): prompt tampil sebagai kotak "You" sebelum kotak keya.
   if (ui.boxEnabled(process.stdout)) console.log(ui.renderBox('You', prompt + (images.length ? '\n' + images.map(imageMarker).join('\n') : ''), ui.boxWidth(process.stdout)));
-  const messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: cfg.webSearch }) }, { role: 'user', content: userContent(text, images) }];
+  const messages = [{ role: 'system', content: buildSystemPrompt(cwd, cfg, null) }, { role: 'user', content: userContent(text, images) }];
   const jobs = new JobManager({ onDone: (j) => console.error(`[bg #${j.id} ${j.status}] ${j.command}`) });
   const ctrl = new AbortController();
   process.on('SIGINT', () => ctrl.abort());
   try {
-    await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, jobs });
+    await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, jobs, ruleInjected: new Set() });
     saveSession(messages);
   } catch (e) {
     if (e.name === 'AbortError') console.error('\n[dibatalkan]');
@@ -984,14 +1087,103 @@ function snapshotPathsSafe(cwd, targets, opts) {
   catch (e) { return { manifest: null, notes: [e.message] }; }
 }
 
+// /trust (v0.26.0): izin eksplisit untuk command/rule project. Tanpa
+// argumen = daftar yang belum dipercaya. Argumen: nama, commands/<nama>,
+// rules/<nama>, atau "semua". Mengetik perintah ini adalah izinnya —
+// hash isi file saat ini dicatat; isi berubah = harus trust lagi.
+function processTrust(arg, cwd) {
+  const all = [
+    ...commandsLib.discoverCommands({ cwd, builtinNames: BUILTIN_SLASH }).commands
+      .filter(c => c.source === 'project' && !c.conflict).map(item => ({ kind: 'commands', item })),
+    ...rulesLib.discoverRules({ cwd }).rules
+      .filter(r => r.source === 'project').map(item => ({ kind: 'rules', item })),
+  ];
+  const pending = all.filter(({ item }) => !item.trusted);
+  if (!arg) {
+    if (!pending.length) {
+      return '[trust] tidak ada command/rule project yang menunggu izin. Command/rule global di ~/.keya milikmu sendiri, tidak perlu trust.';
+    }
+    const lines = ['Command/rule project yang belum dipercaya (belum aktif):'];
+    for (const { kind, item } of pending) {
+      lines.push(`  ${kind}/${item.name} — ${item.path}`);
+      if (item.description) lines.push('      ' + item.description);
+    }
+    lines.push('Baca dulu isinya, lalu izinkan: /trust <nama> · /trust commands/<nama> · /trust rules/<nama> · /trust semua');
+    return lines.join('\n');
+  }
+  const record = ({ kind, item }) => {
+    trustLib.recordTrust(item.path, item.hash);
+    return `[trust] ${kind}/${item.name} dipercaya (hash ${item.hash.slice(0, 8)}…)`;
+  };
+  if (arg === 'semua') {
+    if (!pending.length) return '[trust] tidak ada yang menunggu izin.';
+    return pending.map(record).join('\n') + '\nBerlaku mulai pemakaian berikut; isi file berubah = trust lagi.';
+  }
+  const wanted = arg.replace(/^\.keya\//, '').replace(/\.md$/, '');
+  const matches = all.filter(({ kind, item }) =>
+    wanted === item.name || wanted === `${kind}/${item.name}` ||
+    wanted === `${kind.slice(0, -1)}/${item.name}` || item.path.endsWith('/' + wanted + '.md'));
+  if (!matches.length) {
+    return `[trust] tidak ditemukan: ${arg} — daftarnya di /trust, /commands, /rules.`;
+  }
+  if (matches.length > 1) {
+    return `[trust] nama "${arg}" ambigu (${matches.map(m => m.kind + '/' + m.item.name).join(', ')}) — sebut lengkap: /trust ${matches[0].kind}/${matches[0].item.name}`;
+  }
+  const [target] = matches;
+  if (target.item.trusted) return `[trust] ${target.kind}/${target.item.name} sudah dipercaya.`;
+  try {
+    return record(target) + ' — berlaku mulai pemakaian berikut; isi file berubah = trust lagi.';
+  } catch (e) {
+    return '[trust] gagal mencatat kepercayaan: ' + e.message;
+  }
+}
+
 // Proses satu slash command. ctx: { cfg, gate, cwd, getMessages, setMessages, picker, modelCache, onTheme }
-// Return: { handled, exit, output }
+// Return: { handled, exit, output, runPrompt?, commandMeta? } — runPrompt
+// (custom command) dijalankan pemanggil sebagai satu giliran user.
+
 async function processSlash(input, ctx) {
   const { cfg, gate, cwd } = ctx;
-  const [cmd, ...args] = input.slice(1).split(/\s+/);
+  const parsed = input.slice(1).match(/^(\S+)(?:\s+([\s\S]*))?$/);
+  const cmd = parsed ? parsed[1] : '';
+  const rawArgs = parsed && parsed[2] ? parsed[2] : '';
+  const args = rawArgs ? rawArgs.split(/\s+/) : [];
   if (!['model', 'models', 'provider', 'theme'].includes(cmd)) ctx.picker = null;
   if (cmd === 'exit' || cmd === 'quit') return { handled: true, exit: true, output: '' };
-  if (cmd === 'help') return { handled: true, output: slashHelpText() };
+  if (cmd === 'help') {
+    let out = slashHelpText();
+    const custom = commandsLib.discoverCommands({ cwd, builtinNames: BUILTIN_SLASH })
+      .commands.filter(c => !c.conflict);
+    if (custom.length) out += '\n\nCustom commands: ' + custom.map(c => '/' + c.name).join(' ') + ' (detail: /commands)';
+    return { handled: true, output: out };
+  }
+  if (cmd === 'commands') {
+    return { handled: true, output: commandsLib.formatCommands(commandsLib.discoverCommands({ cwd, builtinNames: BUILTIN_SLASH })) };
+  }
+  if (cmd === 'rules') {
+    return { handled: true, output: rulesLib.formatRules(rulesLib.discoverRules({ cwd }), ctx.ruleInjected) };
+  }
+  if (cmd === 'context') {
+    // Bagian system prompt dicatat saat dibangun; sesi resume / belum ada
+    // giliran: hitung segar dari discovery yang sama.
+    let parts = ctx.systemParts;
+    if (!parts) {
+      const skills = skillsLib.discoverSkills({ cwd });
+      parts = {
+        rules: rulesLib.alwaysRulesText(rulesLib.discoverRules({ cwd })),
+        skills: skillsLib.skillIndexPrompt(skills),
+      };
+    }
+    const analysis = contextLib.analyzeContext({
+      messages: ctx.getMessages(),
+      contextWindow: resolveContextWindow(cfg),
+      systemParts: parts,
+    });
+    return { handled: true, output: contextLib.formatContext(analysis, { model: cfg.model, provider: cfg.provider }) };
+  }
+  if (cmd === 'trust') {
+    return { handled: true, output: processTrust(args[0], cwd) };
+  }
   if (cmd === 'provider') {
     if (!args[0]) {
       const names = Object.keys(loadStore().providers);
@@ -1196,7 +1388,7 @@ async function processSlash(input, ctx) {
     if (!last) return { handled: true, output: '[copy] belum ada jawaban assistant' };
     return { handled: true, output: copyText(last) ? `jawaban terakhir tersalin (${last.length} char)` : 'clipboard tidak tersedia di perangkat ini' };
   }
-  if (cmd === 'clear') { ctx.lastDiffs = []; ctx.setMessages([{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: ctx.cfg && ctx.cfg.webSearch }) }]); ctx.sessionStart = Date.now(); ctx.sessionStats = costLib.newCostStats(); ctx.sessionFile = null; return { handled: true, output: '[sesi dibersihkan]' }; }
+  if (cmd === 'clear') { ctx.lastDiffs = []; ctx.ruleInjected = new Set(); ctx.setMessages([{ role: 'system', content: buildSystemPrompt(cwd, cfg, ctx) }]); ctx.sessionStart = Date.now(); ctx.sessionStats = costLib.newCostStats(); ctx.sessionFile = null; return { handled: true, output: '[sesi dibersihkan]' }; }
   if (cmd === 'plan') { gate.mode = 'plan'; return { handled: true, output: '[mode PLAN — read-only]' }; }
   if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; return { handled: true, output: '[mode BUILD — ' + gate.mode + ']' }; }
   if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; return { handled: true, output: gate.mode === 'yolo' ? '[yolo: yolo — shell penuh, tanpa izin]' : '[yolo: ask]' }; }
@@ -1271,6 +1463,51 @@ async function processSlash(input, ctx) {
     list.forEach((s, i) => lines.push(`  ${i + 1}. ${s.date} · ${s.count} pesan · ${s.snippet}`));
     return { handled: true, output: lines.join('\n') };
   }
+  // Custom command (v0.26.0): bukan builtin -> cari .keya/commands +
+  // ~/.keya/commands. Bentrok builtin tidak pernah sampai sini (builtin
+  // di atas menang). Mode frontmatter tidak valid = tolak fail-closed
+  // (typo "plna" tidak boleh diam-diam jalan di mode yang lebih longgar).
+  const custom = commandsLib.findCommand(
+    commandsLib.discoverCommands({ cwd, builtinNames: BUILTIN_SLASH }), cmd);
+  if (custom && !custom.conflict) {
+    if (custom.mode && !commandsLib.VALID_MODES.includes(custom.mode)) {
+      return { handled: true, output: `[command /${custom.name}] mode "${custom.mode}" tidak valid (ask/plan/yolo) — tidak dijalankan. Perbaiki frontmatter di ${custom.path}.` };
+    }
+    if (!custom.body) {
+      return { handled: true, output: `[command /${custom.name}] isi command kosong — tidak dijalankan.` };
+    }
+    if (!custom.trusted) {
+      // Project = prompt pihak ketiga. Di terminal interaktif tanya
+      // sekali; di pipa/non-interaktif tolak jujur (jangan jalan
+      // diam-diam, jangan mengonsumsi baris pipa berikutnya sebagai
+      // jawaban izin).
+      if (ctx.isTTY && gate.ask) {
+        const summary = [
+          `trust: command project /${custom.name} belum dipercaya`,
+          `file: ${custom.path}`,
+          custom.description ? `deskripsi: ${custom.description}` : null,
+          'Isinya adalah prompt dari project ini. Izinkan command ini? Kepercayaan dicatat per hash isi file; isi berubah = tanya lagi.',
+        ].filter(Boolean).join('\n');
+        const ans = await gate.ask(summary);
+        if (ans !== 'y' && ans !== 'a') {
+          return { handled: true, output: `[command /${custom.name} dibatalkan — belum dipercaya]` };
+        }
+        try { trustLib.recordTrust(custom.path, custom.hash); }
+        catch (e) { return { handled: true, output: '[trust] gagal mencatat kepercayaan: ' + e.message }; }
+      } else {
+        return { handled: true, output: `[command /${custom.name}] command project belum dipercaya — tidak dijalankan. Baca ${custom.path}, lalu izinkan dengan /trust ${custom.name}.` };
+      }
+    }
+    return {
+      handled: true,
+      output: '',
+      runPrompt: commandsLib.expandCommand(custom, rawArgs),
+      commandMeta: {
+        name: custom.name, source: custom.source,
+        model: custom.model, mode: custom.mode, agent: custom.agent,
+      },
+    };
+  }
   return { handled: true, output: 'Slash tidak dikenal: /' + cmd };
 }
 
@@ -1280,7 +1517,7 @@ async function repl(cfg, flags, cwd) {
     interactive: true, auto: false,
     ask: null, // diisi setelah rl dibuat
   };
-  let messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: cfg.webSearch }) }];
+  let messages = [{ role: 'system', content: buildSystemPrompt(cwd, cfg, null) }];
   let rl = null; // dibuat setelah animasi startup (playStartup pegang stdin mentah dulu)
   const hist = loadHistory();
   const ctx = {
@@ -1288,6 +1525,9 @@ async function repl(cfg, flags, cwd) {
     sessionFile: null, lastDiff: null, lastDiffs: [], sessionStart: Date.now(), log: (m) => console.log(m),
     readCache: new Map(), // deteksi baca-ulang read_file satu sesi (v0.15.0)
     skillCache: new Map(), // cache load_skill satu sesi (v0.18.0)
+    ruleInjected: new Set(), // rule path-scoped yang sudah disuntikkan sesi ini (v0.26.0)
+    systemParts: null, // bagian system prompt untuk /context (v0.26.0)
+    isTTY: !!(process.stdin.isTTY && process.stdout.isTTY), // trust prompt hanya di terminal asli
     getMessages: () => messages, setMessages: m => { messages = m; },
     onTheme: () => { try { if (rl) rl.setPrompt(ui.promptStr()); } catch {} },
   };
@@ -1531,6 +1771,8 @@ async function repl(cfg, flags, cwd) {
     });
   });
   console.log(ui.banner({ version: VERSION, provider: cfg.provider, model: cfg.model, mode: gate.mode, cwd }));
+  const trustNotice = untrustedNotice(cwd);
+  if (trustNotice) console.log(C.dim(trustNotice));
   // v0.24.5: baris status awal "sesi 0 · total 0 tok" tidak lagi
   // dicetak sesudah header — info sesi/total ada di kotak selesai.
   showPrompt();
@@ -1703,21 +1945,30 @@ async function repl(cfg, flags, cwd) {
         syncBar();
         return showPrompt();
       }
+      let slashRun = null;
       try {
         muteInput(); // slash async (/compact, /model fetch): echo ditahan
         const r = await processSlash(input, ctx);
         if (r.exit) return rl.close();
-        if (r.output) {
+        if (r.runPrompt != null) slashRun = r; // custom command: jalan sebagai giliran
+        else if (r.output) {
           // Output slash/picker dikotakkan berlabel nama perintahnya;
           // interaksi picker (ketik nomor) tidak berubah.
           if (boxOn()) printBox(input.slice(1).split(/\s+/)[0] || 'keya', r.output);
           else console.log(r.output);
         }
       } catch (e) { console.error(C.red('✗ ' + e.message)); }
+      if (slashRun) return runUserTurn(input, slashRun.runPrompt, slashRun.commandMeta, wasMuted, line);
       syncBar();
       return showPrompt();
     }
-    const { text, notes, images } = expandAtFiles(input, cwd);
+    return runUserTurn(input, input, null, wasMuted, line);
+  }
+  // Satu giliran user: pesan biasa atau custom command (display = yang
+  // diketik user, promptText = template ter-expand, meta = model/mode/
+  // agent frontmatter yang berlaku giliran ini saja lalu dipulihkan).
+  async function runUserTurn(display, promptText, meta, wasMuted, line) {
+    const { text, notes, images } = expandAtFiles(promptText, cwd);
     for (const n of notes) console.log(C.dim('⚠ @file: ' + n));
     if (boxOn()) {
       // Ganti echo prompt "You ❯ <input>" dengan kotak "You": hapus baris
@@ -1730,15 +1981,21 @@ async function repl(cfg, flags, cwd) {
       // tempelan), bukan teks multi-baris hasil restore — hitung dari itu.
       const rows = wasMuted ? 1 : Math.max(1, Math.ceil((ui.LABEL_W + [...line].length + 1) / cols));
       process.stdout.write(`\x1b[${rows}A\r\x1b[J`);
-      printBox('You', input + (images.length ? '\n' + images.map(imageMarker).join('\n') : ''));
+      printBox('You', display + (images.length ? '\n' + images.map(imageMarker).join('\n') : ''));
       if (bar && bar.active) bar.draw();
     }
-    // Indeks skill disegarkan tiap giliran: skill yang baru dipasang
-    // (install_skill / CLI) langsung dikenal model tanpa restart.
+    const metaNote = commandMetaNote(meta);
+    if (metaNote) console.log(C.dim(metaNote));
+    // Indeks skill + rules disegarkan tiap giliran: yang baru dipasang /
+    // dipercaya langsung dikenal model tanpa restart.
     if (messages[0] && messages[0].role === 'system') {
-      messages[0] = { role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: cfg.webSearch }) };
+      messages[0] = { role: 'system', content: buildSystemPrompt(cwd, cfg, ctx) };
     }
     messages.push({ role: 'user', content: userContent(text, images) });
+    const prevModel = cfg.model;
+    const prevMode = gate.mode;
+    if (meta && meta.model) cfg.model = meta.model;
+    if (meta && meta.mode) gate.mode = meta.mode;
     ctrl = new AbortController();
     // Renderer eksplisit supaya status bar (bila aktif) ikut mengemudi footer/fase.
     const renderer = new LinearRenderer(process.stdout, bar, { markdown: cfg.markdown !== false, syntax: cfg.syntaxHighlight !== false, treeDiff: cfg.treeDiff, treeDiffLines: cfg.treeDiffLines, diffStore: ctx });
@@ -1748,7 +2005,7 @@ async function repl(cfg, flags, cwd) {
     turnActive = true;
     muteInput(); // echo ketikan di tengah giliran ditahan (item 4)
     try {
-      await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs });
+      await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected });
       saveCtxSession(ctx, messages);
       if (notifyOn()) notify('Keya', 'Selesai menjawab');
     } catch (e) {
@@ -1756,7 +2013,10 @@ async function repl(cfg, flags, cwd) {
         console.error(C.red('✗ ' + e.message));
         if (notifyOn()) notify('Keya', 'Gagal: ' + e.message);
       }
-    } finally { ctrl = null; activeRenderer = null; turnActive = false; }
+    } finally {
+      ctrl = null; activeRenderer = null; turnActive = false;
+      cfg.model = prevModel; gate.mode = prevMode; // meta command hanya giliran itu
+    }
     syncBar();
     console.log('');
     showPrompt();
@@ -1772,7 +2032,7 @@ async function repl(cfg, flags, cwd) {
 
 async function replTui(cfg, flags, cwd) {
   const gate = { mode: flags.plan ? 'plan' : flags.yolo ? 'yolo' : 'ask', interactive: true, auto: false, ask: null };
-  let messages = [{ role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: cfg.webSearch }) }];
+  let messages = [{ role: 'system', content: buildSystemPrompt(cwd, cfg, null) }];
   let ctrl = null;
   let exited = false;
   const ctx = {
@@ -1780,6 +2040,9 @@ async function replTui(cfg, flags, cwd) {
     sessionFile: null, lastDiff: null, lastDiffs: [], dashboard: true, sessionStart: Date.now(), log: null,
     readCache: new Map(),
     skillCache: new Map(),
+    ruleInjected: new Set(),
+    systemParts: null,
+    isTTY: true, // dashboard hanya jalan di TTY
     getMessages: () => messages, setMessages: m => { messages = m; },
     onTheme: null, // dashboard: aksen header mengikuti palet C dinamis otomatis
   };
@@ -1802,6 +2065,8 @@ async function replTui(cfg, flags, cwd) {
         return;
       }
       if (multiline) ctx.picker = null;
+      let promptText = input;
+      let meta = null;
       if (!multiline && input.startsWith('/')) {
         // Dashboard: picker model/provider di panel EKSEKUSI (v0.24.7),
         // tombol dimiliki picker — tidak bocor jadi pesan chat.
@@ -1819,23 +2084,33 @@ async function replTui(cfg, flags, cwd) {
         try {
           const r = await processSlash(input, ctx);
           if (r.exit) return 'exit';
-          if (r.output) tui.addChat('system', r.output);
-        } catch (e) { tui.addChat('system', 'Error: ' + e.message); }
-        return;
+          if (r.runPrompt != null) { promptText = r.runPrompt; meta = r.commandMeta; }
+          else {
+            if (r.output) tui.addChat('system', r.output);
+            return;
+          }
+        } catch (e) { tui.addChat('system', 'Error: ' + e.message); return; }
       }
-      const { text, notes, images } = expandAtFiles(input, cwd);
+      const { text, notes, images } = expandAtFiles(promptText, cwd);
       for (const n of notes) tui.addChat('system', '⚠ @file: ' + n);
       tui.addChat('user', input + (images.length ? '\n' + images.map(imageMarker).join('\n') : ''));
+      const metaNote = commandMetaNote(meta);
+      if (metaNote) tui.addChat('system', metaNote);
       if (messages[0] && messages[0].role === 'system') {
-        messages[0] = { role: 'system', content: systemPrompt(cwd, skillsLib.discoverSkills({ cwd }), { webSearch: cfg.webSearch }) };
+        messages[0] = { role: 'system', content: buildSystemPrompt(cwd, cfg, ctx) };
       }
       messages.push({ role: 'user', content: userContent(text, images) });
+      const prevModel = cfg.model;
+      const prevMode = gate.mode;
+      if (meta && meta.model) cfg.model = meta.model;
+      if (meta && meta.mode) gate.mode = meta.mode;
       ctrl = new AbortController();
       try {
         await runTurn(cfg, messages, {
           cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
           readCache: ctx.readCache,
           skillCache: ctx.skillCache,
+          ruleInjected: ctx.ruleInjected,
           jobs: ctx.jobs,
           askContinue: async ({ limit }) => {
             tui.addChat('system', `Batas ${limit} langkah tercapai. Lanjut ${limit} langkah lagi? [y] lanjut · [n] berhenti`);
@@ -1851,7 +2126,7 @@ async function replTui(cfg, flags, cwd) {
           if (notifyOn()) notify('Keya', 'Gagal: ' + e.message);
         }
         tui.setStatus('idle');
-      } finally { ctrl = null; }
+      } finally { ctrl = null; cfg.model = prevModel; gate.mode = prevMode; }
     },
   });
   ctx.log = (m) => tui.addChat('system', m);
@@ -1870,6 +2145,8 @@ async function replTui(cfg, flags, cwd) {
   // tombol panah/spasi/Enter/Esc sama seperti mode simpel.
   gate.askUser = (spec, { signal } = {}) => tui.waitChoice(spec, signal);
   tui.addChat('system', '/help untuk slash commands · tempel multi-baris / Alt+Enter baris baru · PgUp/PgDn scroll chat · Ctrl+C batal/keluar');
+  const trustNotice = untrustedNotice(cwd);
+  if (trustNotice) tui.addChat('system', trustNotice);
   try {
     tui.start();
     // Tahan proses sampai /exit atau Ctrl+C (keduanya memanggil process.exit / onExit).

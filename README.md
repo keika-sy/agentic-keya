@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.25.0-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.26.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -25,6 +25,7 @@ Tidak ada `npm install` paket pihak ketiga, tidak ada binary khusus.
 - [Mulai cepat](#mulai-cepat)
 - [Perintah](#perintah)
 - [Skills](#skills)
+- [Custom commands & rules](#custom-commands--rules)
 - [Search internet](#search-internet)
 - [Pertanyaan pilihan](#pertanyaan-pilihan)
 - [Konfigurasi](#konfigurasi)
@@ -46,7 +47,7 @@ tepi layar:
                         █▀▄ ██▄  █  █▀█
                         ▀ ▀ ▀▀▀  ▀  ▀ ▀
                         ━━━━━━━━━━━━━━━
-                      Agentic Keya v0.25.0
+                      Agentic Keya v0.26.0
      ╭─────── nama-model · provider · mode=ask · ~ ───────╮
      │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
      ╰────────────────────────────────────────────────────╯
@@ -176,6 +177,15 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   ringkasnya dikenal model, isi penuhnya dimuat hanya saat tugasnya cocok
   (lihat [Skills](#skills)). Keya juga bisa **disuruh memasang skill
   sendiri** dari folder lokal atau URL git di tengah sesi.
+- **Custom commands** — file `.keya/commands/<nama>.md` (project) atau
+  `~/.keya/commands/<nama>.md` (global) menjadi slash command `/<nama>`
+  berisi template prompt (`$ARGUMENTS`, `$1`–`$9`), dengan frontmatter
+  opsional `description`/`argument-hint`/`model`/`mode`/`agent`
+  (lihat [Custom commands & rules](#custom-commands--rules)).
+- **Rules** — instruksi kerja tersimpan di `.keya/rules/*.md` /
+  `~/.keya/rules/*.md`: tanpa `paths` selalu aktif di system prompt,
+  dengan `paths: <glob>` disuntikkan saat tool menyentuh file yang
+  cocok, sekali per sesi.
 - **Pertanyaan pilihan** — untuk keputusan yang memang milikmu, keya
   bertanya lewat menu radio/centang (`ask_user`) di dalam kotak giliran,
   bukan menebak (lihat [Pertanyaan pilihan](#pertanyaan-pilihan)).
@@ -206,6 +216,12 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   keluar, total); usage asli provider bila ada, perkiraan ditandai bila
   tidak. Persisten per sesi (ikut `/resume`). Tanpa harga uang — tarif
   tiap model/provider tidak diketahui keya.
+- **`/context`** — estimasi pemakaian konteks per kategori (system
+  prompt, rules, indeks skill, riwayat, hasil tool, gambar; ~4
+  char/token, gambar ~1.000 token/gambar — angka kasar dan disebut
+  estimasi). Bila `contextWindow` diisi di config provider (atau
+  `contextWindows` per model), persen terhadap window + peringatan
+  kisaran 40%/60% ikut tampil; tanpa itu persen tidak dikarang.
 - Sesi tersimpan otomatis, `/resume` memilih sesi lama dari picker.
 - Riwayat input persisten (panah ↑/↓ antar sesi), Tab melengkapi slash
   command, baris yang diketik di tengah giliran diantrekan rapi.
@@ -334,6 +350,11 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/checkpoints` | Daftar checkpoint tersimpan |
 | `/rollback [id]` | Balikkan file ke checkpoint (default terakhir) |
 | `/cost` | Rincian token sesi per model+provider |
+| `/context` | Estimasi konteks per kategori + persen window bila diketahui |
+| `/commands` | Daftar custom command + status trust/bentrok |
+| `/rules` | Daftar rules + status aktif |
+| `/trust [nama]` | Izinkan command/rule project (tanpa nama: yang menunggu izin) |
+| `/<nama> [argumen]` | Custom command dari `.keya/commands/<nama>.md` |
 | `/bg <perintah>` | Jalankan perintah bash di background |
 | `/jobs` · `/job <id>` · `/job stop <id>` | Daftar / output / hentikan tugas background |
 | `/undo` | Pulihkan perubahan file terakhir |
@@ -400,6 +421,102 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
   langsung bisa dimuat tanpa restart.
 - Isi skill adalah konteks/instruksi kerja dari file lokalmu sendiri —
   bukan izin tool. Gate `ask`/`plan`/`yolo` tetap berlaku apa adanya.
+
+## Custom commands & rules
+
+### Custom commands
+
+Satu file markdown = satu slash command. Isi file adalah template
+prompt; nama file (tanpa `.md`) adalah nama command-nya:
+
+```markdown
+<!-- .keya/commands/review.md -->
+---
+description: Review file dengan fokus tertentu
+argument-hint: "[file] [fokus]"
+mode: plan
+---
+
+Review $1 dengan fokus $ARGUMENTS. Baca filenya dulu, laporkan temuan
+per tingkat keparahan, jangan mengubah apa pun.
+```
+
+Lalu di REPL: `/review app.js keamanan` — atau sekali jalan:
+`keya run "/review app.js keamanan"`.
+
+- **Lokasi** — project di `.keya/commands/<nama>.md`, global di
+  `~/.keya/commands/<nama>.md`; project menang bila nama sama. Nama
+  hanya huruf/angka/`-`/`_`. Nama yang bentrok dengan builtin
+  (`/help`, `/model`, …) kalah: builtin yang jalan, dan `/commands`
+  menandai bentroknya. Daftar lengkap + status: `/commands`.
+- **Placeholder** — `$ARGUMENTS` = seluruh argumen apa adanya,
+  `$1`–`$9` = argumen posisional (argumen berkutip `"dua kata"` dihitung
+  satu; yang tidak ada jadi kosong). Template tanpa placeholder tetap
+  menerima argumen: ditempel di akhir prompt, tidak hilang diam-diam.
+  Token `@file` di template tetap diekspansi seperti prompt biasa.
+- **Frontmatter** (semua opsional) — `description` dan `argument-hint`
+  untuk daftar `/commands`; `model` dan `mode` (`ask`/`plan`/`yolo`)
+  berlaku untuk giliran command itu saja lalu dipulihkan (mode tidak
+  valid ditolak, tidak diam-diam jalan di mode lain); `agent` dicatat
+  dan ditampilkan, tetapi delegasi ke agent khusus belum tersedia —
+  command-nya jalan sebagai prompt biasa dengan catatan jujur.
+- Kotak `You` menampilkan yang kamu ketik (`/review app.js keamanan`),
+  riwayat sesi menyimpan prompt hasil ekspansi.
+
+### Rules
+
+Instruksi kerja yang selalu ikut, tanpa perlu diulang tiap sesi:
+
+```markdown
+<!-- ~/.keya/rules/gaya.md — tanpa paths: selalu aktif -->
+Jawab ringkas dalam Bahasa Indonesia. Commit message satu baris.
+```
+
+```markdown
+<!-- .keya/rules/js.md — path-scoped -->
+---
+paths:
+  - "**/*.js"
+  - "src/**/*.ts"
+---
+
+Tanpa semicolon. Fungsi baru wajib ada test-nya.
+```
+
+- **Tanpa `paths`** — rule selalu aktif: isinya masuk system prompt
+  tiap giliran.
+- **Dengan `paths`** — rule path-scoped: disuntikkan ke konteks saat
+  tool (`read_file`/`write_file`/`edit_file`/`list_dir`/`grep_search`)
+  menyentuh file yang cocok dengan glob-nya, **sekali per sesi per
+  rule**, dilampirkan ke hasil tool itu supaya model membacanya sebelum
+  langkah berikutnya. `paths` boleh list YAML, list koma
+  (`paths: "**/*.css, **/*.scss"`), atau inline (`paths: ["**/*.md"]`).
+  Glob mendukung `**`, `*`, `?`, `{a,b}`; pola tanpa `/` (mis. `*.md`)
+  cocok dengan basename di folder mana pun.
+- **Lokasi** — project `.keya/rules/<nama>.md`, global
+  `~/.keya/rules/<nama>.md`; project menang bila nama sama, maks
+  64KB per file. Daftar + status aktif: `/rules`.
+- Isi rule adalah konteks/instruksi kerja, bukan izin tool — gate
+  `ask`/`plan`/`yolo` tetap berlaku apa adanya.
+
+### Trust: command & rule project
+
+File di `.keya/` milik project adalah prompt pihak ketiga — repo asing
+bisa menyelipkannya. Karena itu command/rule **project** tidak aktif
+sebelum kamu mengizinkannya secara eksplisit:
+
+- Saat start, keya menyebut command/rule project yang belum dipercaya;
+  `/commands` dan `/rules` menandainya.
+- Di terminal interaktif, menjalankan command project pertama kali
+  meminta izin dulu. Di pipa/non-interaktif command itu **ditolak**
+  dengan pesan jujur, tidak jalan diam-diam.
+- Izin eksplisit lewat `/trust <nama>`, `/trust commands/<nama>`,
+  `/trust rules/<nama>`, atau `/trust semua` sesudah kamu membaca
+  isinya. Kepercayaan dicatat sebagai **hash isi file** di
+  `~/.keya/trust.json` (mode `0600`): isi berubah = hash beda = tanya
+  lagi. Symlink yang menunjuk keluar folder `.keya/commands` /
+  `.keya/rules` selalu ditolak.
+- File global di `~/.keya/` milikmu sendiri, tidak perlu trust.
 
 ## Search internet
 
@@ -487,6 +604,11 @@ Semua state lokal ada di `~/.keya/`:
 | `~/.keya/history` | Riwayat input REPL (maks 500 baris) |
 | `~/.keya/skills/` | Skill global (satu folder per skill, berisi `SKILL.md`) |
 | `.keya/skills/` | Skill khusus project (menang atas global bila nama sama) |
+| `~/.keya/commands/` | Custom command global (`<nama>.md` = `/<nama>`) |
+| `.keya/commands/` | Custom command project (menang atas global; wajib `/trust`) |
+| `~/.keya/rules/` | Rules global (selalu aktif / path-scoped) |
+| `.keya/rules/` | Rules project (menang atas global; wajib `/trust`) |
+| `~/.keya/trust.json` | Hash command/rule project yang sudah dipercaya (mode `0600`) |
 
 Contoh `config.json`:
 
@@ -498,7 +620,9 @@ Contoh `config.json`:
     "utama": {
       "baseURL": "https://api.example.com/v1",
       "apiKey": "ISI_KEY_KAMU",
-      "model": "nama-model"
+      "model": "nama-model",
+      "contextWindow": 128000,
+      "contextWindows": { "model-lain": 64000 }
     }
   }
 }
@@ -507,7 +631,11 @@ Contoh `config.json`:
 Kunci opsional: `theme`, `notify` (boolean), `maxSteps` (1–500),
 `stripReasoning` (boolean), `markdown` (boolean), `syntaxHighlight`
 (boolean), `treeDiff` (boolean), `treeDiffLines` (0–100, default 10;
-0 = mini-diff mati), `checkpointAuto` (boolean, default nyala). Config format lama
+0 = mini-diff mati), `checkpointAuto` (boolean, default nyala). Per
+provider boleh ada `contextWindow` (angka token) dan/atau
+`contextWindows` (peta nama model → angka) untuk persen + peringatan
+di `/context`; tidak diisi = window tidak diketahui. Config lama
+tanpa field-field ini tetap valid apa adanya. Config format lama
 (flat) dimigrasi otomatis dengan backup `.bak`; config rusak menghentikan
 proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 
@@ -531,6 +659,7 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_WEB_SEARCH=0` | Matikan tool `web_search`/`web_fetch` |
 | `KEYA_NOTIFY=0\|1` | Paksa notifikasi Termux sesi ini |
 | `KEYA_CHECKPOINT_AUTO=0` | Matikan checkpoint otomatis giliran edit besar |
+| `KEYA_CONTEXT_WINDOW` | Override context window untuk `/context` (angka token) |
 | `KEYA_IDLE_TIMEOUT_MS` | Timeout diam provider (default 60000) |
 
 ## Mode izin & keamanan
@@ -549,6 +678,12 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
   (maks 200 baris, dengan peringatan jujur bila terpotong).
 - **Config terproteksi** — `~/.keya/config.json` ditulis mode `0600`,
   direktorinya `0700`; API key tidak pernah ditampilkan utuh di mana pun.
+- **Trust project** — command/rule di `.keya/` project adalah prompt
+  pihak ketiga: tidak aktif sebelum kamu mengizinkannya (`/trust`,
+  tercatat per hash isi file di `~/.keya/trust.json`); isi berubah =
+  tanya lagi, pipa/non-interaktif menolak yang belum dipercaya, dan
+  symlink keluar folder ditolak. Mode `plan` tetap read-only apa pun
+  isi command/rule-nya.
 - **Zero dependencies** — tidak ada kode pihak ketiga yang ikut jalan;
   permukaan serangannya hanya Node.js dan provider yang kamu pilih.
 - **Data lokal** — config, sesi, dan riwayat tinggal di perangkatmu; yang
@@ -576,6 +711,12 @@ lib/multiline.js       Input multi-baris (bracketed paste, Alt+Enter/Ctrl+J)
 lib/provider-menu.js   Menu interaktif provider
 lib/provider-wizard.js Wizard tambah provider
 lib/skills.js          Discovery, indeks, muat & pasang skill (SKILL.md)
+lib/commands.js        Custom commands .keya/commands (template + placeholder)
+lib/rules.js           Rules selalu-aktif + path-scoped (glob, suntik sekali/sesi)
+lib/trust.js           Kepercayaan command/rule project per hash isi file
+lib/context.js         Estimasi konteks per kategori (/context)
+lib/frontmatter.js     Parser frontmatter sederhana (commands + rules)
+lib/md-files.js        Pemindai folder *.md (nama, symlink, batas ukuran)
 lib/config.js          Config multi-provider + migrasi + env override
 lib/diff.js            Diff baris (gate izin + statistik + mini-diff tree)
 lib/undo.js            Stack undo/revert per folder project
@@ -645,6 +786,17 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.26.0** — custom commands (`.keya/commands/*.md` +
+  `~/.keya/commands/*.md` jadi slash command; `$ARGUMENTS`/`$1`–`$9`;
+  frontmatter `description`/`argument-hint`/`model`/`mode`/`agent`;
+  bentrok builtin kalah + peringatan; `/commands`), rules path-scoped
+  (`.keya/rules/*.md` + `~/.keya/rules/*.md`; tanpa `paths` selalu
+  aktif di system prompt, dengan `paths` glob disuntikkan saat tool
+  menyentuh file cocok, sekali per sesi; `/rules`), trust project
+  (command/rule project wajib izin eksplisit `/trust` per hash isi
+  file di `~/.keya/trust.json`, pipa menolak yang belum dipercaya),
+  dan `/context` (estimasi token per kategori, persen + peringatan
+  40%/60% bila `contextWindow`/`contextWindows` diisi di config).
 - **v0.25.0** — lima fitur baru: `/doctor` + `keya doctor` (cek
   kesehatan read-only), checkpoint file (`/checkpoint`, `/checkpoints`,
   `/rollback`, otomatis untuk giliran >3 file/>500 baris), gambar ke
