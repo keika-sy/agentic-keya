@@ -1311,7 +1311,7 @@ async function repl(cfg, flags, cwd) {
           if (cfg.markdown !== false) {
             rendered = renderMarkdown(String(m.content), { width: ui.boxWidth(process.stdout) - 4, syntax: cfg.syntaxHighlight !== false }).join('\n');
           } else {
-            const md = new ui.Markdown({ gutter: false, syntax: cfg.syntaxHighlight !== false });
+            const md = new ui.Markdown({ gutter: false, syntax: cfg.syntaxHighlight !== false, width: ui.boxWidth(process.stdout) - 4 });
             rendered = (md.push(String(m.content) + '\n') + md.flush()).replace(/\n$/, '');
           }
           if (rendered) parts.push(rendered);

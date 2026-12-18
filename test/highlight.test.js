@@ -170,7 +170,8 @@ test('markdown fence python/js ter-highlight di kotak; asing + syntax off polos'
   const lines = renderMarkdown('```python\ndef halo(nama):\n    return f"halo {nama}"\n```', { width: 48, color: true });
   assert.ok(lines[1].includes(hl.PALETTES.default.keyword), lines[1]);
   assert.ok(lines[2].includes(hl.PALETTES.default.string), lines[2]);
-  assert.strictEqual(strip(lines[1]), '│ def halo(nama):');
+  assert.match(strip(lines[1]), /^│ def halo\(nama\):\s+│$/);
+  assert.strictEqual(ui.visLen(lines[1]), 47);
   const asing = renderMarkdown('```brainfuck\nconst x = 1;\n```', { width: 48, color: true });
   assert.ok(!asing[1].includes('38;5'), 'bahasa asing polos: ' + JSON.stringify(asing[1]));
   const off = renderMarkdown('```js\nconst x = 1;\n```', { width: 48, color: true, syntax: false });

@@ -78,21 +78,85 @@ test('blok: heading, hr, kutipan bersarang, daftar bersarang/checkbox/nomor/lanj
 test('blok kode: pagar berlabel, highlight, tak tertutup tetap rapi, baris panjang diwrap keras', () => {
   const lines = renderMarkdown('```js\nconst x = 42; // jawaban\n```\nsesudah', { width: 40, color: true });
   const p = plain(lines);
-  assert.match(p[0], /^┌─ js ─+$/);
-  assert.strictEqual(ui.visLen(p[0]), 40);
-  assert.strictEqual(p[1], '│ const x = 42; // jawaban');
+  assert.match(p[0], /^┌─ js ─+┐$/);
+  assert.strictEqual(ui.visLen(p[0]), 39);
+  assert.match(p[1], /^│ const x = 42; \/\/ jawaban\s+│$/);
+  assert.strictEqual(ui.visLen(p[1]), 39);
   assert.ok(lines[1].includes('\x1b['), 'highlight ANSI di isi kode');
-  assert.match(p[2], /^└─+$/);
+  assert.match(p[2], /^└─+┘$/);
+  assert.strictEqual(ui.visLen(p[2]), 39);
   assert.strictEqual(p[3], 'sesudah');
   // Tanpa pagar penutup (stream berhenti): pagar bawah tetap lahir.
   const open = md('```py\nprint("halo")', 40);
-  assert.match(open[0], /^┌─ py /);
-  assert.strictEqual(open[1], '│ print("halo")');
-  assert.match(open[2], /^└─+$/);
+  assert.match(open[0], /^┌─ py ─+┐$/);
+  assert.match(open[1], /^│ print\("halo"\)\s+│$/);
+  assert.match(open[2], /^└─+┘$/);
   // Baris kode sangat panjang: wrap keras, spasi internal utuh, lebar aman.
   const long = md('```\n' + 'kata    '.repeat(12).trim() + '\n```', 32);
-  for (const l of long) assert.ok(ui.visLen(l) <= 32, l);
+  for (const l of long) assert.strictEqual(ui.visLen(l), 31, l);
   assert.ok(long[1].includes('kata    kata'), long[1]);
+  assert.ok(long[2].startsWith('│   '), long[2]); // hanging indent lanjutan
+});
+
+test('blok kode v0.24.1: fence inset 1 kolom, sudut kanan sejajar di semua lebar/mode', () => {
+  const source = [
+    '```bash',
+    'python3 viewsource.py https://example.com/path/yang/sangat/panjang --header "Authorization: Bearer token" -o site.html',
+    '```',
+    '```code',
+    'const token = "abcdefghijklmnopqrstuvwxyz0123456789";',
+    '```',
+  ].join('\n');
+  for (const outer of [40, 60, 72, 80, 100]) {
+    const inner = outer - 4;
+    const rendered = renderMarkdown(source, { width: inner, color: true });
+    assert.ok(rendered.length > 6, 'bash panjang harus wrap di lebar ' + outer);
+    for (const line of rendered) {
+      assert.strictEqual(ui.visLen(line), inner - 1, `fence width outer=${outer}: ${ui.strip(line)}`);
+      assert.ok(/[┐│┘]$/.test(ui.strip(line)), ui.strip(line));
+    }
+    assert.match(ui.strip(rendered[0]), /^┌─ bash ─+┐$/);
+    assert.ok(rendered.some(l => /^┌─ code ─+┐$/.test(ui.strip(l))), rendered.map(ui.strip).join('\n'));
+    // Di dalam kotak luar (mode simpel + /resume): border fence kanan
+    // berhenti 2 spasi sebelum border luar, tidak menyentuh/mepet.
+    const boxed = rendered.flatMap(l => ui.boxContentLines(l, outer)).map(l => ui.strip(l));
+    for (const line of boxed) {
+      assert.strictEqual(ui.visLen(line), outer, line);
+      assert.match(line, /[┐│┘]  │$/, line);
+    }
+    // Lanjutan wrap menjorok 2 kolom dari awal isi kode.
+    const bashLines = boxed.slice(1, boxed.findIndex(l => l.includes('└')));
+    assert.ok(bashLines.length > 1 && bashLines[1].startsWith('│ │   '), bashLines.join('\n'));
+  }
+
+  // Tanpa kotak: gutter label + fence tetap menyisakan margin kanan.
+  const noBox = new MarkdownStream({ width: 72 - ui.LABEL_W, gutter: true, color: false });
+  const noBoxLines = (noBox.push(source + '\n') + noBox.flush()).split('\n').filter(Boolean);
+  for (const line of noBoxLines) {
+    assert.ok(ui.visLen(line) <= 71, line);
+    assert.ok(/[┐│┘]$/.test(line), line);
+  }
+
+  // Dashboard panel chat: prefix keya + fence inset dari tepi panel.
+  const tui = new Tui({ version: '0', cfg: { provider: 'p', model: 'm', markdown: true }, cwd: '/tmp', getMode: () => 'ask', onLine: async () => {} });
+  tui.stopped = true;
+  tui.text(source + '\n');
+  tui.endResponse();
+  const dash = plain(tui.chatLines(72)).filter(l => /[┌│└]/.test(l));
+  assert.ok(dash.length > 6, dash.join('\n'));
+  for (const line of dash) {
+    assert.ok(ui.visLen(line) <= 71, line);
+    assert.ok(/[┐│┘]$/.test(line), line);
+  }
+
+  // Renderer lama (markdown off) memakai geometri fence yang sama.
+  const legacy = new ui.Markdown({ gutter: false, width: 56 });
+  const legacyLines = ui.strip(legacy.push(source + '\n') + legacy.flush()).split('\n').filter(Boolean);
+  assert.ok(legacyLines.length > 6, legacyLines.join('\n'));
+  for (const line of legacyLines) {
+    assert.strictEqual(ui.visLen(line), 55, line);
+    assert.ok(/[┐│┘]$/.test(line), line);
+  }
 });
 
 test('tabel: sejajar + align kanan/tengah, header tebal, sel kode berisi pipa', () => {
@@ -251,7 +315,7 @@ class H(BaseHTTPRequestHandler):
         self.rfile.read(int(self.headers.get('Content-Length', 0)))
         self.send_response(200); self.send_header('Content-Type', 'text/event-stream'); self.end_headers()
         def ev(t): return ('data: ' + json.dumps({'choices': [{'delta': {'content': t}}]}) + '\\n\\n').encode()
-        for chunk in ['# Hasil **Audit**\\n\\n', '- item *satu*\\n- [ ] lanjut\\n\\n', '| File | Baris |\\n|---|---:|\\n| bottme.py | 3475 |\\n\\n', '\`\`\`py\\nprint("cek")\\n\`\`\`\\n']:
+        for chunk in ['# Hasil **Audit**\\n\\n', '- item *satu*\\n- [ ] lanjut\\n\\n', '| File | Baris |\\n|---|---:|\\n| bottme.py | 3475 |\\n\\n', '\`\`\`py\\nprint("cek")\\n\`\`\`\\n\\n', '\`\`\`bash\\npython3 viewsource.py https://example.com/path/yang/sangat/panjang --header "Authorization: Bearer token" -o site.html\\n\`\`\`\\n']:
             self.wfile.write(ev(chunk)); self.wfile.flush(); time.sleep(0.15)
         self.wfile.write(('data: ' + json.dumps({'choices': [], 'usage': {'total_tokens': 5}}) + '\\n\\n').encode())
         self.wfile.write(b'data: [DONE]\\n\\n'); self.wfile.flush()
@@ -300,6 +364,11 @@ print(clean)
   assert.ok(out.includes('☐ lanjut'), out);
   assert.ok(out.includes('┼') && out.includes('3475'), out);
   assert.ok(out.includes('┌─ py'), out);
+  const bashTop = out.split('\n').find(l => l.includes('┌─ bash'));
+  const bashBottom = out.split('\n').filter(l => l.includes('└')).pop();
+  assert.match(bashTop || '', /┌─ bash ─+┐  │$/, out);
+  assert.match(bashBottom || '', /└─+┘  │$/, out);
+  assert.ok(out.split('\n').some(l => /│ │   .*│  │$/.test(l)), out); // wrap bash hanging indent
   assert.ok(!out.includes('**Audit**') && !out.includes('# Hasil') && !out.includes('```'), out);
 });
 
