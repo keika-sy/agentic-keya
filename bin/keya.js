@@ -75,7 +75,7 @@ Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai kon
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
 Input multi-baris: tempel teks multi-baris apa adanya (bracketed paste — newline tempelan tidak mengirim; tempelan besar tampil sebagai [tempelan N baris]), Alt+Enter / Ctrl+J menyisipkan baris baru tanpa mengirim, Enter mengirim utuh. Slash command tetap satu baris.
 Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] /doctor /checkpoint [nama|file…] /checkpoints /rollback [id] /cost /context /commands /rules /agents /hooks /trust [nama] /bg <perintah> /jobs /job [stop] <id> /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /rewind [n] [--files] /branch [nama] /goal <kondisi> [--check "<perintah>"] [--max N] /review [provider/model] /mcp /worktree [new <nama>|list|rm <nama> [--force] [--branch]] /exit
-Custom commands: .keya/commands/<nama>.md (project) + ~/.keya/commands/<nama>.md (global) jadi /<nama> ($ARGUMENTS, $1..$9); frontmatter agent: mendelegasikan ke subagent. Rules: .keya/rules/*.md + ~/.keya/rules/*.md (frontmatter paths: glob = path-scoped, tanpa paths = selalu aktif). Subagent: .keya/agents/*.md + ~/.keya/agents/*.md (frontmatter name/description/model/provider/tools, isi = system prompt agent) lewat tool spawn_agent. Hooks: .keya/hooks.json + ~/.keya/hooks.json (SessionStart/PreToolUse/PostToolUse/Stop; PreToolUse bisa memblokir tool). Command/rule/agent/hook project wajib dipercaya dulu lewat /trust (hash isi file); global milikmu sendiri. MCP: .keya/mcp.json + ~/.keya/mcp.json ({servers:{nama:{command,args,env,timeout}}}) — tool server jadi mcp__<server>__<tool>, butuh izin, ditolak di mode plan, server project wajib /trust mcp/<nama> sebelum jalan. Worktree: /worktree new <nama> (.keya/worktrees/<nama>, branch keya/<nama>); spawn_agent isolation:"worktree" menjalankan subagent terisolasi di worktree baru.`;
+Custom commands: .keya/commands/<nama>.md (project) + ~/.keya/commands/<nama>.md (global) jadi /<nama> ($ARGUMENTS, $1..$9); frontmatter agent: mendelegasikan ke subagent. Rules: .keya/rules/*.md + ~/.keya/rules/*.md (frontmatter paths: glob = path-scoped, tanpa paths = selalu aktif). Subagent: .keya/agents/*.md + ~/.keya/agents/*.md (frontmatter name/description/model/provider/tools, isi = system prompt agent) lewat tool spawn_agent. Hooks: .keya/hooks.json + ~/.keya/hooks.json (SessionStart/PreToolUse/PostToolUse/Stop; PreToolUse bisa memblokir tool). Command/rule/agent/hook/skill project + instruksi AGENTS.md/KEYA.md wajib dipercaya dulu lewat /trust (hash isi file; /trust skills/<nama>, /trust instruksi/AGENTS.md); global milikmu sendiri. Mode frontmatter command hanya boleh menurunkan izin mode sesi (plan<ask<yolo), tidak pernah menaikkan. MCP: .keya/mcp.json + ~/.keya/mcp.json ({servers:{nama:{command,args,env,timeout}}}) — tool server jadi mcp__<server>__<tool>, butuh izin, ditolak di mode plan, server project wajib /trust mcp/<nama> sebelum jalan. Worktree: /worktree new <nama> (.keya/worktrees/<nama>, branch keya/<nama>); spawn_agent isolation:"worktree" menjalankan subagent terisolasi di worktree baru.`;
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
@@ -84,7 +84,7 @@ const SLASH_HELP = [
   ['/model', 'Pilih model (menu panah + filter ketik; pipa: picker bernomor ringkas; tersimpan di config)'],
   ['/model <nama>', 'Ganti model provider aktif (tersimpan di config)'],
   ['/models', 'Alias /model: buka picker model (pipa: daftar ringkas bernomor)'],
-  ['/skills', 'Daftar skill terpasang (menu panah; Enter = muat)'],
+  ['/skills', 'Daftar skill terpasang + status trust project (menu panah; Enter = muat)'],
   ['/skill [nama]', 'Muat skill manual untuk giliran berikut (tanpa nama = /skills)'],
   ['/theme [nama]', 'Ganti tema: default / matrix / mono / sunset'],
   ['/steps [n]', 'Batas langkah model per giliran (default 50, 1-500; mentok ditanya lanjut)'],
@@ -95,18 +95,19 @@ const SLASH_HELP = [
   ['/doctor', 'Cek kesehatan config/provider/skills/Node/git (read-only)'],
   ['/checkpoint [nama|file…]', 'Snapshot file berubah sesi ini (atau file yang disebut) untuk /rollback'],
   ['/checkpoints', 'Daftar checkpoint tersimpan'],
-  ['/rollback [id]', 'Balikkan file ke checkpoint (default: terakhir; konfirmasi di mode ask)'],
+  ['/checkpoint hapus <nomor|id>', 'Hapus checkpoint (argumen wajib)'],
+  ['/rollback [id]', 'Balikkan file ke checkpoint (default: terakhir; daftar perubahan + konfirmasi di mode ask; keadaan sekarang di-snapshot pengaman dulu)'],
   ['/cost', 'Rincian token sesi per model+provider'],
   ['/context', 'Estimasi pemakaian konteks per kategori (system/rules/skill/riwayat/tool/gambar)'],
   ['/commands', 'Daftar custom command (.keya/commands + ~/.keya/commands)'],
   ['/rules', 'Daftar rules + status aktif (.keya/rules + ~/.keya/rules)'],
   ['/agents', 'Daftar subagent + status trust (.keya/agents + ~/.keya/agents)'],
   ['/hooks', 'Daftar hook + status trust (.keya/hooks.json + ~/.keya/hooks.json)'],
-  ['/trust [nama]', 'Izinkan command/rule/agent/hook/server MCP project (tanpa nama: daftar yang belum dipercaya)'],
+  ['/trust [nama]', 'Izinkan command/rule/agent/hook/skill/instruksi/server MCP project (tanpa nama: daftar yang belum dipercaya)'],
   ['/bg <perintah>', 'Jalankan perintah bash di background'],
   ['/jobs', 'Daftar tugas background'],
   ['/job <id>', 'Output terakhir tugas background'],
-  ['/job stop <id>', 'Hentikan tugas background'],
+  ['/job stop <id>', 'Hentikan tugas background (SIGTERM, lalu SIGKILL grup bila diabaikan; ditunggu sampai mati)'],
   ['/undo', 'Pulihkan perubahan file terakhir (write/edit)'],
   ['/copy', 'Salin jawaban terakhir ke clipboard'],
   ['/clear', 'Bersihkan sesi'],
@@ -162,6 +163,7 @@ function getMcp(ctx) {
 }
 
 // Command/rule project yang belum dipercaya (prompt pihak ketiga yang
+// Item project yang belum dipercaya (prompt pihak ketiga yang
 // belum diizinkan user) — tidak aktif sampai /trust.
 function untrustedProjectItems(cwd) {
   const items = [];
@@ -180,13 +182,19 @@ function untrustedProjectItems(cwd) {
   for (const m of mcpLib.discoverMcp({ cwd }).servers) {
     if (m.source === 'project' && !m.trusted) items.push({ kind: 'mcp', item: m });
   }
+  for (const sk of skillsLib.discoverSkills({ cwd }).untrusted || []) {
+    items.push({ kind: 'skills', item: sk });
+  }
+  for (const ins of trustLib.discoverProjectInstructions(cwd)) {
+    if (!ins.trusted && !ins.rejected) items.push({ kind: 'instruksi', item: ins });
+  }
   return items;
 }
 function untrustedNotice(cwd) {
   const items = untrustedProjectItems(cwd);
   if (!items.length) return null;
   const names = items.map(({ kind, item }) => `${kind}/${item.name}`).join(', ');
-  return `[trust] ${items.length} command/rule/agent/hook/server MCP project belum dipercaya dan tidak aktif: ${names} — izinkan dengan /trust <nama> (detail /commands, /rules, /agents, /hooks, /mcp).`;
+  return `[trust] ${items.length} command/rule/agent/hook/skill/instruksi/server MCP project belum dipercaya dan tidak aktif: ${names} — baca dulu isinya, lalu izinkan dengan /trust <nama> atau /trust semua (detail /commands, /rules, /agents, /hooks, /skills, /mcp).`;
 }
 
 // Catatan jujur saat custom command jalan: model/mode giliran itu dan
@@ -195,10 +203,30 @@ function commandMetaNote(meta) {
   if (!meta) return null;
   const parts = [`[command /${meta.name} · ${meta.source}`];
   if (meta.mode) parts.push(`mode=${meta.mode} (giliran ini)`);
+  if (meta.modeNote) parts.push(meta.modeNote);
   if (meta.model) parts.push(`model=${meta.model} (giliran ini)`);
   if (meta.agent) parts.push(`agent=${meta.agent} (delegasi subagent)`);
   return parts.join(' · ') + ']';
 }
+
+// Auto per kategori bash untuk prompt [a] di /bg + goal-check: sama
+// seperti tool bash di lib/agent — [a] hanya menyalakan kategori bash,
+// bukan semua tool. gate.auto boolean lama tetap berarti semua kategori.
+function autoCategory(gate, category) {
+  if (!gate) return false;
+  if (gate.auto) return true;
+  const cats = gate.autoCats;
+  if (cats instanceof Set) return cats.has(category);
+  if (cats && typeof cats === 'object') return !!cats[category];
+  return false;
+}
+function enableAutoCategory(gate, category) {
+  if (gate.autoCats instanceof Set) gate.autoCats.add(category);
+  else if (gate.autoCats && typeof gate.autoCats === 'object') gate.autoCats[category] = true;
+  else gate.autoCats = new Set([category]);
+}
+function autoBash(gate) { return autoCategory(gate, 'bash'); }
+function enableAutoBash(gate) { enableAutoCategory(gate, 'bash'); }
 
 // Validasi target delegasi custom command agent: (v0.27.0) sebelum
 // giliran jalan. Return { agent } bila boleh jalan, atau { error }
@@ -519,6 +547,12 @@ async function cmdSkill(args) {
     const result = skillsLib.discoverSkills({ cwd });
     const skill = skillsLib.findSkill(result, name);
     if (!skill) {
+      const untrusted = (result.untrusted || []).find(s => s.name.toLowerCase() === String(name).toLowerCase());
+      if (untrusted) {
+        console.error(`[skill ${untrusted.name}] skill project belum dipercaya — tidak ditampilkan. Baca ${untrusted.path}, lalu izinkan lewat REPL: /trust skills/${untrusted.name}.`);
+        process.exitCode = 1;
+        return;
+      }
       const saran = skillsLib.suggestSkills(result, name);
       console.error(`Skill tidak ditemukan: ${name}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''}`);
       process.exitCode = 1;
@@ -835,7 +869,7 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   // Custom command (v0.26.0): keya run "/nama argumen" menjalankan
   // template .keya/commands. Non-interaktif tidak bisa meminta trust:
   // command project yang belum dipercaya ditolak jujur, tidak jalan
-  // diam-diam. Flag --plan/--yolo eksplisit menang atas mode frontmatter.
+  // diam-diam. Mode frontmatter hanya menurunkan izin mode sesi.
   let promptText = prompt;
   let commandMeta = null;
   const slashMatch = prompt.match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
@@ -869,10 +903,16 @@ async function cmdRun(prompt, cfg, flags, cwd) {
         }
       }
       promptText = commandsLib.expandCommand(custom, slashMatch[2] || '');
-      commandMeta = { name: custom.name, source: custom.source, model: custom.model, mode: custom.mode, agent: custom.agent };
+      // Mode command hanya menurunkan izin relatif mode sesi (flag
+      // --plan/--yolo menentukan mode sesi; command tidak menaikkan).
+      const modeRes = commandsLib.resolveCommandMode(gate.mode, custom.mode);
+      commandMeta = {
+        name: custom.name, source: custom.source, model: custom.model,
+        mode: custom.mode ? modeRes.mode : null, modeNote: modeRes.note, agent: custom.agent,
+      };
       if (custom.model && !custom.agent) cfg.model = custom.model;
-      if (custom.mode && !flags.plan && !flags.yolo) gate.mode = custom.mode;
-      const note = commandMetaNote(custom);
+      if (custom.mode) gate.mode = modeRes.mode;
+      const note = commandMetaNote(commandMeta);
       if (note) console.error(note);
     }
   }
@@ -901,8 +941,8 @@ async function cmdRun(prompt, cfg, flags, cwd) {
     if (e.name === 'AbortError') console.error('\n[dibatalkan]');
     else { console.error('Error: ' + e.message); process.exitCode = 1; }
   } finally {
-    const n = jobs.killAll();
-    if (n) console.error(`[${n} tugas background dihentikan saat keya keluar]`);
+    const r = await stopJobsForExit(jobs);
+    if (r) console.error(jobsExitNote(r));
   }
 }
 
@@ -1124,6 +1164,10 @@ function loadManualSkill(ctx, name) {
   const result = skillsLib.discoverSkills({ cwd: ctx.cwd });
   const skill = skillsLib.findSkill(result, name);
   if (!skill) {
+    const untrusted = (result.untrusted || []).find(s => s.name.toLowerCase() === String(name).toLowerCase());
+    if (untrusted) {
+      return `[skill ${untrusted.name}] skill project belum dipercaya — tidak dimuat. Baca ${untrusted.path}, lalu izinkan dengan /trust skills/${untrusted.name}.`;
+    }
     const saran = skillsLib.suggestSkills(result, name);
     const names = result.skills.map(s => s.name);
     return `Skill tidak ditemukan: ${name}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''}${names.length ? '\nYang tersedia: ' + names.join(', ') : '\n(belum ada skill terpasang — keya skill add <folder|url-git>)'}`;
@@ -1144,18 +1188,29 @@ function loadManualSkill(ctx, name) {
 }
 
 // Selesaikan input saat picker aktif (nomor / nama langsung / q).
+// Audit fase 3a temuan 8: jawaban invalid dibatasi 3x — sesudah itu
+// picker dilepas supaya chat biasa tidak ditelan picker basi selamanya.
+// (Slash apa pun juga membersihkan picker: lihat processSlash.)
 async function resolvePicker(ctx, raw) {
   const p = ctx.picker;
   if (!p) return null;
   const s = String(raw).trim();
   if (s.toLowerCase() === 'q') { ctx.picker = null; return '[picker dibatalkan]'; }
+  const invalid = (msg) => {
+    p.invalidAttempts = (p.invalidAttempts || 0) + 1;
+    if (p.invalidAttempts >= 3) {
+      ctx.picker = null;
+      return msg + '\n[picker dilepas setelah 3 jawaban tidak valid — baris berikutnya jadi chat biasa]';
+    }
+    return msg + ` (jawaban tidak valid ${p.invalidAttempts}/3)`;
+  };
   let item = null;
   if (/^\d+$/.test(s)) {
     item = p.items[parseInt(s, 10) - 1];
-    if (!item) return 'Nomor di luar daftar — coba lagi, atau q untuk batal.';
+    if (!item) return invalid('Nomor di luar daftar — coba lagi, atau q untuk batal.');
   } else item = s;
   if (p.type === 'session') {
-    if (!/^\d+$/.test(s) || !item || typeof item !== 'object') return 'Ketik nomor sesi dari daftar, atau q untuk batal.';
+    if (!/^\d+$/.test(s) || !item || typeof item !== 'object') return invalid('Ketik nomor sesi dari daftar, atau q untuk batal.');
     const cur = ctx.getMessages().filter(m => m.role !== 'system').length;
     if (cur > 0) {
       ctx.picker = { type: 'confirm-resume', item };
@@ -1183,18 +1238,18 @@ async function resolvePicker(ctx, raw) {
     }
     if (!p.items.includes(item)) {
       const saran = modelSuggestions(item, p.items.filter(x => x !== FETCH_SENTINEL));
-      return `Model tidak ditemukan: ${item}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''} — ketik nomor/nama dari daftar, atau q untuk batal.`;
+      return invalid(`Model tidak ditemukan: ${item}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''} — ketik nomor/nama dari daftar, atau q untuk batal.`);
     }
     ctx.picker = null; return applyModel(ctx, item).output;
   }
   if (p.type === 'provider') {
     const out = switchProvider(ctx, item);
-    if (!out) return 'Provider tidak ditemukan: ' + item + ' — coba lagi, atau q untuk batal.';
+    if (!out) return invalid('Provider tidak ditemukan: ' + item + ' — coba lagi, atau q untuk batal.');
     ctx.picker = null;
     return out;
   }
   if (p.type === 'theme') {
-    if (!ui.THEMES.includes(item)) return 'Tema tidak dikenal: ' + item + ' — coba lagi, atau q untuk batal.';
+    if (!ui.THEMES.includes(item)) return invalid('Tema tidak dikenal: ' + item + ' — coba lagi, atau q untuk batal.');
     ctx.picker = null;
     return applyTheme(item, ctx);
   }
@@ -1211,12 +1266,67 @@ function snapshotPathsSafe(cwd, targets, opts) {
   catch (e) { return { manifest: null, notes: [e.message] }; }
 }
 
+// Teks hasil rollback (audit fase 3a temuan 10): daftar file yang
+// berubah dari keadaan sebelum rollback, hasil per file, ringkasan
+// gagal, dan snapshot pengaman + cara membatalkan rollback ini.
+function rollbackResultText(r) {
+  if (r.error) return '[rollback] ' + r.error;
+  const lines = [`[rollback ${r.manifest.id}]`];
+  const planLines = checkpointLib.formatRollbackPlan(r.plan);
+  if (r.plan && r.plan.changes.length) {
+    lines.push('File yang berubah dari keadaan sebelum rollback:');
+    lines.push(...planLines);
+  } else if (planLines.length) {
+    lines.push(...planLines);
+  }
+  lines.push(...r.actions);
+  if (r.failed && r.failed.length) {
+    lines.push(`⚠ ${r.failed.length} file gagal di-rollback (${r.failed.map(f => f.path).join(', ')}) — file lain di atas sudah berubah.`);
+  }
+  if (r.safety) {
+    lines.push(`[snapshot pengaman ${r.safety.id} · ${r.safety.name}] keadaan sebelum rollback tersimpan — batalkan rollback ini dengan /rollback ${r.safety.id}`);
+  } else if (!r.plan || !r.plan.changes.length) {
+    lines.push('[rollback] tidak ada file yang berubah — snapshot pengaman tidak dibuat.');
+  }
+  return lines.join('\n');
+}
+
+// Hentikan semua job background dan TUNGGU sampai benar-benar mati
+// sebelum keya exit (temuan 11: job abaikan SIGTERM tidak boleh jadi
+// orphan). Return { before, stopped, pending } atau null bila tidak
+// ada yang jalan. pending > 0 = masih hidup sesudah SIGTERM+SIGKILL.
+async function stopJobsForExit(jobs) {
+  if (!jobs) return null;
+  const before = jobs.running().length;
+  if (!before) return null;
+  const stopped = await jobs.killAll();
+  return { before, stopped, pending: before - stopped };
+}
+function jobsExitNote(r) {
+  if (!r) return '';
+  return r.pending > 0
+    ? `[${r.stopped} tugas background dihentikan saat keya keluar; ${r.pending} belum mati sesudah SIGTERM+SIGKILL]`
+    : `[${r.stopped} tugas background dihentikan saat keya keluar]`;
+}
+
+// Prompt konfirmasi rollback mode ask: daftar perubahan eksplisit,
+// sekali tanya untuk semuanya.
+function rollbackAskText(plan) {
+  const m = plan.manifest;
+  return `rollback: balikkan file ke checkpoint ${m.id}${m.name ? ' (' + m.name + ')' : ''}? Yang akan berubah:\n`
+    + checkpointLib.formatRollbackPlan(plan).join('\n')
+    + '\nKeadaan sekarang di-snapshot dulu sebagai pengaman sebelum rollback jalan.';
+}
+
 // /trust (v0.26.0, diperluas v0.27.0): izin eksplisit untuk
-// command/rule/agent/hook project. Tanpa argumen = daftar yang belum
-// dipercaya. Argumen: nama, commands/<nama>, rules/<nama>,
-// agents/<nama>, hooks, atau "semua". Mengetik perintah ini adalah
+// command/rule/agent/hook/skill/instruksi project. Tanpa argumen =
+// daftar yang belum dipercaya. Argumen: nama, commands/<nama>,
+// rules/<nama>, agents/<nama>, hooks, skills/<nama>,
+// instruksi/AGENTS.md (alias AGENTS.md / agents-md), atau "semua".
+// Mengetik perintah ini adalah
 // izinnya — hash isi file saat ini dicatat; isi berubah = trust lagi.
 function processTrust(arg, cwd) {
+  const skillResult = skillsLib.discoverSkills({ cwd });
   const all = [
     ...commandsLib.discoverCommands({ cwd, builtinNames: BUILTIN_SLASH }).commands
       .filter(c => c.source === 'project' && !c.conflict).map(item => ({ kind: 'commands', item })),
@@ -1228,18 +1338,23 @@ function processTrust(arg, cwd) {
       .filter(f => f.source === 'project' && f.count > 0).map(item => ({ kind: 'hooks', item })),
     ...mcpLib.discoverMcp({ cwd }).servers
       .filter(m => m.source === 'project').map(item => ({ kind: 'mcp', item })),
+    ...skillResult.skills
+      .filter(sk => sk.source === 'project').map(item => ({ kind: 'skills', item })),
+    ...(skillResult.untrusted || []).map(item => ({ kind: 'skills', item })),
+    ...trustLib.discoverProjectInstructions(cwd)
+      .filter(ins => !ins.rejected).map(item => ({ kind: 'instruksi', item })),
   ];
   const pending = all.filter(({ item }) => !item.trusted);
   if (!arg) {
     if (!pending.length) {
-      return '[trust] tidak ada command/rule/agent/hook/server MCP project yang menunggu izin. Yang global di ~/.keya milikmu sendiri, tidak perlu trust.';
+      return '[trust] tidak ada command/rule/agent/hook/skill/instruksi/server MCP project yang menunggu izin. Yang global di ~/.keya milikmu sendiri, tidak perlu trust.';
     }
-    const lines = ['Command/rule/agent/hook/server MCP project yang belum dipercaya (belum aktif):'];
+    const lines = ['Command/rule/agent/hook/skill/instruksi/server MCP project yang belum dipercaya (belum aktif):'];
     for (const { kind, item } of pending) {
       lines.push(`  ${kind}/${item.name} — ${item.path}`);
       if (item.description) lines.push('      ' + item.description);
     }
-    lines.push('Baca dulu isinya, lalu izinkan: /trust <nama> · /trust commands/<nama> · /trust rules/<nama> · /trust agents/<nama> · /trust hooks · /trust mcp/<nama> · /trust semua');
+    lines.push('Baca dulu isinya, lalu izinkan: /trust <nama> · /trust commands/<nama> · /trust rules/<nama> · /trust agents/<nama> · /trust hooks · /trust skills/<nama> · /trust instruksi/AGENTS.md (alias /trust AGENTS.md, /trust agents-md) · /trust mcp/<nama> · /trust semua');
     return lines.join('\n');
   }
   const record = ({ kind, item }) => {
@@ -1252,12 +1367,16 @@ function processTrust(arg, cwd) {
     if (!pending.length) return '[trust] tidak ada yang menunggu izin.';
     return pending.map(record).join('\n') + '\nBerlaku mulai pemakaian berikut; isi file berubah = trust lagi.';
   }
-  const wanted = arg.replace(/^\.keya\//, '').replace(/\.md$/, '');
+  const rawWanted = arg.replace(/^\.keya\//, '');
+  const alias = { 'agents-md': 'instruksi/AGENTS.md', 'keya-md': 'instruksi/KEYA.md' }[rawWanted.toLowerCase()];
+  const wanted = (alias || rawWanted).replace(/\.md$/, '');
   const matches = all.filter(({ kind, item }) =>
-    wanted === item.name || wanted === `${kind}/${item.name}` ||
-    wanted === `${kind.slice(0, -1)}/${item.name}` || item.path.endsWith('/' + wanted + '.md'));
+    wanted === item.name.replace(/\.md$/, '') || wanted === `${kind}/${item.name}` ||
+    wanted === `${kind}/${item.name.replace(/\.md$/, '')}` ||
+    wanted === `${kind.slice(0, -1)}/${item.name}` || item.path.endsWith('/' + rawWanted) ||
+    item.path.endsWith('/' + wanted + '.md'));
   if (!matches.length) {
-    return `[trust] tidak ditemukan: ${arg} — daftarnya di /trust, /commands, /rules, /agents, /hooks, /mcp.`;
+    return `[trust] tidak ditemukan: ${arg} — daftarnya di /trust, /commands, /rules, /agents, /hooks, /skills, /mcp.`;
   }
   if (matches.length > 1) {
     return `[trust] nama "${arg}" ambigu (${matches.map(m => m.kind + '/' + m.item.name).join(', ')}) — sebut lengkap: /trust ${matches[0].kind}/${matches[0].item.name}`;
@@ -1284,13 +1403,13 @@ async function executeGoal(ctx, spec, io) {
       io.log('[goal] ditolak: mode PLAN read-only, perintah --check tidak boleh jalan. Lepas --check atau ganti mode dengan /build.');
       return;
     }
-    if (gate.mode === 'ask' && !gate.auto) {
+    if (gate.mode === 'ask' && !autoBash(gate)) {
       if (!gate.interactive || !gate.ask || !ctx.isTTY) {
         io.log(`[goal] check "${spec.check}" butuh izin bash — di mode non-interaktif jalankan dengan --yolo. Goal tidak dijalankan.`);
         return;
       }
-      const ans = await gate.ask(`bash (goal check, dijalankan tiap iterasi): ${spec.check}`);
-      if (ans === 'a') gate.auto = true;
+      const ans = await gate.ask(`bash (goal check, dijalankan tiap iterasi): ${spec.check}\n— [a] auto untuk kategori: bash`);
+      if (ans === 'a') enableAutoBash(gate);
       else if (ans !== 'y') { io.log('[goal dibatalkan — check tidak diizinkan]'); return; }
     }
   }
@@ -1371,7 +1490,11 @@ async function processSlash(input, ctx) {
   const cmd = parsed ? parsed[1] : '';
   const rawArgs = parsed && parsed[2] ? parsed[2] : '';
   const args = rawArgs ? rawArgs.split(/\s+/) : [];
-  if (!['model', 'models', 'provider', 'theme'].includes(cmd)) ctx.picker = null;
+  // Audit fase 3a temuan 8: slash APA PUN membersihkan picker basi dulu
+  // (termasuk slash berargumen seperti /theme mono yang dulu
+  // meninggalkan picker theme aktif menelan chat berikutnya).
+  // Cabang yang membuka picker memasangnya lagi di bawah.
+  ctx.picker = null;
   if (cmd === 'exit' || cmd === 'quit') return { handled: true, exit: true, output: '' };
   if (cmd === 'help') {
     let out = slashHelpText();
@@ -1450,6 +1573,7 @@ async function processSlash(input, ctx) {
     ctx.picker = { type: 'skill', items: result.skills.map(s => s.name) };
     const lines = ['Pilih skill untuk dimuat — ketik nomor, nama langsung, atau q untuk batal:'];
     result.skills.forEach((s, i) => lines.push(`  ${i + 1}. ${s.name} [${s.source}] — ${s.description ? s.description.slice(0, 80) : '(tanpa deskripsi)'}`));
+    for (const line of skillsLib.formatUntrustedSkills(result)) lines.push('  ' + line);
     if (result.problems.length) {
       lines.push('Bermasalah (dilewati):');
       for (const p of result.problems) lines.push(`  ⚠ ${p.name} [${p.source}]: ${p.reason}`);
@@ -1531,6 +1655,19 @@ async function processSlash(input, ctx) {
   }
   if (cmd === 'checkpoint') {
     if (args[0] === 'hapus') {
+      // Audit fase 3a temuan 9: argumen wajib — tanpa argumen dulu
+      // menghapus checkpoint terakhir diam-diam. Sekarang tampilkan
+      // cara pakai + daftar singkat, tidak menghapus apa pun.
+      if (!args[1]) {
+        const list = checkpointLib.listCheckpoints();
+        const lines = ['Pakai: /checkpoint hapus <nomor|id> — argumen wajib, tanpa argumen tidak ada yang dihapus.'];
+        if (list.length) {
+          lines.push('Checkpoint tersimpan (terbaru di bawah):');
+          list.slice(-5).forEach((m, i) => lines.push('  ' + checkpointLib.fmtCheckpoint(m, list.length - Math.min(5, list.length) + i + 1)));
+          if (list.length > 5) lines.push(`  …dan ${list.length - 5} lebih lama — daftar penuh: /checkpoints`);
+        } else lines.push('Belum ada checkpoint tersimpan.');
+        return { handled: true, output: lines.join('\n') };
+      }
       const m = checkpointLib.deleteCheckpoint(args[1]);
       return { handled: true, output: m ? `[checkpoint ${m.id} dihapus]` : '[checkpoint] tidak ditemukan — lihat /checkpoints' };
     }
@@ -1559,16 +1696,20 @@ async function processSlash(input, ctx) {
     return { handled: true, output: 'Checkpoint tersimpan (retensi maks 20):\n' + list.map((m, i) => '  ' + checkpointLib.fmtCheckpoint(m, i + 1)).join('\n') + '\nBalikkan: /rollback <nomor|id> · hapus: /checkpoint hapus <nomor|id>' };
   }
   if (cmd === 'rollback') {
+    // Tanpa argumen = checkpoint terakhir (memang desainnya; beda
+    // dengan /checkpoint hapus yang wajib argumen — temuan 9).
     if (gate.mode === 'plan') return { handled: true, output: '[rollback] ditolak: mode PLAN read-only.' };
-    const target = checkpointLib.findCheckpoint(args[0]);
-    if (!target) return { handled: true, output: '[rollback] checkpoint tidak ditemukan — lihat /checkpoints' };
-    if (gate.mode === 'ask' && gate.interactive && gate.ask) {
-      const ans = await gate.ask(`rollback: balikkan ${target.files.length} file ke checkpoint ${target.id}${target.name ? ' (' + target.name + ')' : ''}? File yang dibuat sesudah checkpoint akan dihapus.`);
-      if (ans !== 'y' && ans !== 'a') return { handled: true, output: '[rollback dibatalkan]' };
+    const plan = checkpointLib.planRollback(cwd, args[0]);
+    if (plan.error) return { handled: true, output: '[rollback] ' + plan.error };
+    // Temuan 10: mode ask konfirmasi sekali dengan daftar file yang
+    // akan ditimpa/dihapus/dibuat ulang. Yolo/pipa tetap jalan, tapi
+    // daftar + snapshot pengaman tetap tampil di output.
+    if (plan.changes.length && gate.mode === 'ask' && gate.interactive && gate.ask) {
+      const ans = await gate.ask(rollbackAskText(plan));
+      if (ans !== 'y' && ans !== 'a') return { handled: true, output: '[rollback dibatalkan — tidak ada file diubah]' };
     }
-    const r = checkpointLib.rollbackCheckpoint(cwd, target.id);
-    if (r.error) return { handled: true, output: '[rollback] ' + r.error };
-    return { handled: true, output: `[rollback ${r.manifest.id}]\n` + r.actions.join('\n') };
+    const r = checkpointLib.rollbackCheckpoint(cwd, plan.manifest.id);
+    return { handled: true, output: rollbackResultText(r) };
   }
   if (cmd === 'cost') {
     return { handled: true, output: costLib.formatCost(ctx.sessionStats) };
@@ -1578,10 +1719,10 @@ async function processSlash(input, ctx) {
     if (!command) return { handled: true, output: 'Pakai: /bg <perintah>' };
     if (gate.mode === 'plan') return { handled: true, output: '[bg] ditolak: mode PLAN read-only.' };
     if (!ctx.jobs) return { handled: true, output: '[bg] tugas background tidak tersedia di mode ini.' };
-    if (gate.mode === 'ask' && !gate.auto) {
+    if (gate.mode === 'ask' && !autoBash(gate)) {
       if (!gate.interactive || !gate.ask) return { handled: true, output: '[bg] butuh izin — di mode non-interaktif jalankan dengan --yolo.' };
-      const ans = await gate.ask('bash (background): ' + command);
-      if (ans === 'a') gate.auto = true;
+      const ans = await gate.ask('bash (background): ' + command + '\n— [a] auto untuk kategori: bash');
+      if (ans === 'a') enableAutoBash(gate);
       else if (ans !== 'y') return { handled: true, output: '[bg dibatalkan]' };
     }
     const job = ctx.jobs.start(command, cwd);
@@ -1591,9 +1732,16 @@ async function processSlash(input, ctx) {
   if (cmd === 'job') {
     if (!ctx.jobs) return { handled: true, output: '[job] tugas background tidak tersedia di mode ini.' };
     if (args[0] === 'stop') {
-      const job = ctx.jobs.stop(args[1]);
-      if (!job) return { handled: true, output: '[job] tidak ditemukan — lihat /jobs' };
-      return { handled: true, output: job.status === 'dihentikan' ? `[job #${job.id}] dihentikan.` : `[job #${job.id}] sudah ${job.status}.` };
+      // Temuan 11: tunggu proses benar-benar mati (SIGTERM -> grace
+      // -> SIGKILL grup) sebelum melaporkan dihentikan.
+      const before = ctx.jobs.get(args[1]);
+      if (!before) return { handled: true, output: '[job] tidak ditemukan — lihat /jobs' };
+      if (before.status !== 'jalan' && before.status !== 'menghentikan') {
+        return { handled: true, output: `[job #${before.id}] sudah ${before.status}.` };
+      }
+      const job = await ctx.jobs.stop(args[1]);
+      if (job.status === 'dihentikan') return { handled: true, output: `[job #${job.id}] dihentikan (proses terkonfirmasi mati).` };
+      return { handled: true, output: `[job #${job.id}] belum mati sesudah SIGTERM+SIGKILL ke grup proses — status ${job.status}, cek lagi dengan /jobs.` };
     }
     return { handled: true, output: formatJob(ctx.jobs.get(args[0])) };
   }
@@ -1711,15 +1859,23 @@ async function processSlash(input, ctx) {
     const checkpoint = plan.checkpointId ? checkpointLib.findCheckpoint(plan.checkpointId) : null;
     const lines = [`[rewind] mundur ${n} giliran (giliran ${plan.fromTurn} → ${plan.toTurn}). Token sesi yang sudah terpakai tidak kembali.`];
     let doRollback = false;
+    // Temuan 10: rencana perubahan file disiapkan dulu supaya
+    // konfirmasi/tawaran menyebut file yang ditimpa/dihapus, dan
+    // rollback-nya sendiri membuat snapshot pengaman.
+    const rbPlan = checkpoint ? checkpointLib.planRollback(cwd, checkpoint.id) : null;
     if (checkpoint && filesFlag) {
       doRollback = true;
-      if (gate.mode === 'ask' && gate.interactive && gate.ask && ctx.isTTY) {
-        const ans = await gate.ask(`rollback: balikkan ${checkpoint.files.length} file ke checkpoint ${checkpoint.id}${checkpoint.name ? ' (' + checkpoint.name + ')' : ''}? File yang dibuat sesudah checkpoint akan dihapus.`);
+      if (rbPlan && rbPlan.error) { doRollback = false; lines.push('[rollback] ' + rbPlan.error); }
+      else if (rbPlan && rbPlan.changes.length && gate.mode === 'ask' && gate.interactive && gate.ask && ctx.isTTY) {
+        const ans = await gate.ask(rollbackAskText(rbPlan));
         if (ans !== 'y' && ans !== 'a') { doRollback = false; lines.push('[rollback file dibatalkan — percakapan tetap dimundurkan]'); }
       }
     } else if (checkpoint && gate.mode !== 'plan' && gate.interactive && gate.ask && ctx.isTTY) {
       // Terminal interaktif: tawarkan, jangan rollback diam-diam.
-      const ans = await gate.ask(`rollback file juga ke checkpoint bersesuaian ${checkpoint.id}${checkpoint.name ? ' (' + checkpoint.name + ')' : ''} (${checkpoint.files.length} file)?`);
+      const daftar = rbPlan && !rbPlan.error && rbPlan.changes.length
+        ? ' Yang akan berubah:\n' + checkpointLib.formatRollbackPlan(rbPlan).join('\n')
+        : ` (${checkpoint.files.length} file)`;
+      const ans = await gate.ask(`rollback file juga ke checkpoint bersesuaian ${checkpoint.id}${checkpoint.name ? ' (' + checkpoint.name + ')' : ''}?${daftar}`);
       if (ans === 'y' || ans === 'a') doRollback = true;
       else lines.push(`[file tidak di-rollback] checkpoint bersesuaian ${checkpoint.id} tersedia — rollback kapan pun: /rollback ${checkpoint.id}`);
     } else if (checkpoint) {
@@ -1728,9 +1884,7 @@ async function processSlash(input, ctx) {
       lines.push('[file tidak di-rollback] tidak ada checkpoint bersesuaian untuk giliran ini (checkpoint otomatis hanya untuk giliran edit besar; buat manual dengan /checkpoint sebelum giliran berisiko).');
     }
     if (doRollback && checkpoint) {
-      const r = checkpointLib.rollbackCheckpoint(cwd, checkpoint.id);
-      if (r.error) lines.push('[rollback] ' + r.error);
-      else lines.push(`[rollback ${r.manifest.id}]\n` + r.actions.join('\n'));
+      lines.push(rollbackResultText(checkpointLib.rollbackCheckpoint(cwd, checkpoint.id)));
     }
     ctx.setMessages(plan.messages);
     ctx.snapshots = plan.snapshots;
@@ -1820,9 +1974,9 @@ async function processSlash(input, ctx) {
         if (positional.length !== 1 || positional[0].startsWith('--')) {
           return { handled: true, output: 'Pakai: /worktree rm <nama> [--force] [--branch] — kotor ditolak tanpa --force; branch hanya dihapus dengan --branch.' };
         }
-        if (ctx.isTTY && gate.mode === 'ask' && !gate.auto && gate.ask) {
-          const ans = await gate.ask(`worktree rm: hapus worktree "${positional[0]}"${force ? ' PAKSA (perubahan belum commit hilang)' : ''}${branch ? ' + branch keya/' + positional[0] : ''}?`);
-          if (ans === 'a') gate.auto = true;
+        if (ctx.isTTY && gate.mode === 'ask' && !autoCategory(gate, 'tulis') && gate.ask) {
+          const ans = await gate.ask(`worktree rm: hapus worktree "${positional[0]}"${force ? ' PAKSA (perubahan belum commit hilang)' : ''}${branch ? ' + branch keya/' + positional[0] : ''}?\n— [a] auto untuk kategori: tulis`);
+          if (ans === 'a') enableAutoCategory(gate, 'tulis');
           else if (ans !== 'y') return { handled: true, output: '[worktree rm dibatalkan]' };
         }
         const r = worktreeLib.removeWorktree({ cwd, name: positional[0], force, branch });
@@ -1852,10 +2006,16 @@ async function processSlash(input, ctx) {
       // diam-diam, jangan mengonsumsi baris pipa berikutnya sebagai
       // jawaban izin).
       if (ctx.isTTY && gate.ask) {
+        const preview = commandsLib.templatePreview(custom.body);
         const summary = [
           `trust: command project /${custom.name} belum dipercaya`,
           `file: ${custom.path}`,
           custom.description ? `deskripsi: ${custom.description}` : null,
+          custom.mode
+            ? `mode command: ${custom.mode} (hanya boleh menurunkan izin mode sesi ${gate.mode}; tidak menaikkan)`
+            : `mode command: (mengikuti mode sesi ${gate.mode})`,
+          custom.model ? `model command: ${custom.model}` : null,
+          preview.length ? 'awal isi template:\n' + preview.map(l => '  ' + l).join('\n') : null,
           'Isinya adalah prompt dari project ini. Izinkan command ini? Kepercayaan dicatat per hash isi file; isi berubah = tanya lagi.',
         ].filter(Boolean).join('\n');
         const ans = await gate.ask(summary);
@@ -1874,13 +2034,16 @@ async function processSlash(input, ctx) {
       const resolved = await resolveCommandAgent(custom, cwd, gate, ctx.isTTY);
       if (resolved.error) return { handled: true, output: resolved.error };
     }
+    // Mode command hanya menurunkan izin relatif mode sesi saat ini.
+    const modeRes = commandsLib.resolveCommandMode(gate.mode, custom.mode);
     return {
       handled: true,
       output: '',
       runPrompt: commandsLib.expandCommand(custom, rawArgs),
       commandMeta: {
         name: custom.name, source: custom.source,
-        model: custom.model, mode: custom.mode, agent: custom.agent,
+        model: custom.model, mode: custom.mode ? modeRes.mode : null,
+        modeNote: modeRes.note, agent: custom.agent,
       },
     };
   }
@@ -2048,16 +2211,26 @@ async function repl(cfg, flags, cwd) {
   };
 
   let ctrl = null;
+  let exiting = false; // keluar sedang menunggu job mati (temuan 11)
+  let exitRequested = false; // /exit eksplisit: baris sesudahnya tidak diproses
   let bar = null; // StatusBar (sticky) / LineStatus (Termux) — dibuat setelah animasi startup
   const stopBar = () => { if (bar) { try { bar.stop(); } catch {} } };
-  process.on('SIGINT', () => {
+  process.on('SIGINT', async () => {
     if (ctrl) { ctrl.abort(); if (!boxOn()) console.log('\n[dibatalkan]'); } // mode kotak: separator "berhenti" yang bicara
-    else { stopBar(); pasteMode(false); const n = ctx.jobs ? ctx.jobs.killAll() : 0; if (n) console.log(`\n[${n} tugas background dihentikan saat keya keluar]`); console.log('\nSampai jumpa.'); process.exit(0); }
+    else if (!exiting) {
+      exiting = true;
+      stopBar(); pasteMode(false);
+      const r = await stopJobsForExit(ctx.jobs);
+      if (r) console.log('\n' + jobsExitNote(r));
+      console.log('\nSampai jumpa.');
+      process.exit(0);
+    }
   });
   // Jaring pengaman: proses berakhir lewat jalur mana pun (error fatal,
   // rl.close, exit) -> scroll region WAJIB direset + baris status dibersihkan
   // secara sinkron, terminal tidak boleh tertinggal dalam keadaan sticky.
   process.once('exit', () => {
+    if (ctx.jobs) ctx.jobs.killAllSync(); // jaring terakhir anti-orphan (sinkron)
     if (ttyInput) { try { fs.writeSync(1, '\x1b[?2004l'); } catch {} } // bracketed paste selalu mati saat keluar
     if (bar && bar.active && bar.mode === 'sticky') {
       try { fs.writeSync(1, `\x1b[${bar.rows};1H\x1b[2K\x1b[r`); bar.active = false; } catch {}
@@ -2118,7 +2291,12 @@ async function repl(cfg, flags, cwd) {
   // readline memancarkan \x1b[0J (erase-below) saat menggambar prompt, yang
   // ikut menghapus baris status bar di bawah area scroll. Karena itu bar
   // SELALU digambar ulang tepat sesudah setiap rl.prompt().
-  const showPrompt = () => { unmuteInput(); rl.prompt(true); if (bar && bar.active) bar.draw(); };
+  const showPrompt = () => {
+    if (exiting) return; // EOF//exit: readline sudah tutup, prompt tidak digambar lagi
+    unmuteInput();
+    try { rl.prompt(true); } catch { return; }
+    if (bar && bar.active) bar.draw();
+  };
   // Batas langkah mentok (v0.15.0): tanya lanjut di dalam kotak keya.
   // y = jatah +limit langkah; n/Ctrl+C = berhenti (baris penutup S4).
   const askContinue = ({ limit, signal }) => new Promise(resolve => {
@@ -2248,6 +2426,7 @@ async function repl(cfg, flags, cwd) {
     // adalah pesan biasa, bukan perintah (v0.24.0).
     if (multiline) ctx.picker = null;
     if (!multiline && input.startsWith('/')) {
+      ctx.picker = null; // slash apa pun melepas picker basi (temuan 8)
       // /model, /models, /provider di TTY = menu panah/filter (v0.24.7).
       // Dulu /models hanya mencetak daftar polos tanpa prompt, jadi angka
       // pilihan user bocor jadi pesan chat. Sekarang PromptSession
@@ -2304,6 +2483,7 @@ async function repl(cfg, flags, cwd) {
           else console.log(skillsLib.formatSkillList(result));
           return showPrompt();
         }
+        for (const line of skillsLib.formatUntrustedSkills(result)) console.log(C.dim(line));
         setMenuInput(true);
         rl.pause();
         const session = new PromptSession({ frame: promptFrame('skills') });
@@ -2336,7 +2516,7 @@ async function repl(cfg, flags, cwd) {
       try {
         muteInput(); // slash async (/compact, /model fetch): echo ditahan
         const r = await processSlash(input, ctx);
-        if (r.exit) return rl.close();
+        if (r.exit) { exitRequested = true; return rl.close(); }
         if (r.runPrompt != null) slashRun = r; // custom command: jalan sebagai giliran
         else if (r.runGoal) slashGoal = r.runGoal;
         else if (r.runReview) slashReview = r.runReview;
@@ -2451,10 +2631,21 @@ async function repl(cfg, flags, cwd) {
     showPrompt();
     flushJobNotices();
   }
-  function exitRepl() {
+  async function exitRepl() {
+    if (exiting) return; // jalur SIGINT yang mengurus exit
+    exiting = true;
+    // EOF pipa: baris yang sudah terantre tetap diproses sampai habis
+    // dulu (mis. /job stop yang sekarang menunggu proses mati tidak
+    // boleh memotong /jobs+/exit sesudahnya). /exit eksplisit tidak
+    // menguras antrean. Pertanyaan izin yang menggantung karena EOF
+    // tidak akan terjawab — berhenti menunggu, langsung keluar.
+    while (!exitRequested && (pumping || pendingLines.length)) {
+      if (questionPending) break;
+      await new Promise(r => setTimeout(r, 25));
+    }
     flushHistory(hist); stopBar(); pasteMode(false);
-    const n = ctx.jobs.killAll();
-    if (n) console.log(`[${n} tugas background dihentikan saat keya keluar]`);
+    const r = await stopJobsForExit(ctx.jobs);
+    if (r) console.log(jobsExitNote(r));
     if (ctx.mcp) ctx.mcp.closeAllSync(); // server MCP tidak ditinggal jadi zombie
     process.exit(0);
   }
@@ -2490,9 +2681,13 @@ async function replTui(cfg, flags, cwd) {
     cwd,
     diffStore: ctx,
     getMode: () => gate.mode,
-    onCtrlC: () => {
+    onCtrlC: async () => {
       if (ctrl) { ctrl.abort(); tui.addChat('system', '[dibatalkan]'); }
-      else { if (ctx.jobs) ctx.jobs.killAll(); tui.stop(); process.exit(0); }
+      else if (!exited) {
+        exited = true;
+        await stopJobsForExit(ctx.jobs);
+        tui.stop(); process.exit(0);
+      }
     },
     onExit: () => { exited = true; },
     onLine: async (input) => {
@@ -2503,6 +2698,7 @@ async function replTui(cfg, flags, cwd) {
         return;
       }
       if (multiline) ctx.picker = null;
+      if (!multiline && input.startsWith('/')) ctx.picker = null; // slash melepas picker basi (temuan 8)
       let promptText = input;
       let meta = null;
       if (!multiline && input.startsWith('/')) {
@@ -2635,7 +2831,7 @@ async function replTui(cfg, flags, cwd) {
       const iv = setInterval(() => { if (exited || tui.stopped) { clearInterval(iv); resolve(); } }, 100);
     });
   } finally {
-    if (ctx.jobs) ctx.jobs.killAll();
+    await stopJobsForExit(ctx.jobs);
     tui.stop();
   }
 }

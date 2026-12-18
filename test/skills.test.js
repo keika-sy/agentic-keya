@@ -49,11 +49,17 @@ test('skills: tanpa frontmatter/name/description -> fallback folder + baris pert
 });
 
 // ---------- discovery ----------
-test('skills: discovery global+project, project menang nama sama', () => {
+test('skills: discovery global+project, project terpercaya menang nama sama', () => {
   const g = tmp('keya-sk-g-'); const proj = tmp('keya-sk-p-');
   writeSkill(g, 'satu', { description: 'Versi global' });
   writeSkill(g, 'dua', {});
-  writeSkill(path.join(proj, '.keya', 'skills'), 'satu', { description: 'Versi project' });
+  const projSkill = writeSkill(path.join(proj, '.keya', 'skills'), 'satu', { description: 'Versi project' });
+  // Skill project wajib trust dulu (audit fase 2); sebelum itu global menang.
+  const sebelum = skills.discoverSkills({ cwd: proj, globalDir: g });
+  assert.strictEqual(sebelum.skills.find(x => x.name === 'satu').source, 'global');
+  const trust = require('../lib/trust');
+  const f = path.join(projSkill, 'SKILL.md');
+  trust.recordTrust(f, trust.hashContent(fs.readFileSync(f)), { home: tmpHome });
   const r = skills.discoverSkills({ cwd: proj, globalDir: g });
   assert.deepStrictEqual(r.skills.map(s => s.name), ['dua', 'satu']);
   const satu = r.skills.find(s => s.name === 'satu');
@@ -149,33 +155,82 @@ test('skills: add folder tanpa SKILL.md / nama invalid / terlalu besar ditolak b
   assert.deepStrictEqual(fs.readdirSync(g), [], 'tidak ada sisa setengah terpasang');
 });
 
-// ---------- pasang dari git lokal ----------
-function makeRepo(files) {
-  const repo = tmp('keya-sk-repo-');
+// ---------- pasang dari git https lokal ----------
+// Sumber git hanya https/ssh/git@ (audit fase 2: file:// ditolak), jadi
+// repo uji disajikan lewat https lokal (git http-backend + sertifikat
+// self-signed; GIT_SSL_NO_VERIFY hanya untuk test ini).
+const repoServers = [];
+let repoCert = null;
+async function makeRepo(files) {
+  const root = tmp('keya-sk-repo-');
+  const bare = path.join(root, 'repo.git');
+  execFileSync('git', ['init', '-q', '--bare', bare], { stdio: 'pipe' });
+  const work = path.join(root, 'work');
+  fs.mkdirSync(work);
   for (const [rel, content] of Object.entries(files)) {
-    const full = path.join(repo, rel);
+    const full = path.join(work, rel);
     fs.mkdirSync(path.dirname(full), { recursive: true });
     fs.writeFileSync(full, content);
   }
-  const git = (...a) => execFileSync('git', a, { cwd: repo, stdio: 'pipe' });
+  const git = (...a) => execFileSync('git', a, { cwd: work, stdio: 'pipe' });
   git('init', '-q');
   git('config', 'user.email', 'tes@example.com');
   git('config', 'user.name', 'Tes');
   git('add', '-A');
   git('commit', '-qm', 'skill');
-  return 'file://' + repo;
+  git('push', '-q', bare, 'HEAD:refs/heads/main');
+  execFileSync('git', ['-C', bare, 'symbolic-ref', 'HEAD', 'refs/heads/main'], { stdio: 'pipe' });
+  if (!repoCert) {
+    const certDir = tmp('keya-sk-cert-');
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048',
+      '-keyout', path.join(certDir, 'k.pem'), '-out', path.join(certDir, 'c.pem'),
+      '-days', '1', '-nodes', '-subj', '/CN=127.0.0.1'], { stdio: 'pipe' });
+    repoCert = { key: fs.readFileSync(path.join(certDir, 'k.pem')), cert: fs.readFileSync(path.join(certDir, 'c.pem')) };
+  }
+  const https = require('https');
+  const { spawn: spawnChild } = require('child_process');
+  const srv = https.createServer(repoCert, (req, res) => {
+    const u = new URL(req.url, 'https://127.0.0.1');
+    const child = spawnChild('git', ['http-backend'], {
+      env: {
+        ...process.env, GIT_PROJECT_ROOT: root, GIT_HTTP_EXPORT_ALL: '1',
+        REQUEST_METHOD: req.method, PATH_INFO: u.pathname,
+        QUERY_STRING: u.search.slice(1), CONTENT_TYPE: req.headers['content-type'] || '',
+      },
+    });
+    req.pipe(child.stdin);
+    let head = Buffer.alloc(0); let sent = false;
+    child.stdout.on('data', d => {
+      if (sent) { res.write(d); return; }
+      head = Buffer.concat([head, d]);
+      const i = head.indexOf('\r\n\r\n'); if (i < 0) return;
+      let status = 200; const headers = {};
+      for (const line of head.slice(0, i).toString().split('\r\n')) {
+        const j = line.indexOf(':'); if (j < 0) continue;
+        const k = line.slice(0, j).trim(); const v = line.slice(j + 1).trim();
+        if (k.toLowerCase() === 'status') status = parseInt(v, 10); else headers[k] = v;
+      }
+      res.writeHead(status, headers); sent = true; res.write(head.slice(i + 4));
+    });
+    child.stdout.on('end', () => res.end());
+    child.on('error', e => { res.writeHead(500); res.end(String(e)); });
+  });
+  repoServers.push(srv);
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  process.env.GIT_SSL_NO_VERIFY = '1';
+  return `https://127.0.0.1:${srv.address().port}/repo.git`;
 }
 const skillMd = (name, desc) => `---\nname: ${name}\ndescription: ${desc}\n---\nIsi ${name}.\n`;
 
-test('skills: add git lokal satu skill + banyak skill pilih nama + tanpa pilihan error jelas', async () => {
+test('skills: add git https satu skill + banyak skill pilih nama + tanpa pilihan error jelas', async () => {
   const g = tmp('keya-sk-dest-');
-  const one = makeRepo({ 'SKILL.md': skillMd('dari-git', 'Dari git.') });
+  const one = await makeRepo({ 'SKILL.md': skillMd('dari-git', 'Dari git.') });
   const installed = await skills.installSkill(one, { globalDir: g });
   assert.strictEqual(installed.name, 'dari-git');
   assert.ok(fs.existsSync(path.join(g, 'dari-git', 'SKILL.md')));
   assert.ok(!fs.existsSync(path.join(g, 'dari-git', '.git')));
 
-  const many = makeRepo({
+  const many = await makeRepo({
     'alpha/SKILL.md': skillMd('alpha', 'Alpha.'),
     'beta/SKILL.md': skillMd('beta', 'Beta.'),
   });
@@ -185,12 +240,13 @@ test('skills: add git lokal satu skill + banyak skill pilih nama + tanpa pilihan
   // choose callback (menu panah CLI) juga jalan.
   const chosen = await skills.installSkill(many, { globalDir: g, choose: async (c) => c.find(x => x.name === 'alpha') });
   assert.strictEqual(chosen.name, 'alpha');
+  for (const srv of repoServers.splice(0)) srv.close();
 });
 
 test('skills: clone gagal = error jujur, tidak ada sisa terpasang', async () => {
   const g = tmp('keya-sk-dest-');
   await assert.rejects(
-    () => skills.installSkill('file:///tidak-ada/repo-ini.git', { globalDir: g }),
+    () => skills.installSkill('https://127.0.0.1:9/repo-ini.git', { globalDir: g }),
     /git clone gagal/);
   assert.deepStrictEqual(fs.readdirSync(g), []);
 });

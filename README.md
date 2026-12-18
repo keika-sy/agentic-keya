@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.29.0-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.29.1-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -49,7 +49,7 @@ tepi layar:
                         █▀▄ ██▄  █  █▀█
                         ▀ ▀ ▀▀▀  ▀  ▀ ▀
                         ━━━━━━━━━━━━━━━
-                      Agentic Keya v0.29.0
+                      Agentic Keya v0.29.1
      ╭─────── nama-model · provider · mode=ask · ~ ───────╮
      │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
      ╰────────────────────────────────────────────────────╯
@@ -133,7 +133,11 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   entri, dan tempelan saat giliran berjalan masuk antrean sebagai satu
   pesan. Slash command tetap satu baris — tempelan multi-baris yang
   diawali `/` terkirim sebagai pesan biasa. Berlaku di mode simpel dan
-  dashboard; pipa/non-TTY tidak berubah.
+  dashboard; pipa/non-TTY tidak berubah. Di menu/wizard tempelan dibuang
+  utuh (isinya tidak menjawab pilihan/field berikutnya), dan tempelan
+  tanpa penanda akhir tidak menelan input selamanya: Ctrl+C/Esc selalu
+  jadi jalan keluar, ada batas ukuran 1MB (kelebihan ditandai terpotong
+  secara jujur) dan batas durasi.
 
 ### Agent & tool
 
@@ -159,19 +163,31 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 - **Checkpoint** — `/checkpoint [nama|file…]` men-snapshot file yang
   berubah sesi ini (atau file yang disebut) ke `~/.keya/checkpoints/`;
   `/checkpoints` mendaftar, `/rollback [id]` membalikkan semuanya
-  sekaligus (file yang dibuat sesudah checkpoint dihapus, konfirmasi di
-  mode ask), `/checkpoint hapus <id>` menghapus. Giliran yang mengubah
-  >3 file atau >500 baris otomatis membuat checkpoint keadaan sebelum
+  sekaligus (default checkpoint terakhir; file yang dibuat sesudah
+  checkpoint dihapus — daftar file yang ditimpa/dihapus/dibuat ulang
+  ditampilkan dan dikonfirmasi sekali di mode ask, dan keadaan
+  sekarang otomatis di-snapshot sebagai checkpoint pengaman
+  `rollback-<id>-<jam>` sebelum rollback jalan, jadi edit manual
+  sesudah checkpoint bisa dikembalikan dengan `/rollback <id
+  pengaman>`), `/checkpoint hapus <nomor|id>` menghapus (argumen
+  wajib — tanpa argumen hanya menampilkan cara pakai + daftar).
+  Giliran yang mengubah >3 file atau >500 baris otomatis membuat checkpoint keadaan sebelum
   giliran (`checkpointAuto`, matikan dengan `KEYA_CHECKPOINT_AUTO=0`).
   Retensi maks 20 checkpoint / 50MB.
 - **Tugas background** — `/bg <perintah>` (atau tool `bash` dengan
   `background:true`) menjalankan perintah lama di belakang; keya tetap
   bisa diajak ngobrol. `/jobs` daftar + status + durasi, `/job <id>`
-  output terakhir, `/job stop <id>` menghentikan. Selesai ada
-  pemberitahuan ringkas (+ notifikasi Termux bila aktif) tanpa menyela
+  output terakhir, `/job stop <id>` menghentikan (SIGTERM ke grup
+  proses, eskalasi SIGKILL bila diabaikan, dan ditunggu sampai
+  proses benar-benar mati sebelum status `dihentikan`; keluar dari
+  keya juga menunggu semua job mati, tidak meninggalkan orphan).
+  Selesai ada pemberitahuan ringkas (+ notifikasi Termux bila aktif) tanpa menyela
   ketikan; yang masih jalan dihentikan saat keya keluar. Mode ask tetap
   minta izin, mode plan menolak.
-- Instruksi project dari `AGENTS.md` / `KEYA.md` ikut masuk system prompt.
+- Instruksi project dari `AGENTS.md` / `KEYA.md` masuk system prompt
+  sesudah dipercaya lewat `/trust instruksi/AGENTS.md` (hash isi file,
+  maks 64KB per file) — belum dipercaya tidak dimuat dan diumumkan
+  saat start.
 - **Search internet** — tool `web_search` + `web_fetch` tanpa API key:
   keya bisa mencari info terkini/dokumentasi dan mengambil isi halaman,
   lalu mengutip URL sumbernya (lihat [Search internet](#search-internet)).
@@ -359,7 +375,7 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 
 | Opsi | Fungsi |
 |---|---|
-| `--plan` | Mode read-only (write/edit/bash ditolak) |
+| `--plan` | Mode read-only (write/edit/bash ditolak; web minta izin) |
 | `--yolo` | Lewati semua gate izin (shell penuh — baca peringatan di bawah) |
 | `--dashboard` | Dashboard TUI full-screen |
 | `--model <nama>` | Override model untuk sesi ini |
@@ -391,7 +407,7 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/rules` | Daftar rules + status aktif |
 | `/agents` | Daftar subagent + status trust |
 | `/hooks` | Daftar hook + status trust |
-| `/trust [nama]` | Izinkan command/rule/agent/hook/server MCP project (tanpa nama: yang menunggu izin) |
+| `/trust [nama]` | Izinkan command/rule/agent/hook/skill/instruksi/server MCP project (tanpa nama: yang menunggu izin) |
 | `/<nama> [argumen]` | Custom command dari `.keya/commands/<nama>.md` |
 | `/bg <perintah>` | Jalankan perintah bash di background |
 | `/jobs` · `/job <id>` · `/job stop <id>` | Daftar / output / hentikan tugas background |
@@ -436,7 +452,10 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
 ```
 
 - **Lokasi** — global di `~/.keya/skills/<nama>/SKILL.md`, khusus project
-  di `.keya/skills/<nama>/SKILL.md` (project menang bila nama sama).
+  di `.keya/skills/<nama>/SKILL.md` (project menang bila nama sama,
+  sesudah dipercaya: skill project wajib `/trust skills/<nama>` dulu —
+  sebelum itu tidak masuk indeks, tidak bisa dimuat, dan tidak menimpa
+  skill global bernama sama; statusnya tampil di `/skills`).
   Maks 200 skill terindeks, `SKILL.md` maks 256KB; yang bermasalah
   (terlalu besar, symlink menunjuk keluar folder skills) dilewati dan
   dilaporkan di daftar skill.
@@ -457,6 +476,10 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
   Repo git yang berisi banyak skill (di root atau subfolder satu level)
   akan menawarkan pilihan. Folder `.git`/`node_modules` tidak ikut
   tersalin, total maks 5MB, nama duplikat ditolak kecuali `--force`.
+  Sumber git hanya `https://…`, `ssh://…`, atau `git@host:path` —
+  skema lain (`http://`, `git://`, `file://`, transport helper
+  `ext::…`) dan awalan `-` ditolak sebelum git dipanggil; folder lokal
+  tetap boleh.
 - **Disuruh pasang sendiri** — di dalam sesi kamu juga bisa menyuruh keya
   langsung, misalnya: *"pasang skill dari folder `./skill-baru` lalu
   pakai untuk tugas ini"* atau *"pasang skill dari
@@ -502,7 +525,11 @@ Lalu di REPL: `/review app.js keamanan` — atau sekali jalan:
 - **Frontmatter** (semua opsional) — `description` dan `argument-hint`
   untuk daftar `/commands`; `model` dan `mode` (`ask`/`plan`/`yolo`)
   berlaku untuk giliran command itu saja lalu dipulihkan (mode tidak
-  valid ditolak, tidak diam-diam jalan di mode lain); `agent`
+  valid ditolak, tidak diam-diam jalan di mode lain). Mode command
+  hanya boleh **menurunkan** izin relatif mode sesi saat ini
+  (`plan` < `ask` < `yolo`): command `mode: yolo` di sesi `plan`/`ask`
+  tetap jalan di mode sesi dengan catatan jujur, tidak pernah
+  menaikkan izin; `agent`
   mendelegasikan prompt hasil substitusi ke subagent bernama itu
   (lihat [Subagent & hooks](#subagent--hooks)) — `model` command
   menang atas model definisi agent untuk giliran itu, `mode` diwarisi
@@ -547,14 +574,19 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
 - Isi rule adalah konteks/instruksi kerja, bukan izin tool — gate
   `ask`/`plan`/`yolo` tetap berlaku apa adanya.
 
-### Trust: command, rule, agent, hook & server MCP project
+### Trust: command, rule, agent, hook, skill, instruksi & server MCP project
 
-File di `.keya/` milik project adalah prompt/kode pihak ketiga — repo
-asing bisa menyelipkannya. Karena itu command/rule/agent/hook/server
-MCP **project** tidak aktif sebelum kamu mengizinkannya secara eksplisit:
+File di `.keya/` milik project — plus `AGENTS.md`/`KEYA.md` di root
+project — adalah prompt/kode pihak ketiga: repo asing bisa
+menyelipkannya. Karena itu command/rule/agent/hook/skill/instruksi/
+server MCP **project** tidak aktif sebelum kamu mengizinkannya secara
+eksplisit:
 
 - Saat start, keya menyebut yang belum dipercaya; `/commands`,
-  `/rules`, `/agents`, `/hooks`, dan `/mcp` menandainya.
+  `/rules`, `/agents`, `/hooks`, `/skills`, dan `/mcp` menandainya.
+  `AGENTS.md`/`KEYA.md` yang belum dipercaya tidak masuk system
+  prompt sama sekali (maks 64KB per file sesudah dipercaya, kelebihan
+  dipotong dengan penanda).
 - Di terminal interaktif, menjalankan command/agent project pertama
   kali meminta izin dulu. Di pipa/non-interaktif yang belum dipercaya
   **ditolak** dengan pesan jujur, tidak jalan diam-diam. Hook project
@@ -562,12 +594,13 @@ MCP **project** tidak aktif sebelum kamu mengizinkannya secara eksplisit:
   yang belum dipercaya **tidak di-start** (tool-nya tidak terekspos).
 - Izin eksplisit lewat `/trust <nama>`, `/trust commands/<nama>`,
   `/trust rules/<nama>`, `/trust agents/<nama>`, `/trust hooks`,
-  `/trust mcp/<nama>`, atau `/trust semua` sesudah kamu membaca
-  isinya. Kepercayaan dicatat sebagai **hash isi file** di
-  `~/.keya/trust.json` (mode `0600`): isi berubah = hash beda = tanya
-  lagi. Untuk server MCP hash-nya per entri server, jadi mengubah
-  server lain tidak menggugurkan trust server ini. Symlink yang
-  menunjuk keluar foldernya selalu ditolak.
+  `/trust skills/<nama>`, `/trust instruksi/AGENTS.md` (alias
+  `/trust AGENTS.md` / `/trust agents-md`), `/trust mcp/<nama>`, atau
+  `/trust semua` sesudah kamu membaca isinya. Kepercayaan dicatat
+  sebagai **hash isi file** di `~/.keya/trust.json` (mode `0600`):
+  isi berubah = hash beda = tanya lagi. Untuk server MCP hash-nya per
+  entri server, jadi mengubah server lain tidak menggugurkan trust
+  server ini. Symlink yang menunjuk keluar foldernya selalu ditolak.
 - File global di `~/.keya/` milikmu sendiri, tidak perlu trust.
 
 ## Subagent & hooks
@@ -825,9 +858,16 @@ dependensi tambahan:
 Keya mengutip URL sumber di jawabannya, dan bila pencarian gagal ia
 melaporkan kegagalannya apa adanya — hasil tidak dikarang.
 
-- **Izin** — di mode `ask` setiap panggilan `web_search`/`web_fetch`
-  meminta persetujuanmu dulu (query/URL tampil di prompt izin); mode
-  `plan` boleh (read-only), `yolo` langsung jalan.
+- **Izin** — di mode `ask` dan `plan` setiap panggilan
+  `web_search`/`web_fetch` meminta persetujuanmu dulu (query/URL tampil
+  di prompt izin; web mengakses internet, jadi `plan` tidak bebas);
+  `plan` non-interaktif menolak, `yolo` langsung jalan. Menjawab `a`
+  hanya menyalakan auto untuk kategori web, bukan tool lain.
+- **Anti-SSRF** — alamat privat/lokal/reserved (`127.0.0.1`, `10/8`,
+  `172.16/12`, `192.168/16`, link-local, CGNAT, `localhost`, `*.local`,
+  IPv6 loopback/ULA/link-local/mapped, dan sejenisnya) ditolak sebelum
+  fetch, termasuk hostname yang resolve DNS ke alamat privat dan tujuan
+  redirect (diikuti manual maks 5 hop, tiap hop divalidasi).
 - **Matikan** — `"webSearch": false` di `config.json` atau
   `KEYA_WEB_SEARCH=0`; kedua tool hilang dari daftar dan keya tidak
   lagi mengaku punya akses internet.
@@ -894,7 +934,7 @@ Semua state lokal ada di `~/.keya/`:
 | `~/.keya/checkpoints/` | Snapshot checkpoint (maks 20 / 50MB) |
 | `~/.keya/history` | Riwayat input REPL (maks 500 baris) |
 | `~/.keya/skills/` | Skill global (satu folder per skill, berisi `SKILL.md`) |
-| `.keya/skills/` | Skill khusus project (menang atas global bila nama sama) |
+| `.keya/skills/` | Skill khusus project (menang atas global bila nama sama; wajib `/trust`) |
 | `~/.keya/commands/` | Custom command global (`<nama>.md` = `/<nama>`) |
 | `.keya/commands/` | Custom command project (menang atas global; wajib `/trust`) |
 | `~/.keya/rules/` | Rules global (selalu aktif / path-scoped) |
@@ -903,7 +943,7 @@ Semua state lokal ada di `~/.keya/`:
 | `.keya/agents/` | Definisi subagent project (menang atas global; wajib `/trust`) |
 | `~/.keya/hooks.json` | Hooks global (SessionStart/PreToolUse/PostToolUse/Stop) |
 | `.keya/hooks.json` | Hooks project (wajib `/trust hooks`) |
-| `~/.keya/trust.json` | Hash command/rule/agent/hook project yang sudah dipercaya (mode `0600`) |
+| `~/.keya/trust.json` | Hash command/rule/agent/hook/skill/instruksi project yang sudah dipercaya (mode `0600`) |
 
 Contoh `config.json`:
 
@@ -962,8 +1002,8 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 
 | Mode | Perilaku |
 |---|---|
-| `ask` (default REPL) | `write_file` / `edit_file` / `bash` minta izin dulu: `[y] ya · [n] tidak · [a] auto` |
-| `--plan` | Read-only: write/edit/bash ditolak |
+| `ask` (default REPL) | `write_file` / `edit_file` / `bash` / web minta izin dulu: `[y] ya · [n] tidak · [a] auto` — `a` hanya auto untuk kategori tool itu (web/tulis/bash/install) |
+| `--plan` | Read-only: write/edit/bash ditolak; web minta izin (non-interaktif ditolak) |
 | `--yolo` | Semua tool langsung jalan |
 | `run` non-interaktif | Write/bash ditolak kecuali `--yolo` |
 
@@ -974,8 +1014,12 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
   (maks 200 baris, dengan peringatan jujur bila terpotong).
 - **Config terproteksi** — `~/.keya/config.json` ditulis mode `0600`,
   direktorinya `0700`; API key tidak pernah ditampilkan utuh di mana pun.
-- **Trust project** — command/rule/agent/hook/server MCP di `.keya/` project
-  adalah prompt/kode pihak ketiga: tidak aktif sebelum kamu
+  Config yang JSON-nya valid tapi bukan objek (atau `providers` rusak)
+  ditolak dengan pesan jelas dan tidak pernah ditimpa; field tak dikenal
+  (mis. dari versi lebih baru) dipertahankan saat simpan.
+- **Trust project** — command/rule/agent/hook/skill/server MCP di
+  `.keya/` project plus `AGENTS.md`/`KEYA.md` adalah prompt/kode pihak
+  ketiga: tidak aktif sebelum kamu
   mengizinkannya (`/trust`, tercatat per hash isi file di
   `~/.keya/trust.json`); isi berubah = tanya lagi, pipa/non-interaktif
   menolak yang belum dipercaya, dan symlink keluar folder ditolak.
@@ -1031,7 +1075,7 @@ lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/token)
 lib/review.js          /review read-only git diff (target cross-model, potong diff)
 lib/mcp.js             MCP client stdio (.keya/mcp.json, trust, gate, timeout)
 lib/worktree.js        Git worktree .keya/worktrees + branch keya/<nama>
-lib/trust.js           Kepercayaan command/rule/agent/hook/MCP project per hash
+lib/trust.js           Kepercayaan item project per hash isi + instruksi AGENTS.md/KEYA.md
 lib/context.js         Estimasi konteks per kategori (/context)
 lib/frontmatter.js     Parser frontmatter sederhana (commands + rules + agents)
 lib/md-files.js        Pemindai folder *.md (nama, symlink, batas ukuran)
@@ -1104,6 +1148,21 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.29.1** — perbaikan audit Kritis+Tinggi (14 temuan): abort saat
+  prompt izin tidak lagi mengeksekusi tool; web anti-SSRF (alamat
+  privat/lokal/metadata + redirect ke lokal ditolak) dan **web di mode
+  plan kini minta izin**; `git_status`/`git_diff` kebal config repo
+  asing; mode frontmatter custom command hanya boleh menurunkan izin
+  sesi; **skill project + `AGENTS.md`/`KEYA.md` wajib `/trust` sekali**
+  per hash sebelum aktif; `install_skill` hanya menerima sumber git
+  https/ssh/git@; **`[a] auto` per kategori** (web/tulis/bash/install/
+  mcp), tidak lagi global; picker pipa basi tidak menelan chat;
+  `/checkpoint hapus` wajib argumen; rollback menampilkan konflik +
+  snapshot pengaman dulu; job background yang mengabaikan SIGTERM
+  di-SIGKILL dan ditunggu mati sebelum keya keluar; menu CRLF/paste
+  tidak bocor ke field berikut; paste tak tertutup bisa dibatalkan
+  Ctrl+C/Esc + berbatas; config rusak tidak ditimpa dan field tak
+  dikenal dipertahankan.
 - **v0.29.0** — MCP client stdio (`.keya/mcp.json` +
   `~/.keya/mcp.json`, format `{servers:{nama:{command,args,env,
   timeout}}}`; JSON-RPC newline-delimited, `initialize` +
@@ -1244,7 +1303,7 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
   riwayat; palet per tema, toggle `/syntax` +
   `KEYA_SYNTAX=0`.
 - **v0.19.0** — search internet: tool `web_search` + `web_fetch` tanpa
-  API key (izin ask per panggilan, plan boleh); parser frontmatter skill
+  API key (izin ask per panggilan; sejak perbaikan audit, plan juga minta izin untuk web); parser frontmatter skill
   mendukung block scalar `description: >`/`|`.
 - **v0.18.0** — fitur Skills: discovery global + project, indeks hemat
   token, `load_skill` on-demand, `/skills` menu panah, pasang dari

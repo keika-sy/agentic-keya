@@ -258,7 +258,7 @@ test('jobs: jalan, selesai, output, stop, killAll', async () => {
   assert.match(formatJobs(jm), /#1 \[selesai\]/);
 
   const j3 = jm.start('sleep 30', proj);
-  assert.strictEqual(jm.killAll(), 1);
+  assert.strictEqual(await jm.killAll(), 1); // killAll async: menunggu proses mati (audit fase 3a)
 });
 
 test('/bg + /jobs + /job lewat pipa mode yolo; plan ditolak', async () => {

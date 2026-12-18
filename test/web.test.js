@@ -128,7 +128,9 @@ test('web: web_fetch HTML -> teks bersih, script/style/nav dibuang, entitas terd
       <footer>Kaki halaman</footer></body></html>`);
   });
   try {
-    const page = await web.webFetch(base + '/artikel');
+    // allowPrivate: opsi internal eksplisit untuk server lokal test ini;
+    // default-nya mati dan tidak diekspos ke tool (anti-SSRF).
+    const page = await web.webFetch(base + '/artikel', { allowPrivate: true });
     assert.strictEqual(page.title, 'Judul & Halaman');
     assert.match(page.text, /Heading/);
     assert.match(page.text, /Paragraf <satu> dengan spasi\./);
@@ -146,7 +148,7 @@ test('web: web_fetch potong 12k + penanda, redirect diikuti, skema file ditolak'
     res.end('<html><head><title>Panjang</title></head><body><p>' + 'kata '.repeat(6000) + '</p></body></html>');
   });
   try {
-    const page = await web.webFetch(base + '/lama');
+    const page = await web.webFetch(base + '/lama', { allowPrivate: true });
     assert.match(page.url, /\/baru$/, 'redirect diikuti sampai URL akhir');
     assert.strictEqual(page.text.length, web.FETCH_MAX_CHARS);
     assert.strictEqual(page.truncated, true);
@@ -165,7 +167,7 @@ test('web: execTool web_search/web_fetch + validasi argumen', async () => {
 });
 
 // ---------- izin + toggle ----------
-test('web: izin ask prompt tampil query/URL, plan boleh, yolo langsung, non-interaktif ditolak', async () => {
+test('web: izin ask prompt tampil query/URL, plan minta izin, yolo langsung, non-interaktif ditolak', async () => {
   const cwd = tmp('keya-web-');
   const asked = [];
   const gateAsk = { mode: 'ask', interactive: true, auto: false, ask: async (s) => { asked.push(s); return 'y'; } };
@@ -175,9 +177,11 @@ test('web: izin ask prompt tampil query/URL, plan boleh, yolo langsung, non-inte
   assert.match(asked[1], /web_fetch: ambil halaman https:\/\/example\.com\/x/);
   const gateNo = { mode: 'ask', interactive: true, auto: false, ask: async () => 'n' };
   assert.strictEqual(await checkPermission(gateNo, 'web_search', { query: 'x' }, cwd), 'Ditolak oleh user.');
-  // plan = read-only, web boleh tanpa prompt
-  assert.strictEqual(await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'n' }, 'web_search', { query: 'x' }, cwd), true);
-  assert.strictEqual(await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'n' }, 'web_fetch', { url: 'https://e.com' }, cwd), true);
+  // plan: web mengakses internet, jadi minta izin seperti ask;
+  // non-interaktif ditolak jujur.
+  assert.strictEqual(await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'y' }, 'web_search', { query: 'x' }, cwd), true);
+  assert.strictEqual(await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'n' }, 'web_fetch', { url: 'https://e.com' }, cwd), 'Ditolak oleh user.');
+  assert.match(await checkPermission({ mode: 'plan', interactive: false, ask: async () => 'y' }, 'web_search', { query: 'x' }, cwd), /butuh izin/);
   assert.strictEqual(await checkPermission({ mode: 'yolo', interactive: false }, 'web_search', { query: 'x' }, cwd), true);
   assert.match(await checkPermission({ mode: 'ask', interactive: false }, 'web_search', { query: 'x' }, cwd), /butuh izin/);
   // summarize langsung juga benar
