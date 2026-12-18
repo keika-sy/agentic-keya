@@ -209,7 +209,7 @@ test('S1: body /models menggantung -> timeout menembak, bukan hang', async () =>
     const t0 = Date.now();
     await assert.rejects(fetchModels({ baseURL: base, apiKey: '' }, { timeoutMs: 400 }), /Timeout/);
     assert.ok(Date.now() - t0 < 3000, 'harus selesai karena timeout, bukan menunggu body');
-  } finally { server.closeAllConnections(); server.close(); }
+  } finally { if (server.closeAllConnections) server.closeAllConnections(); server.close(); }
 });
 
 // ---------- S2: regex katastrofik ditolak, grep normal jalan ----------

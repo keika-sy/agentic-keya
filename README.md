@@ -9,7 +9,7 @@
 # Agentic Keya
 
 [![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.29.11-blue?style=flat-square)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.30.0-blue?style=flat-square)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
 
 **[Instalasi](#-instalasi)** · **[Mulai cepat](#-mulai-cepat)** ·
@@ -24,7 +24,7 @@ terminalnya suka resize. Agent yang mengasumsikan monitor lebar cepat
 terasa menyiksa di situ.
 
 Jadi Keya kubangun dengan batas yang jelas: zero dependencies (hanya
-Node.js builtins dan `fetch` bawaan), tampilan kotak per giliran yang
+Node.js builtins saja), tampilan kotak per giliran yang
 sadar lebar layar, dan izin di tangan pengguna untuk setiap aksi yang
 mengubah sesuatu. Providernya bebas, endpoint OpenAI-compatible apa
 pun, tanpa preset bawaan. Endpoint, API key, dan model kamu yang
@@ -34,7 +34,7 @@ menentukan.
 
 | 📱 Betah di Termux | 🔒 Izin di tanganmu | 🪶 Zero dependencies |
 | :---: | :---: | :---: |
-| Kotak per giliran sadar lebar layar, keyboard buka-tutup tidak merusak tampilan. | Setiap aksi yang mengubah sesuatu minta izin; file project langsung aktif secara bawaan, bisa dimatikan atau dibuat ketat di `/trust`. | Hanya Node.js builtins dan `fetch` bawaan. Tidak ada yang perlu diunduh selain paketnya. |
+| Kotak per giliran sadar lebar layar, keyboard buka-tutup tidak merusak tampilan. | Setiap aksi yang mengubah sesuatu minta izin; file project langsung aktif secara bawaan, bisa dimatikan atau dibuat ketat di `/trust`. | Hanya Node.js builtins. Tidak ada yang perlu diunduh selain paketnya. |
 
 </div>
 
@@ -53,7 +53,7 @@ menentukan.
 
 ## 📦 Instalasi
 
-Syaratnya satu: **Node.js ≥ 18** (`node --version`). Di Termux pasang
+Syaratnya satu: **Node.js ≥ 13** (`node --version`). Di Termux pasang
 dulu dengan `pkg install -y nodejs`. Ada dua cara, pilih salah satu.
 
 ### Cara 1 — npm (disarankan)
@@ -181,7 +181,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.29.11, suite test 449 hijau. Keya dipakai harian di Termux dan
+Versi 0.30.0, suite test 452 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk

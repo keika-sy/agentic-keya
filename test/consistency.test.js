@@ -287,14 +287,39 @@ test('README npm beda dari GitHub; npm pack menukar lalu memulihkan', () => {
   }
   const dest = tmp('keya-pack-');
   const before = fs.readFileSync(path.join(salin, 'README.md'), 'utf8');
-  const r = spawnSync('npm', ['pack', '--pack-destination', dest],
+  // --pack-destination baru ada di npm 7; npm bawaan Node 13 pack
+  // di cwd, tarball-nya dipindah sendiri ke dest.
+  const npmVer = spawnSync('npm', ['--version'], { encoding: 'utf8', timeout: 20000 });
+  const npmMajor = parseInt(String(npmVer.stdout || '0').split('.')[0], 10) || 0;
+  const packArgs = npmMajor >= 7 ? ['pack', '--pack-destination', dest] : ['pack'];
+  const r = spawnSync('npm', packArgs,
     { cwd: salin, encoding: 'utf8', timeout: 60000 });
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  if (npmMajor < 7) {
+    const made = fs.readdirSync(salin).find(f => f.endsWith('.tgz'));
+    assert.ok(made, 'tarball terbentuk di cwd (npm lama)');
+    fs.renameSync(path.join(salin, made), path.join(dest, made));
+  }
   const tgz = fs.readdirSync(dest).find(f => f.endsWith('.tgz'));
   assert.ok(tgz, 'tarball terbentuk');
   const isi = spawnSync('tar', ['-xzOf', path.join(dest, tgz), 'package/README.md'],
     { encoding: 'utf8', timeout: 20000 });
-  assert.strictEqual(isi.stdout, npmReadme, 'README di tarball = versi npm');
+  if (npmMajor >= 7) {
+    assert.strictEqual(isi.stdout, npmReadme, 'README di tarball = versi npm');
+  } else {
+    // npm 6 (bawaan Node 13) tidak menjalankan prepack saat pack;
+    // tarball dari registry tetap versi npm karena diterbitkan
+    // dengan npm modern. Di sini mekanisme tukarnya dibuktikan
+    // langsung lewat script-nya.
+    const swap = spawnSync(process.execPath, ['scripts/pack-readme.js', 'swap'],
+      { cwd: salin, encoding: 'utf8', timeout: 20000 });
+    assert.strictEqual(swap.status, 0, swap.stdout + swap.stderr);
+    assert.strictEqual(fs.readFileSync(path.join(salin, 'README.md'), 'utf8'), npmReadme,
+      'swap manual menghasilkan README npm');
+    const restore = spawnSync(process.execPath, ['scripts/pack-readme.js', 'restore'],
+      { cwd: salin, encoding: 'utf8', timeout: 20000 });
+    assert.strictEqual(restore.status, 0, restore.stdout + restore.stderr);
+  }
   const daftar = spawnSync('tar', ['-tzf', path.join(dest, tgz)],
     { encoding: 'utf8', timeout: 20000 }).stdout;
   // npm selalu menyertakan file README*, jadi README.npm.md ikut

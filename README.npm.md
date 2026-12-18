@@ -8,13 +8,13 @@ layarnya sempit dan keyboard-nya buka-tutup, jadi tampilannya kotak
 per giliran yang sadar lebar layar, bukan dashboard lebar yang
 dipaksakan kecil.
 
-Zero dependencies: hanya Node.js builtins dan `fetch` bawaan.
+Zero dependencies: hanya Node.js builtins.
 Providernya bebas, endpoint OpenAI-compatible apa pun, tanpa preset
 bawaan. Endpoint, API key, dan model kamu yang menentukan.
 
 ## Instalasi
 
-Syaratnya Node.js ≥ 18. Di Termux: `pkg install -y nodejs` dulu.
+Syaratnya Node.js ≥ 13. Di Termux: `pkg install -y nodejs` dulu.
 
 ```sh
 npm install -g agentic-keya

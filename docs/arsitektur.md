@@ -31,6 +31,7 @@ langsung aktif; mode ketat mewajibkan izin per hash.
 
 ```text
 bin/keya.js            CLI + REPL + slash command + picker + subcommand provider
+lib/compat.js          Shim Node 13 (fetch/AbortController/UUID/rmSync bila bawaan tidak ada)
 lib/agent.js           Streaming SSE, loop tool-calling, gate izin, subagent, renderer linear
 lib/tools.js           Definisi + eksekusi tool, ringkasan gate berisi diff
 lib/ui.js              Tema, gradasi, kotak, status bar/line, spinner, animasi

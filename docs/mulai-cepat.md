@@ -9,7 +9,7 @@ yang sama, dan config serta sesi di `~/.keya/` tidak tersentuh update.
 
 ### Prasyarat
 
-- Node.js **≥ 18** (`node --version`). Di Termux:
+- Node.js **≥ 13** (`node --version`). Di Termux:
   `pkg install -y nodejs`.
 - Provider OpenAI-compatible + API key-nya (atau endpoint lokal tanpa key)
 

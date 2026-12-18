@@ -2,6 +2,12 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.30.0** — Node.js 13 sekarang didukung, buat HP lama yang
+  Termux-nya tidak bisa naik dari v13. Sintaks `??` diturunkan dan
+  API yang belum ada di Node 13 (fetch streaming, AbortController,
+  randomUUID, rmSync, decode base64url) diganti shim builtins di
+  `lib/compat.js`; di Node modern jalur bawaannya tidak berubah.
+  Syarat resmi turun dari ≥ 18 ke ≥ 13, `/doctor` ikut melapor.
 - **v0.29.11** — `/models` lintas provider: satu picker berisi model
   semua provider berkelompok per provider, filter menyaring nama
   model dan provider, memilih model provider lain memindah provider

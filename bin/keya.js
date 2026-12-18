@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+const { AbortController, randomUUID } = require('../lib/compat');
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
@@ -35,7 +36,6 @@ const goalLib = require('../lib/goal');
 const reviewLib = require('../lib/review');
 const mcpLib = require('../lib/mcp');
 const worktreeLib = require('../lib/worktree');
-const crypto = require('crypto');
 const highlightLib = require('../lib/highlight');
 const { InputTransformer, NL } = require('../lib/multiline');
 const { PassThrough } = require('stream');
@@ -1000,7 +1000,7 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   try {
     const mcp = mcpLib.createMcpManager({ cwd, version: VERSION });
     process.once('exit', () => { try { mcp.closeAllSync(); } catch {} });
-    const sessionOpts = { cwd, gate, signal: ctrl.signal, jobs, ruleInjected: new Set(), sessionStats, sessionId: crypto.randomUUID(), hookState: {}, mcp };
+    const sessionOpts = { cwd, gate, signal: ctrl.signal, jobs, ruleInjected: new Set(), sessionStats, sessionId: randomUUID(), hookState: {}, mcp };
     if (commandMeta && commandMeta.agent) {
       await runDelegatedTurn(cfg, messages, { ...sessionOpts, agentName: commandMeta.agent, task: text, model: commandMeta.model });
     } else {
@@ -2021,7 +2021,7 @@ async function processSlash(input, ctx) {
     if (!last) return { handled: true, output: '[copy] belum ada jawaban assistant' };
     return { handled: true, output: copyText(last) ? `jawaban terakhir tersalin (${last.length} char)` : 'clipboard tidak tersedia di perangkat ini' };
   }
-  if (cmd === 'clear') { ctx.snapshots = []; ctx.branchMeta = null; ctx.checkpointMarks = []; ctx.goal = null; ctx.goalLabel = null; sessionsLib.resetSessionScopedState(ctx); ctx.ruleInjected = new Set(); ctx.sessionId = crypto.randomUUID(); ctx.hookState = {}; ctx.setMessages([{ role: 'system', content: buildSystemPrompt(cwd, cfg, ctx) }]); ctx.sessionStart = Date.now(); ctx.sessionStats = costLib.newCostStats(); ctx.sessionFile = null; return { handled: true, output: '[sesi dibersihkan]' }; }
+  if (cmd === 'clear') { ctx.snapshots = []; ctx.branchMeta = null; ctx.checkpointMarks = []; ctx.goal = null; ctx.goalLabel = null; sessionsLib.resetSessionScopedState(ctx); ctx.ruleInjected = new Set(); ctx.sessionId = randomUUID(); ctx.hookState = {}; ctx.setMessages([{ role: 'system', content: buildSystemPrompt(cwd, cfg, ctx) }]); ctx.sessionStart = Date.now(); ctx.sessionStats = costLib.newCostStats(); ctx.sessionFile = null; return { handled: true, output: '[sesi dibersihkan]' }; }
   if (cmd === 'plan') { gate.mode = 'plan'; return { handled: true, output: '[mode PLAN — read-only]' }; }
   if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; return { handled: true, output: '[mode BUILD — ' + gate.mode + ']' }; }
   if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; return { handled: true, output: gate.mode === 'yolo' ? '[yolo: yolo — shell penuh, tanpa izin]' : '[yolo: ask]' }; }
@@ -2323,7 +2323,7 @@ async function repl(cfg, flags, cwd) {
     readCache: new Map(), // deteksi baca-ulang read_file satu sesi (v0.15.0)
     skillCache: new Map(), // cache load_skill satu sesi (v0.18.0)
     ruleInjected: new Set(), // rule path-scoped yang sudah disuntikkan sesi ini (v0.26.0)
-    sessionId: crypto.randomUUID(), // identitas sesi untuk payload hook (v0.27.0)
+    sessionId: randomUUID(), // identitas sesi untuk payload hook (v0.27.0)
     hookState: {}, // SessionStart hook sekali per sesi (v0.27.0)
     systemParts: null, // bagian system prompt untuk /context (v0.26.0)
     snapshots: [], branchMeta: null, checkpointMarks: [], // /rewind + /branch (v0.28.0)
@@ -2978,7 +2978,7 @@ async function replTui(cfg, flags, cwd) {
     readCache: new Map(),
     skillCache: new Map(),
     ruleInjected: new Set(),
-    sessionId: crypto.randomUUID(),
+    sessionId: randomUUID(),
     hookState: {},
     systemParts: null,
     snapshots: [], branchMeta: null, checkpointMarks: [],
