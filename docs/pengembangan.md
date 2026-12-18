@@ -17,34 +17,27 @@ Test memakai folder temp dan mock provider lokal; tidak menyentuh
 
 ## Pesan commit
 
-Riwayat commit itu tampil publik, jadi tulis seperti pemilik project
-yang menjelaskan ke dirinya minggu depan: apa yang berubah dan
-kenapa, spesifik, Bahasa Indonesia santai tapi jelas. Panjangnya
-bebas mengikuti besar perubahan — commit kecil ya pendek saja,
-commit besar boleh beberapa kalimat. Tidak perlu menyebut nomor
-versi dan jumlah suite di setiap commit; itu tempatnya changelog.
+Riwayat commit tampil publik, jadi pesannya mengikuti conventional
+commits: `<type>: <deskripsi jelas>` atau `<type>(<scope>): ...`
+bila scope membantu. Type yang dipakai: `feat`, `fix`, `docs`,
+`refactor`, `test`, `chore`, `perf`, `style`. Deskripsi Bahasa
+Indonesia, spesifik menyebut perubahan — bukan judul kasual, bukan
+daftar fitur dipisah titik koma, tanpa nomor versi dan jumlah suite
+(itu tempatnya changelog). Badan commit 2–5 kalimat alasan/dampak
+bila perlu, panjangnya mengikuti besar perubahan.
 
-Yang dihindari: pola templated yang sama terus-menerus, daftar fitur
-dipisah titik koma seperti katalog, kata sifat promosi ("modern",
-"profesional", "lengkap"), dan frasa paralel generik yang bisa
-ditempel ke project apa pun.
-
-Kurang enak:
+Contoh:
 
 ```text
-v0.29.7 — README lima pola referensi modern: demo visual, daftar
-isi, diagram, topics, back-to-top; suite 441
+feat: dukungan Node.js 13 dengan shim fetch
+feat(models): picker lintas provider
+fix(trust): pemberitahuan awal diringkas satu baris
+docs: README landing page dan dokumentasi terpisah
 ```
 
-Lebih enak:
-
-```text
-README dapat demo terminal animasi, tombol kembali ke atas ikut
-
-Demo-nya dari teks renderer asli biar yang dilihat orang sama
-dengan yang jalan di HP.
-```
-
-Commit lama tidak ditulis ulang. Konvensi ini berlaku mulai sekarang.
+Yang dihindari: judul santai yang tidak menjelaskan isi
+("Tombol kembali ke atas kebanyakan"), pola templated
+"vX.Y.Z — daftar fitur; suite N", kata sifat promosi, dan frasa
+generik yang bisa ditempel ke project apa pun.
 
 
