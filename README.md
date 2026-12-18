@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.24.8-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.25.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -46,7 +46,7 @@ tepi layar:
                         █▀▄ ██▄  █  █▀█
                         ▀ ▀ ▀▀▀  ▀  ▀ ▀
                         ━━━━━━━━━━━━━━━
-                      Agentic Keya v0.24.8
+                      Agentic Keya v0.25.0
      ╭─────── nama-model · provider · mode=ask · ~ ───────╮
      │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
      ╰────────────────────────────────────────────────────╯
@@ -144,10 +144,30 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   rentang yang sama tidak dibaca ulang, hasil tool sangat panjang dipotong
   tengahnya, `/compact` meringkas riwayat panjang (dengan backup).
 - **Lampiran `@file`** — token `@path` di prompt menyisipkan isi file
-  (maks 32KB) sebagai konteks.
+  (maks 32KB) sebagai konteks. **Gambar** `@layar.png` (jpg/png/webp/gif,
+  maks 5MB, harus di dalam project) dilampirkan untuk model vision
+  sebagai `image_url`; kotak `You` menampilkan penanda
+  `[gambar: nama · ukuran]`. Gambar hanya dikirim sekali — riwayat dan
+  file sesi menyimpan penanda teks, bukan base64; model yang menolak
+  gambar memberi error jujur dan sesi tetap sehat.
 - **Undo & revert** — setiap write/edit yang disetujui dibackup;
   `/undo` mundur selangkah, `/diff` + `/revert` mengembalikan file ke isi
   sebelum sesi ini, dengan cek konflik hash.
+- **Checkpoint** — `/checkpoint [nama|file…]` men-snapshot file yang
+  berubah sesi ini (atau file yang disebut) ke `~/.keya/checkpoints/`;
+  `/checkpoints` mendaftar, `/rollback [id]` membalikkan semuanya
+  sekaligus (file yang dibuat sesudah checkpoint dihapus, konfirmasi di
+  mode ask), `/checkpoint hapus <id>` menghapus. Giliran yang mengubah
+  >3 file atau >500 baris otomatis membuat checkpoint keadaan sebelum
+  giliran (`checkpointAuto`, matikan dengan `KEYA_CHECKPOINT_AUTO=0`).
+  Retensi maks 20 checkpoint / 50MB.
+- **Tugas background** — `/bg <perintah>` (atau tool `bash` dengan
+  `background:true`) menjalankan perintah lama di belakang; keya tetap
+  bisa diajak ngobrol. `/jobs` daftar + status + durasi, `/job <id>`
+  output terakhir, `/job stop <id>` menghentikan. Selesai ada
+  pemberitahuan ringkas (+ notifikasi Termux bila aktif) tanpa menyela
+  ketikan; yang masih jalan dihentikan saat keya keluar. Mode ask tetap
+  minta izin, mode plan menolak.
 - Instruksi project dari `AGENTS.md` / `KEYA.md` ikut masuk system prompt.
 - **Search internet** — tool `web_search` + `web_fetch` tanpa API key:
   keya bisa mencari info terkini/dokumentasi dan mengambil isi halaman,
@@ -176,6 +196,16 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 
 ### Sesi
 
+- **`/doctor`** (juga `keya doctor`) — cek kesehatan read-only: config
+  terbaca/valid, provider aktif ada, baseURL valid, provider bisa
+  dihubungi + jumlah model, model aktif ada di daftar, apiKey terisi
+  (tidak pernah dicetak), folder skills + jumlahnya, versi Node, folder
+  project bisa ditulis, git tersedia. Offline tampil sebagai peringatan
+  jujur, bukan vonis rusak.
+- **`/cost`** — rincian token sesi per model+provider (request, masuk,
+  keluar, total); usage asli provider bila ada, perkiraan ditandai bila
+  tidak. Persisten per sesi (ikut `/resume`). Tanpa harga uang — tarif
+  tiap model/provider tidak diketahui keya.
 - Sesi tersimpan otomatis, `/resume` memilih sesi lama dari picker.
 - Riwayat input persisten (panah ↑/↓ antar sesi), Tab melengkapi slash
   command, baris yang diketik di tengah giliran diantrekan rapi.
@@ -271,6 +301,7 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `keya skill add <folder\|url-git> [--force]` | Pasang skill ke `~/.keya/skills` |
 | `keya skill remove <nama> [--force]` | Hapus skill global |
 | `keya models` | Daftar model dari provider aktif |
+| `keya doctor` | Cek kesehatan config/provider/skills/lingkungan (read-only) |
 | `keya config` | Tampilkan semua provider (API key ter-mask) |
 | `keya --help` / `keya --version` | Bantuan / versi |
 
@@ -298,6 +329,13 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/syntax [on\|off]` | Syntax highlighting blok kode + diff |
 | `/treediff [on\|off]` | Mini-diff isi baris berubah di tree eksekusi |
 | `/expand [file]` | Diff perubahan terakhir tampil penuh (alias `/full`; hanya sesi ini) |
+| `/doctor` | Cek kesehatan config/provider/skills/Node/git |
+| `/checkpoint [nama\|file…]` | Snapshot file untuk `/rollback` |
+| `/checkpoints` | Daftar checkpoint tersimpan |
+| `/rollback [id]` | Balikkan file ke checkpoint (default terakhir) |
+| `/cost` | Rincian token sesi per model+provider |
+| `/bg <perintah>` | Jalankan perintah bash di background |
+| `/jobs` · `/job <id>` · `/job stop <id>` | Daftar / output / hentikan tugas background |
 | `/undo` | Pulihkan perubahan file terakhir |
 | `/diff` | Daftar file berubah sesi ini |
 | `/revert <nomor\|path>` | Kembalikan file ke isi sebelum sesi ini |
@@ -445,6 +483,7 @@ Semua state lokal ada di `~/.keya/`:
 | `~/.keya/sessions/` | Sesi tersimpan (satu file per sesi) |
 | `~/.keya/backups/` | Backup config dari menu provider |
 | `~/.keya/undo/` | Stack undo write/edit per folder project |
+| `~/.keya/checkpoints/` | Snapshot checkpoint (maks 20 / 50MB) |
 | `~/.keya/history` | Riwayat input REPL (maks 500 baris) |
 | `~/.keya/skills/` | Skill global (satu folder per skill, berisi `SKILL.md`) |
 | `.keya/skills/` | Skill khusus project (menang atas global bila nama sama) |
@@ -468,7 +507,7 @@ Contoh `config.json`:
 Kunci opsional: `theme`, `notify` (boolean), `maxSteps` (1–500),
 `stripReasoning` (boolean), `markdown` (boolean), `syntaxHighlight`
 (boolean), `treeDiff` (boolean), `treeDiffLines` (0–100, default 10;
-0 = mini-diff mati). Config format lama
+0 = mini-diff mati), `checkpointAuto` (boolean, default nyala). Config format lama
 (flat) dimigrasi otomatis dengan backup `.bak`; config rusak menghentikan
 proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 
@@ -491,6 +530,7 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_STRIP_REASONING=0` | Jangan saring blok `<think>` yang bocor ke jawaban |
 | `KEYA_WEB_SEARCH=0` | Matikan tool `web_search`/`web_fetch` |
 | `KEYA_NOTIFY=0\|1` | Paksa notifikasi Termux sesi ini |
+| `KEYA_CHECKPOINT_AUTO=0` | Matikan checkpoint otomatis giliran edit besar |
 | `KEYA_IDLE_TIMEOUT_MS` | Timeout diam provider (default 60000) |
 
 ## Mode izin & keamanan
@@ -604,6 +644,14 @@ Bisa: `/syntax off` di REPL (tersimpan di config) atau `KEYA_SYNTAX=0`.
 Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
+
+- **v0.25.0** — lima fitur baru: `/doctor` + `keya doctor` (cek
+  kesehatan read-only), checkpoint file (`/checkpoint`, `/checkpoints`,
+  `/rollback`, otomatis untuk giliran >3 file/>500 baris), gambar ke
+  model vision lewat `@gambar.png` (maks 5MB, sekali kirim, riwayat
+  bebas base64), `/cost` rincian token per model+provider persisten
+  per sesi, dan tugas background (`/bg`, `/jobs`, `/job stop`, tool
+  `bash` `background:true`).
 
 - **v0.24.8** — pilihan model/provider kini tersimpan permanen:
   memilih lewat picker `/model`/`/models`, `/model <nama>`, atau
