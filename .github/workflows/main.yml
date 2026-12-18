@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+
+  test-node13:
+    name: Node 13
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # setup-node tidak menyediakan Node 13, jadi binary resmi
+      # diunduh langsung dari nodejs.org.
+      - name: Unduh Node.js v13.14.0 resmi
+        run: |
+          curl -fsSL -o /tmp/node13.tar.xz https://nodejs.org/dist/v13.14.0/node-v13.14.0-linux-x64.tar.xz
+          mkdir -p /tmp/node13
+          tar -xJf /tmp/node13.tar.xz -C /tmp/node13 --strip-components=1
+          /tmp/node13/bin/node --version
+      - name: Suite penuh di Node 13
+        run: /tmp/node13/bin/node scripts/test-node13.js
