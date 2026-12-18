@@ -2,7 +2,7 @@
 
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
-[![Versi](https://img.shields.io/badge/versi-0.20.0-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.20.1-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -51,9 +51,9 @@ tepi layar:
 │ │ ✓ diizinkan                                              │ │
 │ ╰──────────────────────────────────────────────────────────╯ │
 │ ├─ ⚙ write_file halo.js ✓ 0.0s                               │
-│ │    └─ +1 −0 baris                                          │
-│ └─ ⚙ bash node halo.js ✓ 0.1s                                │
-│      └─ halo                                                 │
+│ │    ╰─ +1 −0 baris                                          │
+│ ╰─ ⚙ bash node halo.js ✓ 0.1s                                │
+│      ╰─ halo                                                 │
 │ Beres. `halo.js` mencetak **halo** saat dijalankan.          │
 ╰──────────────────────────────────────────────────────────────╯
 ────────────── selesai · 3.2s · 3 langkah · nama-model ───────────────
@@ -71,7 +71,7 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 
 - **Kotak per giliran** — kotak `You` dan satu kotak `keya` per giliran,
   border membulat, wrap sadar lebar terminal dan ANSI.
-- **Tree eksekusi satu pohon** — tool tampil sebagai cabang `├─`/`└─`
+- **Tree eksekusi satu pohon** — tool tampil sebagai cabang `├─`/`╰─`
   dengan anak ringkasan hasil (`+n −n baris`, output terakhir, hitungan
   cocok), bukan baris lepas.
 - **Render markdown penuh** — heading, bold/italic/coret, kode inline,
@@ -516,6 +516,8 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.20.1** — cabang terakhir tree eksekusi memakai sudut membulat
+  `╰─` (sama kayak sudut kotak), menggantikan `└─`.
 - **v0.20.0** — syntax highlighting penuh: tokenizer sendiri 18 bahasa di
   blok kode markdown (simpel + dashboard), preview diff izin berlatar
   merah/hijau gelap, dan riwayat; palet per tema, toggle `/syntax` +

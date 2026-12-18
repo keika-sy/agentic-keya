@@ -6,21 +6,21 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { formatTree, toolChild, diffStat, bashExit } = require('../lib/agent');
 
-test('tree: satu item -> cabang └─ saja', () => {
+test('tree: satu item -> cabang ╰─ saja', () => {
   const lines = formatTree([{ label: '⚙ read_file a.txt', mark: '✓', dur: '0.1s', child: null }]);
-  assert.deepStrictEqual(lines, ['└─ ⚙ read_file a.txt ✓ 0.1s']);
+  assert.deepStrictEqual(lines, ['╰─ ⚙ read_file a.txt ✓ 0.1s']);
 });
 
-test('tree: blok multi-tool -> ├─ ... └─, anak ikut prefix kolom yang benar', () => {
+test('tree: blok multi-tool -> ├─ ... ╰─, anak ikut prefix kolom yang benar', () => {
   const lines = formatTree([
     { label: '⚙ edit_file a.txt', mark: '✓', dur: '0.2s', child: '+2 −1 baris' },
     { label: '⚙ bash echo ok', mark: '✓', dur: '0.0s', child: 'ok' },
   ]);
   assert.deepStrictEqual(lines, [
     '├─ ⚙ edit_file a.txt ✓ 0.2s',
-    '│    └─ +2 −1 baris',
-    '└─ ⚙ bash echo ok ✓ 0.0s',
-    '     └─ ok',
+    '│    ╰─ +2 −1 baris',
+    '╰─ ⚙ bash echo ok ✓ 0.0s',
+    '     ╰─ ok',
   ]);
 });
 
@@ -31,8 +31,8 @@ test('tree: item tanpa mark/dur/child tetap rapi; item gagal pakai ✗', () => {
   ]);
   assert.deepStrictEqual(lines, [
     '├─ ⚙ bash exit 1 ✗',
-    '│    └─ exit 1',
-    '└─ ⚙ read_file b.txt',
+    '│    ╰─ exit 1',
+    '╰─ ⚙ read_file b.txt',
   ]);
 });
 

@@ -135,7 +135,7 @@ test('tree: formatTree lastFinal=false -> semua ├─', () => {
   assert.deepStrictEqual(lines, ['├─ ⚙ a', '├─ ⚙ b']);
 });
 
-test('tree: renderer segiliran 3 langkah -> ├─ ├─ └─, teks sesudah cabang', async () => {
+test('tree: renderer segiliran 3 langkah -> ├─ ├─ ╰─, teks sesudah cabang', async () => {
   const out = { buf: '', isTTY: false, columns: 80, write(s) { this.buf += String(s); } };
   const r = new LinearRenderer(out, null, { box: false });
   r.setStatus('berpikir');
@@ -150,15 +150,15 @@ test('tree: renderer segiliran 3 langkah -> ├─ ├─ └─, teks sesudah c
   r.endResponse();
   await r.usage({}, { provider: 'p', model: 'm' }, {});
   const clean = stripAnsi(out.buf);
-  const branches = clean.split('\n').filter(l => /^[├└]─/.test(l));
+  const branches = clean.split('\n').filter(l => /^[├╰]─/.test(l));
   assert.strictEqual(branches.length, 3, clean);
   assert.match(branches[0], /^├─/);
   assert.match(branches[1], /^├─/);
-  assert.match(branches[2], /^└─/);
-  assert.ok(clean.indexOf('└─') < clean.indexOf('jawaban akhir'), 'cabang terakhir sebelum teks');
+  assert.match(branches[2], /^╰─/);
+  assert.ok(clean.indexOf('╰─') < clean.indexOf('jawaban akhir'), 'cabang terakhir sebelum teks');
 });
 
-test('tree: teks di tengah menutup segmen └─, tool sesudahnya pohon baru', async () => {
+test('tree: teks di tengah menutup segmen ╰─, tool sesudahnya pohon baru', async () => {
   const out = { buf: '', isTTY: false, columns: 80, write(s) { this.buf += String(s); } };
   const r = new LinearRenderer(out, null, { box: false });
   r.beginResponse();
@@ -174,9 +174,9 @@ test('tree: teks di tengah menutup segmen └─, tool sesudahnya pohon baru', a
   r.endResponse();
   await r.usage({}, { provider: 'p', model: 'm' }, {});
   const clean = stripAnsi(out.buf);
-  const iBranch = clean.indexOf('└─');
+  const iBranch = clean.indexOf('╰─');
   const iText = clean.indexOf('Fix 4');
-  const iBash = clean.lastIndexOf('└─');
+  const iBash = clean.lastIndexOf('╰─');
   assert.ok(iBranch >= 0 && iBranch < iText && iText < iBash, clean);
 });
 

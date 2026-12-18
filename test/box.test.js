@@ -32,8 +32,8 @@ test('wrap: ANSI tidak mengacaukan hitungan lebar', () => {
 });
 
 test('wrap: indent awal dipertahankan di baris lanjutan; baris muat apa adanya', () => {
-  assert.deepStrictEqual(ui.wrapStyled('   └─ pendek', 40), ['   └─ pendek']);
-  const lines = ui.wrapStyled('   └─ ' + 'isi '.repeat(15).trim(), 24);
+  assert.deepStrictEqual(ui.wrapStyled('   ╰─ pendek', 40), ['   ╰─ pendek']);
+  const lines = ui.wrapStyled('   ╰─ ' + 'isi '.repeat(15).trim(), 24);
   assert.ok(lines.length > 1);
   for (const l of lines) { assert.ok(l.startsWith('   '), l); assert.ok(ui.visLen(l) <= 24); }
 });
@@ -106,8 +106,8 @@ test('giliran kotak: border atas -> teks -> tree di dalam -> teks -> border bawa
   const idx = (re) => lines.findIndex(l => re.test(l));
   const iTop = idx(/^╭─ keya ─+╮$/);
   const iText1 = idx(/Siap, aku kerjakan\./);
-  const iTree = idx(/└─ ⚙ write_file a\.txt ✓/);
-  const iChild = idx(/└─ \+1 −0 baris/);
+  const iTree = idx(/╰─ ⚙ write_file a\.txt ✓/);
+  const iChild = idx(/╰─ \+1 −0 baris/);
   const iText2 = idx(/Beres, file sudah dibuat\./);
   const iBot = idx(/^╰─+╯$/);
   const iSep = idx(/selesai · 3\.6s · 2 langkah · model-x/);
@@ -116,9 +116,10 @@ test('giliran kotak: border atas -> teks -> tree di dalam -> teks -> border bawa
   }
   assert.ok(iTop < iText1 && iText1 < iTree && iTree < iChild && iChild < iText2 && iText2 < iBot && iBot < iSep, text);
   // Tree benar-benar di dalam kotak: barisnya berbordir kiri-kanan.
-  assert.ok(lines[iTree].startsWith('│ └─'), lines[iTree]);
+  assert.ok(lines[iTree].startsWith('│ ╰─'), lines[iTree]);
   assert.ok(lines[iTree].endsWith('│'), lines[iTree]);
   assert.ok(!text.includes('keya ❯'));
+  assert.ok(text.includes('╰─ ⚙') && !text.includes('└'), text); // cabang terakhir membulat ╰─ (v0.20.1)
   for (const l of lines) assert.ok(ui.visLen(l) <= 60, l);
 });
 
@@ -141,7 +142,7 @@ test('terminal sempit <40: fallback label lama, nol kotak', async () => {
   assert.strictEqual(r.box, false);
   const text = out.text();
   assert.ok(text.includes('keya ❯ Siap, aku kerjakan.'));
-  assert.ok(!/[╭╰]/.test(text));
+  assert.ok(!/╭|╰─+╯/.test(text), text);
 });
 
 test('KEYA_NO_BOX=1: tampilan lama persis, nol kotak', async () => {
@@ -150,7 +151,7 @@ test('KEYA_NO_BOX=1: tampilan lama persis, nol kotak', async () => {
   assert.strictEqual(r.box, false);
   const text = out.text();
   assert.ok(text.includes('keya ❯'));
-  assert.ok(!/[╭╰]/.test(text));
+  assert.ok(!/╭|╰─+╯/.test(text), text);
   assert.ok(!text.includes('selesai ·'));
 });
 
@@ -159,7 +160,7 @@ test('pipa non-TTY: nol karakter kotak, footer lama tetap', async () => {
   const r = await mockTurn(out, { env: {} });
   assert.strictEqual(r.box, false);
   const text = out.text();
-  assert.ok(!/[╭╰│]/.test(text.replace(/│ {4}└─/g, '')), text);
+  assert.ok(!/[╭│]/.test(text.replace(/│ {4}╰─/g, '')) && !/╰─+╯/.test(text), text);
   assert.ok(text.includes('keya ❯ Siap, aku kerjakan.'));
   assert.ok(text.includes('prov · model-x · 42 tokens'));
 });
@@ -211,7 +212,7 @@ test('izin v0.13.1: kotak terbuka + prompt di dalam + ringkasan jawaban, nol bar
   }
   assert.ok(lines.some(l => l.includes('│ ╭─ ? keya bertanya')), out.text());
   assert.ok(lines.some(l => l.includes('│ │ ✓ diizinkan')), out.text());
-  assert.ok(lines.some(l => /│ {6}└─ halo/.test(l)), out.text()); // anak tree menjorok di bawah nama tool
+  assert.ok(lines.some(l => /│ {6}╰─ halo/.test(l)), out.text()); // anak tree menjorok di bawah nama tool
   assert.ok(!out.text().includes('[y]a/[n]o/[a]uto'), out.text());
 });
 
