@@ -169,7 +169,7 @@ test('40: klaim data dibatasi, pengecualian web/clone disebut', () => {
 });
 
 test('52+53: contoh tampilan hasil renderer + istilah tokens/sesi seragam', () => {
-  const contoh = readme.split('## Tampilan')[1].split('## Isinya')[0];
+  const contoh = readme.split('## 🖥️ Tampilan')[1].split('## ✨ Isinya')[0];
   assert.match(contoh, /dihasilkan renderer aslinya/);
   assert.match(contoh, /sesi 6 pesan · total 12\.345 tokens/);
   assert.match(readme, /\btokens\b/, 'README memakai "tokens" (pilihan eksplisit user)');

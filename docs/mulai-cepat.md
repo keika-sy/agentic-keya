@@ -1,6 +1,6 @@
 # Mulai cepat
 
-Instalasi lengkap, perintah CLI dan slash, konfigurasi, dan environment variable. Jalur terpendek ada di [README](../README.md#mulai-cepat).
+Instalasi lengkap, perintah CLI dan slash, konfigurasi, dan environment variable. Jalur terpendek ada di [README](../README.md#-mulai-cepat).
 
 ## Instalasi
 

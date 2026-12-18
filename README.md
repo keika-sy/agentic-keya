@@ -1,14 +1,21 @@
-```text
-█▄▀ █▀▀ ▀▄▀ ▄▀█
-█▀▄ ██▄  █  █▀█
-▀ ▀ ▀▀▀  ▀  ▀ ▀
-```
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/banner.svg?v=1">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/banner-light.svg?v=1">
+  <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/banner.svg?v=1" width="100%" alt="Agentic Keya — coding agent terminal yang betah di HP, zero dependencies, izin di tanganmu">
+</picture>
 
 # Agentic Keya
 
 [![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.29.4-blue?style=flat-square)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.29.5-blue?style=flat-square)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
+
+**[Tampilan](#-tampilan)** · **[Isinya](#-isinya)** · **[Mulai cepat](#-mulai-cepat)** ·
+**[Catatan](#-catatan)** · **[Dokumentasi](#-dokumentasi)** · **[Lisensi](#-lisensi)**
+
+</div>
 
 Coding agent untuk terminal yang kubuat karena ingin agent yang betah
 dipakai dari HP. Di Termux layarnya sempit, keyboard-nya buka-tutup,
@@ -22,7 +29,17 @@ mengubah sesuatu. Providernya bebas, endpoint OpenAI-compatible apa
 pun, tanpa preset bawaan. Endpoint, API key, dan model kamu yang
 menentukan.
 
-## Tampilan
+<div align="center">
+
+| 📱 Betah di Termux | 🔒 Izin di tanganmu | 🪶 Zero dependencies |
+| :---: | :---: | :---: |
+| Kotak per giliran sadar lebar layar, keyboard buka-tutup tidak merusak tampilan. | Setiap aksi yang mengubah sesuatu minta izin; file project pihak ketiga wajib dipercaya per hash. | Hanya Node.js builtins dan `fetch` bawaan. Tidak ada yang perlu diunduh selain paketnya. |
+
+</div>
+
+<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
+
+## 🖥️ Tampilan
 
 Satu giliran = satu kotak. Pesanmu, jawaban, eksekusi tool, dan prompt izin
 semuanya tinggal di dalam kotak yang sama — tidak ada baris yang bocor ke
@@ -34,7 +51,7 @@ lebar 68 kolom, warna ANSI dihilangkan):
                           █▀▄ ██▄  █  █▀█
                           ▀ ▀ ▀▀▀  ▀  ▀ ▀
                           ━━━━━━━━━━━━━━━
-                        Agentic Keya v0.29.4
+                        Agentic Keya v0.29.5
        ╭─────── nama-model · provider · mode=ask · ~ ───────╮
        │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
        ╰────────────────────────────────────────────────────╯
@@ -67,7 +84,9 @@ penanda mentah. Saat keya menulis kode, cabang eksekusinya hidup: pena
 bergerak, label `menulis <file>` disapu gradasi, dan penghitung baris naik
 menuju totalnya sebelum ditutup cabang final `✓`.
 
-## Isinya
+<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
+
+## ✨ Isinya
 
 - Agent penuh: baca/tulis/edit file, `bash`, git, search internet,
   gambar untuk model vision. Path file terkunci ke folder project.
@@ -88,7 +107,9 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 
 Detail tiap fitur, termasuk batasnya, ada di [docs/fitur.md](docs/fitur.md).
 
-## Mulai cepat
+<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
+
+## 🚀 Mulai cepat
 
 Butuh Node.js ≥ 18. Di Termux pasang dulu dengan
 `pkg install -y nodejs`, lalu:
@@ -115,15 +136,19 @@ penuh. Pakai hanya di folder yang memang kamu relakan diubah.
 Instalasi dari source, daftar perintah lengkap, konfigurasi, dan
 environment variable ada di [docs/mulai-cepat.md](docs/mulai-cepat.md).
 
-## Catatan
+<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
-Versi 0.29.4, suite test 441 hijau. Keya dipakai harian di Termux dan
+## 📌 Catatan
+
+Versi 0.29.5, suite test 441 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
 diff, dicatat di [docs/roadmap.md](docs/roadmap.md).
 
-## Dokumentasi
+<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
+
+## 📚 Dokumentasi
 
 - [Fitur](docs/fitur.md) — kemampuan lengkap per kelompok
 - [Mulai cepat](docs/mulai-cepat.md) — instalasi, perintah, konfigurasi, env
@@ -134,6 +159,17 @@ diff, dicatat di [docs/roadmap.md](docs/roadmap.md).
 - [Roadmap & status](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 
-## Lisensi
+<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
+
+## 📄 Lisensi
 
 [MIT](LICENSE)
+
+<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
+
+<div align="center">
+
+<sub>Agentic Keya — dibuat untuk terminal kecil, dipakai harian di HP. ·
+[MIT](LICENSE)</sub>
+
+</div>

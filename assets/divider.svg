@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 24" width="1200" height="24" role="img" aria-label="">
+  <defs>
+    <linearGradient id="dv-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0"/>
+      <stop offset=".3" stop-color="#22d3ee"/>
+      <stop offset=".55" stop-color="#818cf8"/>
+      <stop offset=".8" stop-color="#c084fc"/>
+      <stop offset="1" stop-color="#c084fc" stop-opacity="0"/>
+      <animate attributeName="x1" values="-0.4;0.3;-0.4" dur="8s" repeatCount="indefinite"/>
+      <animate attributeName="x2" values="0.6;1.4;0.6" dur="8s" repeatCount="indefinite"/>
+    </linearGradient>
+  </defs>
+  <rect x="60" y="10.5" width="1080" height="3" rx="1.5" fill="url(#dv-grad)"/>
+  <rect x="592" y="4" width="16" height="16" rx="3" transform="rotate(45 600 12)" fill="#818cf8">
+    <animate attributeName="opacity" values="1;.35;1" dur="2.6s" repeatCount="indefinite"/>
+  </rect>
+</svg>

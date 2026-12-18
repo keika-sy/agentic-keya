@@ -2,6 +2,13 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.29.5** — README dapat hiasan modern: banner hero SVG animasi
+  mandiri di `assets/` (gradasi cyan→ungu identitas logo terminal,
+  panel kaca gelap + varian terang yang berganti mengikuti tema
+  GitHub, kursor terminal berkedip, sapuan scanline), kartu sorotan
+  tiga kolom, judul seksi beremoji, pemisah gradasi, dan footer
+  terpusat. Struktur landing page ringkas + `docs/` dari v0.29.4
+  dipertahankan. Tanpa perubahan perilaku.
 - **v0.29.4** — README dirombak jadi landing page ringkas mengikuti
   skill `readme-profesional`: detail fitur, perintah, konfigurasi,
   arsitektur, keamanan, pengembangan, dan FAQ pindah ke `docs/*.md`,
