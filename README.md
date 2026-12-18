@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.28.0-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.29.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -49,7 +49,7 @@ tepi layar:
                         █▀▄ ██▄  █  █▀█
                         ▀ ▀ ▀▀▀  ▀  ▀ ▀
                         ━━━━━━━━━━━━━━━
-                      Agentic Keya v0.28.0
+                      Agentic Keya v0.29.0
      ╭─────── nama-model · provider · mode=ask · ~ ───────╮
      │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
      ╰────────────────────────────────────────────────────╯
@@ -205,6 +205,17 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   memblokir tool), `PostToolUse`, dan `Stop`, dengan `matcher` pola
   nama tool dan input JSON via stdin. Daftar: `/hooks`
   (lihat [Subagent & hooks](#subagent--hooks)).
+- **MCP client** — server eksternal dari `.keya/mcp.json` /
+  `~/.keya/mcp.json` (stdio, JSON-RPC) terekspos ke model sebagai tool
+  `mcp__<server>__<tool>` dengan skema dari servernya; lewat gate izin
+  yang sama seperti tool tulis dan **ditolak di mode plan**. Server
+  project wajib `/trust mcp/<nama>` sebelum jalan. Daftar: `/mcp`
+  (lihat [MCP & worktree](#mcp--worktree)).
+- **Worktree** — `/worktree new <nama>` membuat git worktree di
+  `.keya/worktrees/<nama>` (branch `keya/<nama>`); `spawn_agent`
+  dengan `isolation: "worktree"` menjalankan subagent terisolasi di
+  worktree baru, folder utama tidak disentuh
+  (lihat [MCP & worktree](#mcp--worktree)).
 
 ### Provider
 
@@ -370,7 +381,7 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/syntax [on\|off]` | Syntax highlighting blok kode + diff |
 | `/treediff [on\|off]` | Mini-diff isi baris berubah di tree eksekusi |
 | `/expand [file]` | Diff perubahan terakhir tampil penuh (alias `/full`; hanya sesi ini) |
-| `/doctor` | Cek kesehatan config/provider/skills/agent/hook/Node/git |
+| `/doctor` | Cek kesehatan config/provider/skills/agent/hook/MCP/Node/git |
 | `/checkpoint [nama\|file…]` | Snapshot file untuk `/rollback` |
 | `/checkpoints` | Daftar checkpoint tersimpan |
 | `/rollback [id]` | Balikkan file ke checkpoint (default terakhir) |
@@ -380,7 +391,7 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/rules` | Daftar rules + status aktif |
 | `/agents` | Daftar subagent + status trust |
 | `/hooks` | Daftar hook + status trust |
-| `/trust [nama]` | Izinkan command/rule/agent/hook project (tanpa nama: yang menunggu izin) |
+| `/trust [nama]` | Izinkan command/rule/agent/hook/server MCP project (tanpa nama: yang menunggu izin) |
 | `/<nama> [argumen]` | Custom command dari `.keya/commands/<nama>.md` |
 | `/bg <perintah>` | Jalankan perintah bash di background |
 | `/jobs` · `/job <id>` · `/job stop <id>` | Daftar / output / hentikan tugas background |
@@ -397,6 +408,8 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/goal <kondisi> [--check "<perintah>"] [--max N]` | Loop sampai `GOAL_DONE` + check exit 0 (default maks 10 iterasi) |
 | `/goal` · `/goal clear` | Status goal / batalkan goal |
 | `/review [provider/model]` | Review read-only git diff staged+unstaged |
+| `/mcp` | Daftar server MCP + tool + status trust |
+| `/worktree [new <nama>\|list\|rm <nama> [--force] [--branch]]` | Git worktree Keya di `.keya/worktrees/<nama>` |
 | `/clear` | Bersihkan sesi |
 | `/plan` · `/build` · `/yolo` | Ganti mode izin |
 | `/exit` | Keluar |
@@ -534,24 +547,27 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
 - Isi rule adalah konteks/instruksi kerja, bukan izin tool — gate
   `ask`/`plan`/`yolo` tetap berlaku apa adanya.
 
-### Trust: command, rule, agent & hook project
+### Trust: command, rule, agent, hook & server MCP project
 
 File di `.keya/` milik project adalah prompt/kode pihak ketiga — repo
-asing bisa menyelipkannya. Karena itu command/rule/agent/hook
-**project** tidak aktif sebelum kamu mengizinkannya secara eksplisit:
+asing bisa menyelipkannya. Karena itu command/rule/agent/hook/server
+MCP **project** tidak aktif sebelum kamu mengizinkannya secara eksplisit:
 
 - Saat start, keya menyebut yang belum dipercaya; `/commands`,
-  `/rules`, `/agents`, dan `/hooks` menandainya.
+  `/rules`, `/agents`, `/hooks`, dan `/mcp` menandainya.
 - Di terminal interaktif, menjalankan command/agent project pertama
   kali meminta izin dulu. Di pipa/non-interaktif yang belum dipercaya
   **ditolak** dengan pesan jujur, tidak jalan diam-diam. Hook project
-  yang belum dipercaya tidak jalan sama sekali.
+  yang belum dipercaya tidak jalan sama sekali, dan server MCP project
+  yang belum dipercaya **tidak di-start** (tool-nya tidak terekspos).
 - Izin eksplisit lewat `/trust <nama>`, `/trust commands/<nama>`,
-  `/trust rules/<nama>`, `/trust agents/<nama>`, `/trust hooks`, atau
-  `/trust semua` sesudah kamu membaca isinya. Kepercayaan dicatat
-  sebagai **hash isi file** di `~/.keya/trust.json` (mode `0600`):
-  isi berubah = hash beda = tanya lagi. Symlink yang menunjuk keluar
-  foldernya selalu ditolak.
+  `/trust rules/<nama>`, `/trust agents/<nama>`, `/trust hooks`,
+  `/trust mcp/<nama>`, atau `/trust semua` sesudah kamu membaca
+  isinya. Kepercayaan dicatat sebagai **hash isi file** di
+  `~/.keya/trust.json` (mode `0600`): isi berubah = hash beda = tanya
+  lagi. Untuk server MCP hash-nya per entri server, jadi mengubah
+  server lain tidak menggugurkan trust server ini. Symlink yang
+  menunjuk keluar foldernya selalu ditolak.
 - File global di `~/.keya/` milikmu sendiri, tidak perlu trust.
 
 ## Subagent & hooks
@@ -714,6 +730,84 @@ mode `plan` tetap boleh menjalankan review.
 - Temuan bernomor tingkat keparahan `[TINGGI]`/`[SEDANG]`/`[RENDAH]`,
   masuk riwayat sebagai pesan assistant supaya giliran berikut bisa
   menindaklanjutinya; biaya masuk `/cost` berlabel `review`.
+
+## MCP & worktree
+
+### Server MCP (`.keya/mcp.json` + `~/.keya/mcp.json`)
+
+Keya bisa memakai tool dari server eksternal lewat protokol MCP
+(stdio, JSON-RPC 2.0 newline-delimited). Config project di
+`.keya/mcp.json`, global di `~/.keya/mcp.json` (project menang bila
+nama sama — versi project tetap wajib trust):
+
+```json
+{
+  "servers": {
+    "catatan": {
+      "command": "node",
+      "args": ["server-catatan.js"],
+      "env": { "CATATAN_DIR": "/data/catatan" },
+      "timeout": 30
+    }
+  }
+}
+```
+
+- `command` + `args` dijalankan langsung tanpa shell; `env` opsional
+  diteruskan ke server; `timeout` per panggilan dalam detik (default
+  30, maks 300). Entri rusak dilewati + dilaporkan di `/mcp`, server
+  lain tetap jalan.
+- Tool server terekspos ke model sebagai `mcp__<server>__<tool>`
+  (nama disanitasi ke huruf/angka/`-`/`_`), skema parameternya dari
+  `inputSchema` server. Server di-start malas (giliran pertama yang
+  membutuhkannya atau `/mcp`), handshake `initialize` +
+  `notifications/initialized` + `tools/list`, lalu `tools/call`.
+- **Gate izin sama seperti tool tulis**: mode `ask` prompt per
+  panggilan (nama tool + argumen tampil), mode `plan` **menolak
+  semua tool MCP** — server eksternal tidak bisa dibuktikan
+  read-only, jadi diperlakukan berbahaya secara default — dan
+  `run` non-interaktif menolak tanpa `--yolo`.
+- **Trust**: server project adalah perintah pihak ketiga; tidak
+  di-start sebelum `/trust mcp/<nama>` (hash per entri config,
+  config berubah = trust lagi). Global milikmu sendiri, tanpa trust.
+- **Env anak bersih**: hanya variabel dasar (`PATH`, `HOME`, `LANG`,
+  `TERM`, `TMPDIR`, `USER`, `SHELL`) + `env` eksplisit config.
+  API key provider tidak pernah bocor ke server MCP.
+- Server mati/error/timeout dilaporkan jujur sebagai error tool,
+  sesi tidak jatuh; panggilan berikut mencoba start ulang. Proses
+  server dibersihkan saat keya keluar. `/mcp` mendaftar server +
+  tool + status; `/doctor` memeriksa config + status trust tanpa
+  men-start server.
+- Subagent hanya menerima tool MCP yang disebut eksplisit di
+  allowlist `tools:` definisinya (nama penuh `mcp__<server>__<tool>`);
+  tool default aman tidak memuat MCP.
+
+### Worktree (`/worktree` + isolasi subagent)
+
+- `/worktree new <nama>` membuat git worktree di
+  `.keya/worktrees/<nama>` dengan branch `keya/<nama>`, dari `HEAD`
+  (perubahan belum commit di folder utama tidak ikut). Nama
+  divalidasi ketat (huruf/angka/`-`/`_`/`.`, tanpa `../`/spasi).
+  Nama/branch yang sudah ada ditolak jujur; bukan repo git ditolak.
+  Tambahkan `.keya/worktrees/` ke `.gitignore` supaya folder utama
+  tidak terlihat kotor.
+- `/worktree list` mendaftar worktree Keya + branch + status
+  bersih/kotor. `/worktree rm <nama>` menolak worktree kotor tanpa
+  `--force`; branch hanya dihapus dengan `--branch` eksplisit
+  (`git branch -d` — branch belum merge dipertahankan + dilaporkan,
+  tidak dipaksa). Mode `plan` menolak `new`/`rm`. Sesi utama tidak
+  pernah berpindah folder.
+- **Isolasi subagent**: tool `spawn_agent` dengan
+  `isolation: "worktree"` menjalankan anak di worktree baru
+  (`.keya/worktrees/sub-<agent>-<acak>`, branch `keya/...`): cwd anak
+  = worktree, tool file anak terkurung di sana oleh guard path yang
+  sama, `bash` anak mulai di sana (bash tetap shell penuh — batasnya
+  sejauh mekanisme yang ada). Laporan anak menyebut path + branch;
+  worktree **tidak dihapus otomatis** — kamu yang meninjau, merge,
+  lalu `/worktree rm <nama>`. Membuat worktree adalah aksi tulis:
+  mode `plan` menolak, mode `ask` interaktif meminta izin sekali,
+  non-interaktif menolak tanpa `--yolo`. Allowlist tool anak tetap
+  berlaku (agent tanpa definisi tetap read-only, walau terisolasi).
 
 ## Search internet
 
@@ -880,7 +974,7 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
   (maks 200 baris, dengan peringatan jujur bila terpotong).
 - **Config terproteksi** — `~/.keya/config.json` ditulis mode `0600`,
   direktorinya `0700`; API key tidak pernah ditampilkan utuh di mana pun.
-- **Trust project** — command/rule/agent/hook di `.keya/` project
+- **Trust project** — command/rule/agent/hook/server MCP di `.keya/` project
   adalah prompt/kode pihak ketiga: tidak aktif sebelum kamu
   mengizinkannya (`/trust`, tercatat per hash isi file di
   `~/.keya/trust.json`); isi berubah = tanya lagi, pipa/non-interaktif
@@ -890,6 +984,14 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 - **Subagent terbatas** — tool anak dibatasi allowlist definisi (tanpa
   definisi = read-only), `spawn_agent` dicabut dari anak (kedalaman
   maks 1), gate izin induk berlaku untuk anak.
+- **MCP diperlakukan berbahaya** — tool server eksternal lewat gate
+  izin tool tulis dan ditolak di mode `plan`; server project tidak
+  di-start sebelum `/trust mcp/<nama>`; environment server hanya
+  variabel dasar + `env` eksplisit config, tanpa API key provider.
+- **Worktree terisolasi** — subagent `isolation: "worktree"` bekerja
+  di `.keya/worktrees/<nama>` (branch `keya/<nama>`), folder utama
+  tidak disentuh dan tidak berpindah; penghapusan worktree kotor
+  butuh `--force`, branch hanya hilang dengan `--branch`.
 - **Hooks tidak membocorkan rahasia** — payload stdin hook berisi args
   ringkas (nilai besar dipotong, field rahasia disembunyikan) dan
   environment hook tanpa API key.
@@ -927,7 +1029,9 @@ lib/hooks.js           Hooks .keya/hooks.json (event, matcher, blokir PreToolUse
 lib/sessions.js        Format sesi v2 + snapshot per giliran (/rewind, /branch)
 lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/token)
 lib/review.js          /review read-only git diff (target cross-model, potong diff)
-lib/trust.js           Kepercayaan command/rule/agent/hook project per hash isi
+lib/mcp.js             MCP client stdio (.keya/mcp.json, trust, gate, timeout)
+lib/worktree.js        Git worktree .keya/worktrees + branch keya/<nama>
+lib/trust.js           Kepercayaan command/rule/agent/hook/MCP project per hash
 lib/context.js         Estimasi konteks per kategori (/context)
 lib/frontmatter.js     Parser frontmatter sederhana (commands + rules + agents)
 lib/md-files.js        Pemindai folder *.md (nama, symlink, batas ukuran)
@@ -1000,6 +1104,24 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.29.0** — MCP client stdio (`.keya/mcp.json` +
+  `~/.keya/mcp.json`, format `{servers:{nama:{command,args,env,
+  timeout}}}`; JSON-RPC newline-delimited, `initialize` +
+  `notifications/initialized` + `tools/list` + `tools/call`; tool
+  terekspos `mcp__<server>__<tool>` nama tersanitasi + skema
+  `inputSchema`; gate izin tool tulis, mode `plan` menolak semua
+  tool MCP; server project wajib `/trust mcp/<nama>` per hash entri
+  config sebelum di-start, global tanpa trust; timeout default 30
+  maks 300 detik; env anak bersih tanpa API key; server
+  mati/error/timeout = error tool jujur + start ulang panggilan
+  berikut; `/mcp`, `/doctor` memeriksa config+trust tanpa men-start)
+  dan worktree (`/worktree new|list|rm [--force] [--branch]` di
+  `.keya/worktrees/<nama>` branch `keya/<nama>` dari HEAD, nama
+  divalidasi, kotor ditolak tanpa `--force`, branch tidak dihapus
+  diam-diam, bukan repo git ditolak; `spawn_agent`
+  `isolation: "worktree"` menjalankan anak terisolasi di worktree
+  baru, laporan menyebut path+branch, sesi utama tidak berpindah).
+  Custom command bernama `mcp`/`worktree` kini kalah dari builtin.
 - **v0.28.0** — `/rewind [n] [--files]` + `/branch [nama]` (snapshot
   riwayat per giliran di file sesi format v2, format lama tetap bisa
   resume + migrasi aditif; rollback file tidak pernah diam-diam —

@@ -32,6 +32,8 @@ const hooksLib = require('../lib/hooks');
 const sessionsLib = require('../lib/sessions');
 const goalLib = require('../lib/goal');
 const reviewLib = require('../lib/review');
+const mcpLib = require('../lib/mcp');
+const worktreeLib = require('../lib/worktree');
 const crypto = require('crypto');
 const highlightLib = require('../lib/highlight');
 const { InputTransformer, NL } = require('../lib/multiline');
@@ -72,8 +74,8 @@ REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI k
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks; @gambar.jpg/png/webp/gif (maks 5MB, di dalam project) melampirkan gambar untuk model vision.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
 Input multi-baris: tempel teks multi-baris apa adanya (bracketed paste — newline tempelan tidak mengirim; tempelan besar tampil sebagai [tempelan N baris]), Alt+Enter / Ctrl+J menyisipkan baris baru tanpa mengirim, Enter mengirim utuh. Slash command tetap satu baris.
-Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] /doctor /checkpoint [nama|file…] /checkpoints /rollback [id] /cost /context /commands /rules /agents /hooks /trust [nama] /bg <perintah> /jobs /job [stop] <id> /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /rewind [n] [--files] /branch [nama] /goal <kondisi> [--check "<perintah>"] [--max N] /review [provider/model] /exit
-Custom commands: .keya/commands/<nama>.md (project) + ~/.keya/commands/<nama>.md (global) jadi /<nama> ($ARGUMENTS, $1..$9); frontmatter agent: mendelegasikan ke subagent. Rules: .keya/rules/*.md + ~/.keya/rules/*.md (frontmatter paths: glob = path-scoped, tanpa paths = selalu aktif). Subagent: .keya/agents/*.md + ~/.keya/agents/*.md (frontmatter name/description/model/provider/tools, isi = system prompt agent) lewat tool spawn_agent. Hooks: .keya/hooks.json + ~/.keya/hooks.json (SessionStart/PreToolUse/PostToolUse/Stop; PreToolUse bisa memblokir tool). Command/rule/agent/hook project wajib dipercaya dulu lewat /trust (hash isi file); global milikmu sendiri.`;
+Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] /doctor /checkpoint [nama|file…] /checkpoints /rollback [id] /cost /context /commands /rules /agents /hooks /trust [nama] /bg <perintah> /jobs /job [stop] <id> /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /rewind [n] [--files] /branch [nama] /goal <kondisi> [--check "<perintah>"] [--max N] /review [provider/model] /mcp /worktree [new <nama>|list|rm <nama> [--force] [--branch]] /exit
+Custom commands: .keya/commands/<nama>.md (project) + ~/.keya/commands/<nama>.md (global) jadi /<nama> ($ARGUMENTS, $1..$9); frontmatter agent: mendelegasikan ke subagent. Rules: .keya/rules/*.md + ~/.keya/rules/*.md (frontmatter paths: glob = path-scoped, tanpa paths = selalu aktif). Subagent: .keya/agents/*.md + ~/.keya/agents/*.md (frontmatter name/description/model/provider/tools, isi = system prompt agent) lewat tool spawn_agent. Hooks: .keya/hooks.json + ~/.keya/hooks.json (SessionStart/PreToolUse/PostToolUse/Stop; PreToolUse bisa memblokir tool). Command/rule/agent/hook project wajib dipercaya dulu lewat /trust (hash isi file); global milikmu sendiri. MCP: .keya/mcp.json + ~/.keya/mcp.json ({servers:{nama:{command,args,env,timeout}}}) — tool server jadi mcp__<server>__<tool>, butuh izin, ditolak di mode plan, server project wajib /trust mcp/<nama> sebelum jalan. Worktree: /worktree new <nama> (.keya/worktrees/<nama>, branch keya/<nama>); spawn_agent isolation:"worktree" menjalankan subagent terisolasi di worktree baru.`;
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
@@ -100,7 +102,7 @@ const SLASH_HELP = [
   ['/rules', 'Daftar rules + status aktif (.keya/rules + ~/.keya/rules)'],
   ['/agents', 'Daftar subagent + status trust (.keya/agents + ~/.keya/agents)'],
   ['/hooks', 'Daftar hook + status trust (.keya/hooks.json + ~/.keya/hooks.json)'],
-  ['/trust [nama]', 'Izinkan command/rule/agent/hook project (tanpa nama: daftar yang belum dipercaya)'],
+  ['/trust [nama]', 'Izinkan command/rule/agent/hook/server MCP project (tanpa nama: daftar yang belum dipercaya)'],
   ['/bg <perintah>', 'Jalankan perintah bash di background'],
   ['/jobs', 'Daftar tugas background'],
   ['/job <id>', 'Output terakhir tugas background'],
@@ -124,6 +126,8 @@ const SLASH_HELP = [
   ['/goal', 'Status goal (terakhir/aktif)'],
   ['/goal clear', 'Batalkan/hapus goal'],
   ['/review [provider/model]', 'Review read-only git diff (staged+unstaged), provider/model kedua bila ada'],
+  ['/mcp', 'Daftar server MCP + tool + status trust (.keya/mcp.json + ~/.keya/mcp.json)'],
+  ['/worktree [new <nama>|list|rm <nama> [--force] [--branch]]', 'Git worktree Keya di .keya/worktrees/<nama> (branch keya/<nama>)'],
   ['/exit', 'Keluar'],
 ];
 function slashHelpText() {
@@ -146,6 +150,17 @@ function buildSystemPrompt(cwd, cfg, ctx) {
   return systemPrompt(cwd, skills, { webSearch: cfg && cfg.webSearch, rulesText, agentsText });
 }
 
+// Manager MCP per sesi (v0.29.0): dibuat malas, server di-start malas
+// pula (giliran pertama / /mcp). Proses anak dibersihkan saat keya
+// keluar lewat jalur mana pun (exit hook sinkron: SIGTERM ke anak).
+function getMcp(ctx) {
+  if (!ctx.mcp) {
+    ctx.mcp = mcpLib.createMcpManager({ cwd: ctx.cwd, version: VERSION });
+    process.once('exit', () => { try { ctx.mcp.closeAllSync(); } catch {} });
+  }
+  return ctx.mcp;
+}
+
 // Command/rule project yang belum dipercaya (prompt pihak ketiga yang
 // belum diizinkan user) — tidak aktif sampai /trust.
 function untrustedProjectItems(cwd) {
@@ -162,13 +177,16 @@ function untrustedProjectItems(cwd) {
   for (const f of hooksLib.discoverHooks({ cwd }).files) {
     if (f.source === 'project' && !f.trusted && f.count > 0) items.push({ kind: 'hooks', item: f });
   }
+  for (const m of mcpLib.discoverMcp({ cwd }).servers) {
+    if (m.source === 'project' && !m.trusted) items.push({ kind: 'mcp', item: m });
+  }
   return items;
 }
 function untrustedNotice(cwd) {
   const items = untrustedProjectItems(cwd);
   if (!items.length) return null;
   const names = items.map(({ kind, item }) => `${kind}/${item.name}`).join(', ');
-  return `[trust] ${items.length} command/rule/agent/hook project belum dipercaya dan tidak aktif: ${names} — izinkan dengan /trust <nama> (detail /commands, /rules, /agents, /hooks).`;
+  return `[trust] ${items.length} command/rule/agent/hook/server MCP project belum dipercaya dan tidak aktif: ${names} — izinkan dengan /trust <nama> (detail /commands, /rules, /agents, /hooks, /mcp).`;
 }
 
 // Catatan jujur saat custom command jalan: model/mode giliran itu dan
@@ -735,6 +753,7 @@ function makeCompleter(ctx) {
       else if (cmd === '/skill') pool = skillsLib.discoverSkills({ cwd: ctx.cwd }).skills.map(s => s.name);
       else if (cmd === '/goal') pool = ['clear'];
       else if (cmd === '/rewind') pool = ['--files'];
+      else if (cmd === '/worktree') pool = ['new', 'list', 'rm'];
       else if (cmd === '/trust') pool = ['semua', ...untrustedProjectItems(ctx.cwd).map(({ kind, item }) => `${kind}/${item.name}`)];
       else if (cmd === '/expand' || cmd === '/full') pool = (ctx.lastDiffs || []).map(d => d.path);
     } catch {}
@@ -869,7 +888,9 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   process.on('SIGINT', () => ctrl.abort());
   const sessionStats = costLib.newCostStats();
   try {
-    const sessionOpts = { cwd, gate, signal: ctrl.signal, jobs, ruleInjected: new Set(), sessionStats, sessionId: crypto.randomUUID(), hookState: {} };
+    const mcp = mcpLib.createMcpManager({ cwd, version: VERSION });
+    process.once('exit', () => { try { mcp.closeAllSync(); } catch {} });
+    const sessionOpts = { cwd, gate, signal: ctrl.signal, jobs, ruleInjected: new Set(), sessionStats, sessionId: crypto.randomUUID(), hookState: {}, mcp };
     if (commandMeta && commandMeta.agent) {
       await runDelegatedTurn(cfg, messages, { ...sessionOpts, agentName: commandMeta.agent, task: text, model: commandMeta.model });
     } else {
@@ -1205,22 +1226,26 @@ function processTrust(arg, cwd) {
       .filter(a => a.source === 'project').map(item => ({ kind: 'agents', item })),
     ...hooksLib.discoverHooks({ cwd }).files
       .filter(f => f.source === 'project' && f.count > 0).map(item => ({ kind: 'hooks', item })),
+    ...mcpLib.discoverMcp({ cwd }).servers
+      .filter(m => m.source === 'project').map(item => ({ kind: 'mcp', item })),
   ];
   const pending = all.filter(({ item }) => !item.trusted);
   if (!arg) {
     if (!pending.length) {
-      return '[trust] tidak ada command/rule/agent/hook project yang menunggu izin. Yang global di ~/.keya milikmu sendiri, tidak perlu trust.';
+      return '[trust] tidak ada command/rule/agent/hook/server MCP project yang menunggu izin. Yang global di ~/.keya milikmu sendiri, tidak perlu trust.';
     }
-    const lines = ['Command/rule/agent/hook project yang belum dipercaya (belum aktif):'];
+    const lines = ['Command/rule/agent/hook/server MCP project yang belum dipercaya (belum aktif):'];
     for (const { kind, item } of pending) {
       lines.push(`  ${kind}/${item.name} — ${item.path}`);
       if (item.description) lines.push('      ' + item.description);
     }
-    lines.push('Baca dulu isinya, lalu izinkan: /trust <nama> · /trust commands/<nama> · /trust rules/<nama> · /trust agents/<nama> · /trust hooks · /trust semua');
+    lines.push('Baca dulu isinya, lalu izinkan: /trust <nama> · /trust commands/<nama> · /trust rules/<nama> · /trust agents/<nama> · /trust hooks · /trust mcp/<nama> · /trust semua');
     return lines.join('\n');
   }
   const record = ({ kind, item }) => {
-    trustLib.recordTrust(item.path, item.hash);
+    // Server MCP: kepercayaan per entri config (trustPath), bukan
+    // seluruh file — mengubah server lain tidak menggugurkannya.
+    trustLib.recordTrust(item.trustPath || item.path, item.hash);
     return `[trust] ${kind}/${item.name} dipercaya (hash ${item.hash.slice(0, 8)}…)`;
   };
   if (arg === 'semua') {
@@ -1232,7 +1257,7 @@ function processTrust(arg, cwd) {
     wanted === item.name || wanted === `${kind}/${item.name}` ||
     wanted === `${kind.slice(0, -1)}/${item.name}` || item.path.endsWith('/' + wanted + '.md'));
   if (!matches.length) {
-    return `[trust] tidak ditemukan: ${arg} — daftarnya di /trust, /commands, /rules, /agents, /hooks.`;
+    return `[trust] tidak ditemukan: ${arg} — daftarnya di /trust, /commands, /rules, /agents, /hooks, /mcp.`;
   }
   if (matches.length > 1) {
     return `[trust] nama "${arg}" ambigu (${matches.map(m => m.kind + '/' + m.item.name).join(', ')}) — sebut lengkap: /trust ${matches[0].kind}/${matches[0].item.name}`;
@@ -1323,7 +1348,7 @@ async function executeReview(ctx, spec, io) {
       costLabelOverride: 'review',
       systemOverride: 'Kamu reviewer kode read-only. Kamu tidak melihat percakapan utama dan tidak boleh mengubah file apa pun. Laporkan temuan bernomor dengan tingkat keparahan [TINGGI]/[SEDANG]/[RENDAH] dalam Bahasa Indonesia, urut dari paling parah; bila tidak ada temuan katakan eksplisit.',
       sessionStats: ctx.sessionStats, sessionId: ctx.sessionId, hookState: ctx.hookState,
-      jobs: ctx.jobs,
+      jobs: ctx.jobs, mcp: getMcp(ctx), // allowlist read-only menyaring tool MCP keluar
     });
     const text = `[review · ${target.label}]\n${result.final}`;
     io.log(text);
@@ -1770,6 +1795,44 @@ async function processSlash(input, ctx) {
       runReview: { target, diffText: cut.text, untracked: collected.untracked, truncatedNote: cut.note },
     };
   }
+  if (cmd === 'mcp') {
+    const mgr = getMcp(ctx);
+    await mgr.ensure(); // server terpercaya/global di-start untuk daftar tool; belum trust tidak di-start
+    return { handled: true, output: mcpLib.formatMcp(mgr) };
+  }
+  if (cmd === 'worktree') {
+    const sub = (args[0] || 'list').toLowerCase();
+    try {
+      if (sub === 'list') {
+        return { handled: true, output: worktreeLib.formatWorktrees(worktreeLib.listWorktrees({ cwd })) };
+      }
+      if (sub === 'new') {
+        if (gate.mode === 'plan') return { handled: true, output: '[worktree] ditolak: mode PLAN read-only.' };
+        if (!args[1] || args.length > 2) return { handled: true, output: 'Pakai: /worktree new <nama> — dibuat di .keya/worktrees/<nama>, branch keya/<nama>, dari HEAD (perubahan belum commit tidak ikut).' };
+        const wt = worktreeLib.createWorktree({ cwd, name: args[1] });
+        return { handled: true, output: `[worktree new ${wt.name}] ${wt.path} · branch ${wt.branch} — sesi utama tetap di ${cwd}. Catatan: tambahkan .keya/worktrees/ ke .gitignore supaya folder utama tidak terlihat kotor.` };
+      }
+      if (sub === 'rm') {
+        if (gate.mode === 'plan') return { handled: true, output: '[worktree] ditolak: mode PLAN read-only.' };
+        const force = args.includes('--force');
+        const branch = args.includes('--branch');
+        const positional = args.slice(1).filter(a => a !== '--force' && a !== '--branch');
+        if (positional.length !== 1 || positional[0].startsWith('--')) {
+          return { handled: true, output: 'Pakai: /worktree rm <nama> [--force] [--branch] — kotor ditolak tanpa --force; branch hanya dihapus dengan --branch.' };
+        }
+        if (ctx.isTTY && gate.mode === 'ask' && !gate.auto && gate.ask) {
+          const ans = await gate.ask(`worktree rm: hapus worktree "${positional[0]}"${force ? ' PAKSA (perubahan belum commit hilang)' : ''}${branch ? ' + branch keya/' + positional[0] : ''}?`);
+          if (ans === 'a') gate.auto = true;
+          else if (ans !== 'y') return { handled: true, output: '[worktree rm dibatalkan]' };
+        }
+        const r = worktreeLib.removeWorktree({ cwd, name: positional[0], force, branch });
+        return { handled: true, output: r.text };
+      }
+      return { handled: true, output: 'Pakai: /worktree [new <nama>|list|rm <nama> [--force] [--branch]]' };
+    } catch (e) {
+      return { handled: true, output: '[worktree] ' + e.message };
+    }
+  }
   // Custom command (v0.26.0): bukan builtin -> cari .keya/commands +
   // ~/.keya/commands. Bentrok builtin tidak pernah sampai sini (builtin
   // di atas menang). Mode frontmatter tidak valid = tolak fail-closed
@@ -2103,12 +2166,16 @@ async function repl(cfg, flags, cwd) {
   // pump() TUI). Ctrl+C hanya meng-abort giliran yang sedang jalan.
   const pendingLines = [];
   let pumping = false;
+  let stdinClosed = false; // EOF pipa: keluar sesudah antrean habis, bukan di tengah slash async (/mcp, /doctor)
   async function pumpLines() {
     if (pumping) return;
     pumping = true;
     try {
       while (pendingLines.length) { const it = pendingLines.shift(); await handleLine(it.line, it.muted); }
-    } finally { pumping = false; }
+    } finally {
+      pumping = false;
+      if (stdinClosed && !pendingLines.length) exitRepl();
+    }
   }
   rl.on('line', line => {
     // Jawaban untuk pertanyaan izin dimiliki rl.question, bukan antrean.
@@ -2301,7 +2368,7 @@ async function repl(cfg, flags, cwd) {
             turnActive = true;
             muteInput();
             try {
-              await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id) });
+              await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx) });
               saveCtxSession(ctx, messages);
             } finally { activeRenderer = null; turnActive = false; }
             for (let i = messages.length - 1; i >= 0; i--) {
@@ -2364,9 +2431,9 @@ async function repl(cfg, flags, cwd) {
     muteInput(); // echo ketikan di tengah giliran ditahan (item 4)
     try {
       if (meta && meta.agent) {
-        await runDelegatedTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, jobs: ctx.jobs, sessionId: ctx.sessionId, hookState: ctx.hookState, agentName: meta.agent, task: text, model: meta.model, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id) });
+        await runDelegatedTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, jobs: ctx.jobs, sessionId: ctx.sessionId, hookState: ctx.hookState, agentName: meta.agent, task: text, model: meta.model, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx) });
       } else {
-        await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id) });
+        await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx) });
       }
       saveCtxSession(ctx, messages);
       if (notifyOn()) notify('Keya', 'Selesai menjawab');
@@ -2384,11 +2451,16 @@ async function repl(cfg, flags, cwd) {
     showPrompt();
     flushJobNotices();
   }
-  rl.on('close', () => {
+  function exitRepl() {
     flushHistory(hist); stopBar(); pasteMode(false);
     const n = ctx.jobs.killAll();
     if (n) console.log(`[${n} tugas background dihentikan saat keya keluar]`);
+    if (ctx.mcp) ctx.mcp.closeAllSync(); // server MCP tidak ditinggal jadi zombie
     process.exit(0);
+  }
+  rl.on('close', () => {
+    stdinClosed = true;
+    if (!pumping && !pendingLines.length) exitRepl();
   });
 }
 
@@ -2467,7 +2539,7 @@ async function replTui(cfg, flags, cwd) {
                     cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
                     readCache: ctx.readCache, skillCache: ctx.skillCache, ruleInjected: ctx.ruleInjected,
                     sessionId: ctx.sessionId, hookState: ctx.hookState, jobs: ctx.jobs,
-                    onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id),
+                    onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx),
                   });
                   saveCtxSession(ctx, messages);
                 } finally { tui.setStatus('idle'); }
@@ -2510,7 +2582,7 @@ async function replTui(cfg, flags, cwd) {
             cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
             jobs: ctx.jobs, sessionId: ctx.sessionId, hookState: ctx.hookState,
             agentName: meta.agent, task: text, model: meta.model,
-            onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id),
+            onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx),
           });
         } else await runTurn(cfg, messages, {
           cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
@@ -2520,7 +2592,7 @@ async function replTui(cfg, flags, cwd) {
           sessionId: ctx.sessionId,
           hookState: ctx.hookState,
           jobs: ctx.jobs,
-          onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id),
+          onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx),
           askContinue: async ({ limit }) => {
             tui.addChat('system', `Batas ${limit} langkah tercapai. Lanjut ${limit} langkah lagi? [y] lanjut · [n] berhenti`);
             const raw = await tui.waitPermission(`Batas ${limit} langkah tercapai — lanjut ${limit} lagi?`);

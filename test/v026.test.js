@@ -441,7 +441,7 @@ test('pipa: /trust semua + nama ambigu command/rule harus disebut lengkap', () =
   assert.match(out, /commands\/sama dipercaya/);
   assert.match(out, /rules\/sama dipercaya/);
   assert.match(out, /rules\/lain dipercaya/);
-  assert.match(out, /tidak ada command\/rule\/agent\/hook project yang menunggu izin/); // v0.27.0: jenis trust bertambah
+  assert.match(out, /tidak ada command\/rule\/agent\/hook\/server MCP project yang menunggu izin/); // v0.29.0: jenis trust bertambah (server MCP)
 });
 
 test('commands+rules: symlink menunjuk keluar folder ditolak', () => {
