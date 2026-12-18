@@ -1,13 +1,35 @@
+<div align="center">
+
+```text
+█▄▀ █▀▀ ▀▄▀ ▄▀█
+█▀▄ ██▄  █  █▀█
+▀ ▀ ▀▀▀  ▀  ▀ ▀
+```
+
 # Agentic Keya
 
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
-[![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.29.2-blue)](package.json)
-[![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
-[![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
-[![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
-[![Platform](https://img.shields.io/badge/platform-Termux%20%7C%20Linux-lightgrey)](#instalasi)
+[![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
+[![Versi](https://img.shields.io/badge/versi-0.29.3-blue?style=flat-square)](package.json)
+[![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
+[![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen?style=flat-square)](https://nodejs.org)
+[![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange?style=flat-square)](package.json)
+[![Platform](https://img.shields.io/badge/platform-Termux%20%7C%20Linux-lightgrey?style=flat-square)](#instalasi)
+
+[Tampilan](#tampilan) ·
+[Fitur](#fitur) ·
+[Instalasi](#instalasi) ·
+[Mulai cepat](#mulai-cepat) ·
+[Perintah](#perintah) ·
+[Keamanan](#mode-izin--keamanan) ·
+[FAQ](#faq)
+
+</div>
+
+| 📱 Betah di Termux | 🔒 Izin di tanganmu | 🪶 Zero dependencies |
+|---|---|---|
+| Kotak per giliran yang sadar lebar layar, status line yang tidak mengosongkan chat saat keyboard buka-tutup | Setiap aksi yang mengubah sesuatu lewat gate izin; file project pihak ketiga wajib dipercaya dulu per hash | Hanya Node.js builtins + `fetch` bawaan — tidak ada paket pihak ketiga, tidak ada binary khusus |
 
 Agentic Keya adalah coding agent yang hidup di terminal: kamu memberi tugas
 dalam bahasa sehari-hari, model membaca project, menulis dan mengedit file,
@@ -28,6 +50,7 @@ Tidak ada `npm install` paket pihak ketiga, tidak ada binary khusus.
 - [Custom commands & rules](#custom-commands--rules)
 - [Subagent & hooks](#subagent--hooks)
 - [Rewind, branch, goal & review](#rewind-branch-goal--review)
+- [MCP & worktree](#mcp--worktree)
 - [Search internet](#search-internet)
 - [Pertanyaan pilihan](#pertanyaan-pilihan)
 - [Konfigurasi](#konfigurasi)
@@ -50,7 +73,7 @@ lebar 68 kolom, warna ANSI dihilangkan):
                           █▀▄ ██▄  █  █▀█
                           ▀ ▀ ▀▀▀  ▀  ▀ ▀
                           ━━━━━━━━━━━━━━━
-                        Agentic Keya v0.29.2
+                        Agentic Keya v0.29.3
        ╭─────── nama-model · provider · mode=ask · ~ ───────╮
        │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
        ╰────────────────────────────────────────────────────╯
@@ -83,7 +106,17 @@ penanda mentah. Saat keya menulis kode, cabang eksekusinya hidup: pena
 bergerak, label `menulis <file>` disapu gradasi, dan penghitung baris naik
 menuju totalnya sebelum ditutup cabang final `✓`.
 
+---
+
 ## Fitur
+
+| Kemampuan | Ringkasnya |
+|---|---|
+| **Agent penuh** | Baca/tulis/edit file, `bash`, git, search internet, gambar vision — path terkunci ke project |
+| **Bisa diperluas** | [Skills](#skills), [custom commands & rules](#custom-commands--rules), [subagent & hooks](#subagent--hooks), [server MCP](#mcp--worktree) |
+| **Sesi yang bisa dimundurkan** | [Checkpoint + rollback](#fitur), `/rewind`, `/branch`, `/undo`, `/goal`, `/review` |
+| **Provider bebas** | Endpoint OpenAI-compatible apa pun, menu + wizard interaktif, ganti model di tengah sesi |
+| **Jujur soal biaya & konteks** | `/cost` per model+provider, `/context` per kategori, `/doctor` cek kesehatan |
 
 ### Tampilan
 
@@ -295,6 +328,8 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 - Notifikasi Termux saat giliran selesai (bila `termux-notification` ada),
   salin jawaban terakhir ke clipboard dengan `/copy`.
 
+---
+
 ## Instalasi
 
 ### Prasyarat
@@ -331,7 +366,8 @@ npm update -g agentic-keya
 
 Dari source: `git pull`, lalu ulangi langkah install di atas.
 
-Config dan sesi di `~/.keya/` tidak tersentuh update.
+> [!NOTE]
+> Config dan sesi di `~/.keya/` tidak tersentuh update.
 
 ## Mulai cepat
 
@@ -365,6 +401,8 @@ Sekali jalan tanpa REPL (cocok untuk scripting):
 ```sh
 keya run "tambah fungsi halo di app.js dan tes" --yolo
 ```
+
+---
 
 ## Perintah
 
@@ -456,6 +494,8 @@ berlaku sesi ini saja — tidak diklaim tersimpan.
 
 `Ctrl+C` membatalkan request yang sedang berjalan (termasuk membunuh proses
 `bash` yang sedang jalan), bukan langsung keluar.
+
+---
 
 ## Skills
 
@@ -607,11 +647,13 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
 
 ### Trust: command, rule, agent, hook, skill, instruksi & server MCP project
 
-File di `.keya/` milik project — plus `AGENTS.md`/`KEYA.md` di root
-project — adalah prompt/kode pihak ketiga: repo asing bisa
-menyelipkannya. Karena itu command/rule/agent/hook/skill/instruksi/
-server MCP **project** tidak aktif sebelum kamu mengizinkannya secara
-eksplisit:
+> [!IMPORTANT]
+> File di `.keya/` milik project — plus `AGENTS.md`/`KEYA.md` di root
+> project — adalah prompt/kode pihak ketiga: repo asing bisa
+> menyelipkannya. Karena itu command/rule/agent/hook/skill/instruksi/
+> server MCP **project** tidak aktif sebelum kamu mengizinkannya secara
+> eksplisit.
+
 
 - Saat start, keya menyebut yang belum dipercaya; `/commands`,
   `/rules`, `/agents`, `/hooks`, `/skills`, dan `/mcp` menandainya.
@@ -952,6 +994,8 @@ keya memutuskan sendiri atau bertanya lewat teks. `ask_user` selalu
 boleh di mode `ask`/`plan`/`yolo`: ini bertanya, bukan aksi, jadi tidak
 ada prompt izin tambahan.
 
+---
+
 ## Konfigurasi
 
 Semua state lokal ada di `~/.keya/`:
@@ -1040,6 +1084,8 @@ Env boolean (`KEYA_YOLO`, `KEYA_DASHBOARD`, `KEYA_SIMPLE`,
 `0|1` di atas) hanya menerima persis `1` (aktif) atau `0`
 (mati/balik ke config) — nilai lain diabaikan.
 
+---
+
 ## Mode izin & keamanan
 
 | Mode | Perilaku |
@@ -1105,11 +1151,14 @@ Env boolean (`KEYA_YOLO`, `KEYA_DASHBOARD`, `KEYA_SIMPLE`,
   perintah `bash`/hook yang kamu izinkan — isi yang mereka kirim
   adalah tanggung jawab perintah/server itu sendiri.
 
-> **⚠ Peringatan `--yolo`:** mode yolo mematikan semua gate izin, dan tool
-> `bash` adalah **akses shell penuh** — setara menjalankan perintah sendiri
-> sebagai user kamu. Batas project hanya berlaku untuk tool file, bukan
-> untuk `bash`, dan `/undo` tidak mencakup perintah `bash`. Pakai `--yolo`
+> [!WARNING]
+> Mode `--yolo` mematikan semua gate izin, dan tool `bash` adalah
+> **akses shell penuh** — setara menjalankan perintah sendiri sebagai
+> user kamu. Batas project hanya berlaku untuk tool file, bukan untuk
+> `bash`, dan `/undo` tidak mencakup perintah `bash`. Pakai `--yolo`
 > hanya di project dan prompt yang kamu percaya.
+
+---
 
 ## Arsitektur
 
@@ -1178,6 +1227,8 @@ kotak & tree, wizard/menu provider, markdown, dan animasi menulis.
 Test memakai folder temp dan mock provider lokal; tidak menyentuh
 `~/.keya` asli dan tidak butuh jaringan.
 
+---
+
 ## FAQ
 
 **Provider apa saja yang bisa dipakai?**
@@ -1213,8 +1264,14 @@ otomatis statis.
 Bisa: `/syntax off` di REPL (tersimpan di config) atau `KEYA_SYNTAX=0`.
 Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
+---
+
 ## Sorotan riwayat versi
 
+- **v0.29.3** — README diperbarui + dipercantik: header terpusat,
+  navigasi cepat, tabel fitur unggulan, callout keamanan/trust,
+  pemisah seksi, dan riwayat versi lama dilipat. Tanpa perubahan
+  perilaku.
 - **v0.29.2** — perbaikan audit temuan 15–61 (lanjutan 0.29.1) +
   istilah tampilan **tokens** seragam (kotak selesai `total N tokens`,
   `/cost`, `/context`, help, README). Perilaku yang mungkin
@@ -1314,6 +1371,10 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
   per sesi, dan tugas background (`/bg`, `/jobs`, `/job stop`, tool
   `bash` `background:true`).
 
+
+<details>
+<summary><strong>Riwayat versi lama (v0.24 ke bawah)</strong></summary>
+
 - **v0.24.8** — pilihan model/provider kini tersimpan permanen:
   memilih lewat picker `/model`/`/models`, `/model <nama>`, atau
   picker `/provider` menulis ke config (atomik, field lain utuh),
@@ -1412,6 +1473,16 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
   gate, `/undo`, tema, animasi + gradasi, status bar/line.
 - **v0.1.0–v0.3.x** — fondasi agent + tool, provider kustom, dashboard.
 
+</details>
+
+---
+
 ## Lisensi
 
 [MIT](LICENSE)
+
+<div align="center">
+
+*Dibangun untuk terminal — dan untuk HP yang menjalankannya.*
+
+</div>
