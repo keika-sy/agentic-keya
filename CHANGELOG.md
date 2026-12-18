@@ -2,6 +2,9 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.29.8** — tombol "↑ Kembali ke atas" dihapus dari README
+  (sembilan tombol terasa kebanyakan); daftar isi tetap jadi
+  navigasi. Tanpa perubahan perilaku.
 - **v0.29.7** — README menerapkan lima pola referensi modern:
   demo visual animasi mandiri `assets/demo.svg` (teks persis renderer
   asli, bertahap, hormat `prefers-reduced-motion`), daftar isi bisa

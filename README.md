@@ -9,7 +9,7 @@
 # Agentic Keya
 
 [![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.29.7-blue?style=flat-square)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.29.8-blue?style=flat-square)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
 
 **[Instalasi](#-instalasi)** · **[Mulai cepat](#-mulai-cepat)** ·
@@ -48,8 +48,6 @@ menentukan.
 - [📌 Status](#-status)
 - [📚 Dokumentasi](#-dokumentasi)
 - [📄 Lisensi](#-lisensi)
-
-<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
@@ -91,8 +89,6 @@ git pull && ./install.sh
 Config dan sesi di `~/.keya/` tidak tersentuh update, cara mana pun
 yang dipakai.
 
-<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
-
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
 ## 🚀 Mulai cepat
@@ -123,8 +119,6 @@ penuh. Pakai hanya di folder yang memang kamu relakan diubah.
 Daftar perintah lengkap, konfigurasi, dan environment variable ada
 di [docs/mulai-cepat.md](docs/mulai-cepat.md).
 
-<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
-
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
 ## 🖥️ Tampilan
@@ -145,8 +139,6 @@ Jawaban dirender sebagai markdown sungguhan saat mengalir — heading,
 penanda mentah. Saat keya menulis kode, cabang eksekusinya hidup: pena
 bergerak, label `menulis <file>` disapu gradasi, dan penghitung baris naik
 menuju totalnya sebelum ditutup cabang final `✓`.
-
-<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
@@ -172,8 +164,6 @@ Detail tiap fitur, termasuk batasnya, ada di [docs/fitur.md](docs/fitur.md).
 Alur satu giliran dan diagram arsitekturnya ada di
 [docs/arsitektur.md](docs/arsitektur.md#diagram).
 
-<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
-
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
 ## 🔒 Keamanan
@@ -185,19 +175,15 @@ hash lewat `/trust`; isinya berubah, kepercayaan diminta ulang.
 Model izin lengkap dan batasnya ada di
 [docs/keamanan.md](docs/keamanan.md).
 
-<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
-
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
 ## 📌 Status
 
-Versi 0.29.7, suite test 441 hijau. Keya dipakai harian di Termux dan
+Versi 0.29.8, suite test 441 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
 diff, dicatat di [docs/roadmap.md](docs/roadmap.md).
-
-<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
@@ -212,15 +198,11 @@ diff, dicatat di [docs/roadmap.md](docs/roadmap.md).
 - [Roadmap & status](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 
-<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
-
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
 ## 📄 Lisensi
 
 [MIT](LICENSE)
-
-<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
