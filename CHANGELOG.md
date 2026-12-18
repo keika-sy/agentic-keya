@@ -2,6 +2,18 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.29.11** — `/models` lintas provider: satu picker berisi model
+  semua provider berkelompok per provider, filter menyaring nama
+  model dan provider, memilih model provider lain memindah provider
+  sekalian dan tersimpan; daftar dari cache config, refresh per
+  provider di dalam picker. `/model <nama>` di provider lain ikut
+  memindah, nama ambigu ditolak, bentuk `<provider>/<model>`
+  diterima bila tidak bentrok. Trust project sekarang **bawaan
+  langsung aktif** — awalan startup bersih tanpa baris peringatan;
+  pengelolaan pindah ke `/trust` (daftar + status, matikan/nyalakan
+  per item atau semua) dan mode ketat lama tersedia lewat
+  `/trust ketat` / config `trustProject: false` /
+  `KEYA_TRUST_PROJECT=0`.
 - **v0.29.10** — pemberitahuan trust saat startup diringkas jadi satu
   baris terpusat (`⚠ N item project belum dipercaya · /trust untuk
   melihat`), tidak lagi mendaftar semua nama di bawah banner. Detail

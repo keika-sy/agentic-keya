@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const { StringDecoder } = require('string_decoder');
-const { loadConfig, loadStore, saveStore, persistProviderModel, persistActiveProvider, publicConfig, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps, resolveContextWindow, applyEnvOverrides } = require('../lib/config');
+const { loadConfig, loadStore, saveStore, persistActiveProvider, persistProviderSelection, publicConfig, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps, resolveContextWindow, applyEnvOverrides } = require('../lib/config');
 const { systemPrompt, runTurn, runDelegatedTurn, spawnSubagent, listModels, fetchModels, splitForCompact, buildCompacted, historyStats, summarizeHistory, LinearRenderer, expandDiffText } = require('../lib/agent');
 const { runBash, toolDefsFor } = require('../lib/tools');
 const { expandAtFiles, userContent, imageMarker } = require('../lib/atfile');
@@ -72,21 +72,21 @@ Opsi:
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BOX=1 (matikan tampilan kotak per giliran, kembali ke label You ❯ / keya ❯) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000) / KEYA_STREAM_TIMEOUT_MS (timeout absolut satu respons streaming provider, default 900000) / KEYA_MAX_STEPS (batas langkah tool per giliran, default 50, maks 500; mentok di REPL ditanya lanjut, berhenti = efek tool terakhir dilaporkan + satu langkah penutup tanpa tool) / KEYA_DIFF=side|stack (paksa diff izin berdampingan kiri-merah kanan-hijau atau bertumpuk; default auto: side bila terminal >= 100 kolom) / KEYA_STRIP_REASONING=0|1 (0 = jangan saring blok <think> yang bocor ke jawaban) / KEYA_MARKDOWN=0|1 (0 = matikan render markdown penuh, kembali tampilan lama; pipa selalu markdown mentah) / KEYA_SYNTAX=0|1 (0 = matikan syntax highlighting blok kode + diff) / KEYA_TREE_DIFF=0|1 (0 = matikan mini-diff isi baris berubah di tree eksekusi; pipa selalu hitungan saja) / KEYA_WEB_SEARCH=0|1 (0 = matikan tool web_search/web_fetch) / KEYA_CHECKPOINT_AUTO=0|1 (0 = matikan checkpoint otomatis giliran edit besar) / KEYA_CONTEXT_WINDOW (override context window /context, angka tokens) / KEYA_GOAL_TOKEN_BUDGET (budget tokens loop /goal, default 200000). Env boolean hanya menerima persis 0 atau 1 — nilai lain diabaikan
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BOX=1 (matikan tampilan kotak per giliran, kembali ke label You ❯ / keya ❯) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000) / KEYA_STREAM_TIMEOUT_MS (timeout absolut satu respons streaming provider, default 900000) / KEYA_MAX_STEPS (batas langkah tool per giliran, default 50, maks 500; mentok di REPL ditanya lanjut, berhenti = efek tool terakhir dilaporkan + satu langkah penutup tanpa tool) / KEYA_DIFF=side|stack (paksa diff izin berdampingan kiri-merah kanan-hijau atau bertumpuk; default auto: side bila terminal >= 100 kolom) / KEYA_STRIP_REASONING=0|1 (0 = jangan saring blok <think> yang bocor ke jawaban) / KEYA_MARKDOWN=0|1 (0 = matikan render markdown penuh, kembali tampilan lama; pipa selalu markdown mentah) / KEYA_SYNTAX=0|1 (0 = matikan syntax highlighting blok kode + diff) / KEYA_TREE_DIFF=0|1 (0 = matikan mini-diff isi baris berubah di tree eksekusi; pipa selalu hitungan saja) / KEYA_WEB_SEARCH=0|1 (0 = matikan tool web_search/web_fetch) / KEYA_CHECKPOINT_AUTO=0|1 (0 = matikan checkpoint otomatis giliran edit besar) / KEYA_TRUST_PROJECT=0|1 (bawaan 1: item project langsung dipercaya/aktif; 0 = mode ketat, wajib /trust per hash) / KEYA_CONTEXT_WINDOW (override context window /context, angka tokens) / KEYA_GOAL_TOKEN_BUDGET (budget tokens loop /goal, default 200000). Env boolean hanya menerima persis 0 atau 1 — nilai lain diabaikan
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks; @gambar.jpg/png/webp/gif (maks 5MB, di dalam project) melampirkan gambar untuk model vision.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
 Input multi-baris: tempel teks multi-baris apa adanya (bracketed paste — newline tempelan tidak mengirim; tempelan besar tampil sebagai [tempelan N baris]), Alt+Enter / Ctrl+J menyisipkan baris baru tanpa mengirim, Enter mengirim utuh. Slash command tetap satu baris.
-Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama|nomor] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] (/full) /doctor /checkpoint [nama|file…] /checkpoint hapus <nomor|id> /checkpoints /rollback [id] /cost /context /commands /rules /agents /hooks /trust [semua|<jenis>/<nama>|<nama>] /bg <perintah> /jobs /job [stop] <id> /undo /copy /clear /plan /build /yolo /diff /revert <nomor|path> /compact /notify [on|off] /save /resume /sessions /rewind [n] [--files] /branch [nama] /goal <kondisi> [--check "<perintah>"] [--max N] /review [provider/model] /mcp /worktree [new <nama>|list|rm <nama> [--force] [--branch]] /exit /quit
-Custom commands: .keya/commands/<nama>.md (project) + ~/.keya/commands/<nama>.md (global) jadi /<nama> ($ARGUMENTS, $1..$9); frontmatter agent: mendelegasikan ke subagent. Rules: .keya/rules/*.md + ~/.keya/rules/*.md (frontmatter paths: glob = path-scoped, tanpa paths = selalu aktif). Subagent: .keya/agents/*.md + ~/.keya/agents/*.md (frontmatter name/description/model/provider/tools, isi = system prompt agent) lewat tool spawn_agent. Hooks: .keya/hooks.json + ~/.keya/hooks.json (SessionStart/PreToolUse/PostToolUse/Stop; PreToolUse bisa memblokir tool). Command/rule/agent/hook/skill project + instruksi AGENTS.md/KEYA.md wajib dipercaya dulu lewat /trust (hash isi file; /trust skills/<nama>, /trust instruksi/AGENTS.md); global milikmu sendiri. Mode frontmatter command hanya boleh menurunkan izin mode sesi (plan<ask<yolo), tidak pernah menaikkan. MCP: .keya/mcp.json + ~/.keya/mcp.json ({servers:{nama:{command,args,env,timeout}}}) — tool server jadi mcp__<server>__<tool>, butuh izin, ditolak di mode plan, server project wajib /trust mcp/<nama> sebelum jalan. Worktree: /worktree new <nama> (.keya/worktrees/<nama>, branch keya/<nama>); spawn_agent isolation:"worktree" menjalankan subagent terisolasi di worktree baru.`;
+Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama|nomor] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] (/full) /doctor /checkpoint [nama|file…] /checkpoint hapus <nomor|id> /checkpoints /rollback [id] /cost /context /commands /rules /agents /hooks /trust [matikan|nyalakan|ketat|bawaan|semua|<jenis>/<nama>] /bg <perintah> /jobs /job [stop] <id> /undo /copy /clear /plan /build /yolo /diff /revert <nomor|path> /compact /notify [on|off] /save /resume /sessions /rewind [n] [--files] /branch [nama] /goal <kondisi> [--check "<perintah>"] [--max N] /review [provider/model] /mcp /worktree [new <nama>|list|rm <nama> [--force] [--branch]] /exit /quit
+Custom commands: .keya/commands/<nama>.md (project) + ~/.keya/commands/<nama>.md (global) jadi /<nama> ($ARGUMENTS, $1..$9); frontmatter agent: mendelegasikan ke subagent. Rules: .keya/rules/*.md + ~/.keya/rules/*.md (frontmatter paths: glob = path-scoped, tanpa paths = selalu aktif). Subagent: .keya/agents/*.md + ~/.keya/agents/*.md (frontmatter name/description/model/provider/tools, isi = system prompt agent) lewat tool spawn_agent. Hooks: .keya/hooks.json + ~/.keya/hooks.json (SessionStart/PreToolUse/PostToolUse/Stop; PreToolUse bisa memblokir tool). Command/rule/agent/hook/skill project + instruksi AGENTS.md/KEYA.md secara bawaan langsung dipercaya/aktif; kelola di /trust (matikan per item/semua, atau /trust ketat untuk mode wajib izin per hash). Global milikmu sendiri. Mode frontmatter command hanya boleh menurunkan izin mode sesi (plan<ask<yolo), tidak pernah menaikkan. MCP: .keya/mcp.json + ~/.keya/mcp.json ({servers:{nama:{command,args,env,timeout}}}) — tool server jadi mcp__<server>__<tool>, butuh izin, ditolak di mode plan, server project bawaan aktif, kelola di /trust. Worktree: /worktree new <nama> (.keya/worktrees/<nama>, branch keya/<nama>); spawn_agent isolation:"worktree" menjalankan subagent terisolasi di worktree baru.`;
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
   ['/provider', 'Pilih provider aktif (menu panah; pipa: picker bernomor; tersimpan di config)'],
   ['/provider <nama>', 'Ganti provider aktif (model ikut provider; tersimpan di config)'],
-  ['/model', 'Pilih model (menu panah + filter ketik; pipa: picker bernomor ringkas; tersimpan di config)'],
-  ['/model <nama>', 'Ganti model provider aktif (tersimpan di config)'],
-  ['/models', 'Alias /model: buka picker model (pipa: daftar ringkas bernomor)'],
+  ['/model', 'Pilih model dari semua provider (berkelompok per provider; filter nama model/provider; pipa: bernomor)'],
+  ['/model <nama>', 'Ganti model; nama di provider lain ikut memindah provider (ambigu ditolak; bentuk <provider>/<model> diterima bila tidak bentrok)'],
+  ['/models', 'Alias /model: picker model lintas provider (pipa: daftar bernomor berkelompok)'],
   ['/skills', 'Daftar skill terpasang + status trust project (menu panah; Enter = muat)'],
   ['/skill [nama]', 'Muat skill manual untuk giliran berikut (tanpa nama = /skills)'],
   ['/theme [nama|nomor]', 'Ganti tema: default / matrix / mono / sunset (tanpa argumen: pilih nomor/nama)'],
@@ -106,7 +106,7 @@ const SLASH_HELP = [
   ['/rules', 'Daftar rules + status aktif (.keya/rules + ~/.keya/rules)'],
   ['/agents', 'Daftar subagent + status trust (.keya/agents + ~/.keya/agents)'],
   ['/hooks', 'Daftar hook + status trust (.keya/hooks.json + ~/.keya/hooks.json)'],
-  ['/trust [semua|<jenis>/<nama>|<nama>]', 'Izinkan command/rule/agent/hook/skill/instruksi/server MCP project — jenis: commands/rules/agents/hooks/skills/instruksi/mcp (tanpa argumen: daftar yang belum dipercaya)'],
+  ['/trust [matikan|nyalakan|ketat|bawaan|semua|<jenis>/<nama>]', 'Pengaturan trust project: bawaan langsung aktif; tanpa argumen daftar + status, matikan/nyalakan per item atau semua, ketat = wajib izin per hash, bawaan = kembali percaya'],
   ['/bg <perintah>', 'Jalankan perintah bash di background'],
   ['/jobs', 'Daftar tugas background'],
   ['/job <id>', 'Output terakhir tugas background'],
@@ -170,6 +170,30 @@ function getMcp(ctx) {
 // Command/rule project yang belum dipercaya (prompt pihak ketiga yang
 // Item project yang belum dipercaya (prompt pihak ketiga yang
 // belum diizinkan user) — tidak aktif sampai /trust.
+// Semua item project yang dikelola /trust (aktif, dimatikan, maupun
+// belum dipercaya di mode ketat).
+function projectTrustItems(cwd) {
+  const skillResult = skillsLib.discoverSkills({ cwd });
+  const cmdResult = commandsLib.discoverCommands({ cwd, builtinNames: BUILTIN_SLASH });
+  const ruleResult = rulesLib.discoverRules({ cwd });
+  return [
+    ...[...cmdResult.commands, ...(cmdResult.untrusted || [])]
+      .filter(c => c.source === 'project' && !c.conflict).map(item => ({ kind: 'commands', item })),
+    ...[...ruleResult.rules, ...(ruleResult.untrusted || [])]
+      .filter(r => r.source === 'project').map(item => ({ kind: 'rules', item })),
+    ...agentsLib.discoverAgents({ cwd }).agents
+      .filter(a => a.source === 'project').map(item => ({ kind: 'agents', item })),
+    ...hooksLib.discoverHooks({ cwd }).files
+      .filter(f => f.source === 'project' && f.count > 0).map(item => ({ kind: 'hooks', item })),
+    ...mcpLib.discoverMcp({ cwd }).servers
+      .filter(m => m.source === 'project').map(item => ({ kind: 'mcp', item })),
+    ...skillResult.skills
+      .filter(sk => sk.source === 'project').map(item => ({ kind: 'skills', item })),
+    ...(skillResult.untrusted || []).map(item => ({ kind: 'skills', item })),
+    ...trustLib.discoverProjectInstructions(cwd)
+      .filter(ins => !ins.rejected).map(item => ({ kind: 'instruksi', item })),
+  ];
+}
 function untrustedProjectItems(cwd) {
   const items = [];
   const cmdResult = commandsLib.discoverCommands({ cwd, builtinNames: BUILTIN_SLASH });
@@ -201,6 +225,10 @@ function untrustedProjectItems(cwd) {
 // /trust. Dinding nama di bawah banner bikin awalan terlihat berantakan,
 // apalagi di HP. Satu-dua item masih enak disebut namanya.
 function untrustedNotice(cwd) {
+  // Bawaan trust ON (v0.29.11): awalan bersih, tanpa baris peringatan
+  // sama sekali. Pengelolaan trust ada di /trust. Baris ringkas hanya
+  // tampil di mode ketat.
+  if (trustLib.trustProjectEnabled()) return null;
   const items = untrustedProjectItems(cwd);
   if (!items.length) return null;
   const names = items.length <= 2
@@ -816,15 +844,21 @@ function makeCompleter(ctx) {
     try {
       if (cmd === '/provider') pool = Object.keys(loadStore().providers);
       else if (cmd === '/model') {
-        const saved = (loadStore().providers[ctx.cfg.provider] || {}).models;
-        pool = Array.isArray(saved) && saved.length ? saved : (ctx.modelCache ? ctx.modelCache.list : []);
+        // Lintas provider: nama model semua provider + bentuk
+        // provider/model, dari cache config saja (tidak menembak jaringan).
+        pool = [];
+        for (const [pname, p] of Object.entries(loadStore().providers)) {
+          const models = [...new Set([...(Array.isArray(p.models) ? p.models : []), p.model].filter(Boolean).map(String))];
+          for (const m of models) pool.push(m, `${pname}/${m}`);
+        }
+        pool = [...new Set(pool)];
       } else if (cmd === '/theme') pool = [...ui.THEMES];
       else if (cmd === '/notify' || cmd === '/markdown' || cmd === '/syntax' || cmd === '/treediff') pool = ['on', 'off'];
       else if (cmd === '/skill') pool = skillsLib.discoverSkills({ cwd: ctx.cwd }).skills.map(s => s.name);
       else if (cmd === '/goal') pool = ['clear'];
       else if (cmd === '/rewind') pool = ['--files'];
       else if (cmd === '/worktree') pool = ['new', 'list', 'rm'];
-      else if (cmd === '/trust') pool = ['semua', ...untrustedProjectItems(ctx.cwd).map(({ kind, item }) => `${kind}/${item.name}`)];
+      else if (cmd === '/trust') pool = ['semua', 'matikan', 'nyalakan', 'ketat', 'bawaan', ...projectTrustItems(ctx.cwd).map(({ kind, item }) => `${kind}/${item.name}`)];
       else if (cmd === '/expand' || cmd === '/full') pool = (ctx.lastDiffs || []).map(d => d.path);
     } catch {}
     if (!pool.length) return [[], line];
@@ -1012,18 +1046,36 @@ function applyTheme(name, ctx) {
   return `[tema: ${name}] ${note}` + (process.env.KEYA_THEME ? ' (catatan: env KEYA_THEME tetap menang saat start berikut)' : '');
 }
 
-// Terapkan pilihan model ke sesi + simpan permanen ke config provider
-// aktif (v0.24.8). Dulu pilihan hanya di memori: banner sesi berikut
-// kembali ke model lama. Gagal menulis = peringatan jujur di hasil,
-// pilihan tetap berlaku sesi ini, tidak crash.
-function applyModel(ctx, name) {
-  ctx.cfg.model = name;
-  const r = persistProviderModel(ctx.cfg.provider, name);
-  if (r.saved && r.store) ctx.cfg.providers = r.store.providers;
+// Terapkan pilihan model ke sesi + simpan permanen ke config (v0.24.8,
+// lintas provider v0.29.11): memilih model provider lain memindah
+// provider aktif sekalian, ditulis satu saveStore. Gagal menulis =
+// peringatan jujur, pilihan tetap berlaku sesi ini, tidak crash.
+function applyModelSelection(ctx, provider, name) {
+  const store = loadStore();
+  const p = store.providers[provider];
+  if (!p) return { saved: false, note: `provider "${provider}" tidak ada di config`, output: `Provider tidak ditemukan: ${provider}` };
+  const r = persistProviderSelection(provider, name);
+  const { cfg } = ctx;
+  cfg.provider = provider; cfg.activeProvider = provider;
+  cfg.baseURL = p.baseURL; cfg.apiKey = p.apiKey || ''; cfg.model = name;
+  cfg.providers = (r.store && r.store.providers) || store.providers;
+  // Env override tetap menang sesi ini (temuan 61), disebut jujur.
+  const envApplied = applyEnvOverrides(cfg);
+  cfg.baseURL = String(cfg.baseURL || '').replace(/\/+$/, '');
+  ctx.modelCache = null;
+  const envNote = envApplied.length
+    ? `; env ${envApplied.join('/')} tetap menang sesi ini (baseURL/key/model efektif dari env, bukan store)`
+    : '';
   const note = r.saved
-    ? 'tersimpan di config' + (process.env.KEYA_MODEL ? '; env KEYA_MODEL tetap menang saat start berikut' : '')
-    : `⚠ tidak tersimpan ke config (${r.error}) — berlaku sesi ini saja`;
-  return { saved: r.saved, note, output: `model: ${name} (${note})` };
+    ? 'tersimpan di config'
+      + (process.env.KEYA_PROVIDER ? '; env KEYA_PROVIDER tetap menang saat start berikut' : '')
+      + (process.env.KEYA_MODEL ? '; env KEYA_MODEL tetap menang saat start berikut' : '') + envNote
+    : `⚠ tidak tersimpan ke config (${r.error}) — berlaku sesi ini saja` + envNote;
+  return { saved: r.saved, note, output: `model: ${name} · provider: ${provider} (${note})` };
+}
+
+function applyModel(ctx, name) {
+  return applyModelSelection(ctx, ctx.cfg.provider, name);
 }
 
 function switchProvider(ctx, name) {
@@ -1050,42 +1102,64 @@ function switchProvider(ctx, name) {
   return `[provider aktif: ${name} · model ${cfg.model} · ${note}]`;
 }
 
-// Teks picker model: dikelompokkan per prefix sebelum '/', aktif ditandai *.
-function groupedModelIds(models) {
-  const groups = new Map();
-  for (const id of models) {
-    const g = id.includes('/') ? id.split('/')[0] : '(tanpa prefix)';
-    if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push(id);
-  }
-  return { groups, flat: [...groups.values()].flat() };
+// Katalog model LINTAS PROVIDER (v0.29.11): semua provider terkonfigurasi,
+// provider aktif duluan lalu urutan config. Daftar tiap provider dari
+// cache models[] config — membuka picker tidak menembak jaringan sama
+// sekali. Provider tanpa cache: model terkonfigurasinya saja yang
+// tampil, plus opsi ambil daftar (refresh per provider di picker).
+// overrides: hasil refresh sesi ini { namaProvider: [model...] }.
+function providerCatalog(ctx, overrides = {}) {
+  const store = loadStore();
+  const names = Object.keys(store.providers);
+  names.sort((a, b) => (a === ctx.cfg.provider ? -1 : b === ctx.cfg.provider ? 1 : 0));
+  return names.map((name) => {
+    const prov = store.providers[name] || {};
+    const cached = Array.isArray(overrides[name]) ? overrides[name]
+      : (Array.isArray(prov.models) ? prov.models : null);
+    const models = [...new Set([...(cached || []), prov.model].filter(Boolean).map(String))];
+    return { name, prov, models, cached: !!cached, cachedCount: cached ? cached.length : 0 };
+  });
 }
 
-// Teks picker pipa: bernomor tapi DIBATASI (v0.24.7) — daftar 66 model
-// tidak lagi memenuhi layar. Nomor di luar yang tampil tetap bisa
-// diketik karena ctx.picker menyimpan daftar penuh; cara lain yang
-// selalu jelas: /model <nama>.
-function modelPickerText(models, active, limit = 20) {
-  const { groups, flat } = groupedModelIds(models);
-  const lines = [`Pilih model (${models.length} model) — ketik nomor, nama langsung, atau q untuk batal:`];
+// Entri picker datar dari katalog: model tiap provider, ditutup opsi
+// refresh provider itu. Nilai entri objek {provider, model} atau
+// {refreshProvider} — nama model sama di dua provider tetap beda entri.
+const FETCH_SENTINEL = '↻ Ambil daftar model dari provider';
+function catalogEntries(catalog) {
+  const entries = [];
+  for (const g of catalog) {
+    for (const model of g.models) entries.push({ provider: g.name, model });
+    entries.push({ refreshProvider: g.name, cachedCount: g.cachedCount, cached: g.cached });
+  }
+  return entries;
+}
+
+// Teks picker pipa: bernomor berkelompok provider, DIBATASI tampilannya
+// (v0.24.7) — nomor di luar yang tampil tetap bisa diketik karena
+// ctx.picker menyimpan daftar penuh.
+function modelPickerText(catalog, activeProvider, activeModel, limit = 20) {
+  const entries = catalogEntries(catalog);
+  const totalModels = catalog.reduce((n, g) => n + g.models.length, 0);
+  const lines = [`Pilih model (${totalModels} model · ${catalog.length} provider) — ketik nomor, nama langsung, atau q untuk batal:`];
   let shown = 0;
-  for (const [g, items] of groups) {
+  for (const g of catalog) {
     if (shown >= limit) break;
-    lines.push(`  [${g}]`);
-    for (const id of items) {
+    lines.push(`  ${g.name}${g.name === activeProvider ? ' · aktif' : ''}`);
+    for (const e of entries.filter(x => x.provider === g.name || x.refreshProvider === g.name)) {
       if (shown >= limit) break;
       shown++;
-      const n = flat.indexOf(id) + 1;
-      lines.push(`   ${n}. ${id}${id === active ? ' • aktif' : ''}`);
+      const n = entries.indexOf(e) + 1;
+      if (e.refreshProvider) {
+        lines.push(`   ${n}. ${FETCH_SENTINEL}${e.cached ? ` (${e.cachedCount} model tersimpan)` : ' (belum ada daftar tersimpan)'}`);
+      } else {
+        const aktif = g.name === activeProvider && e.model === activeModel;
+        lines.push(`   ${n}. ${e.model}${aktif ? ' • aktif' : ''}`);
+      }
     }
   }
-  if (flat.length > shown) lines.push(`  … ${flat.length - shown} model lain tidak ditampilkan — ketik nomornya, nama langsung, atau /model <nama>`);
-  return { text: lines.join('\n'), flat };
+  if (entries.length > shown) lines.push(`  … ${entries.length - shown} pilihan lain tidak ditampilkan — ketik nomornya, nama langsung, atau /model <nama>`);
+  return { text: lines.join('\n'), entries };
 }
-
-// Item sentinel di picker /model: memilihnya mem-fetch daftar model segar
-// dari provider (dan menyimpannya ke config), bukan memilih model.
-const FETCH_SENTINEL = '↻ Ambil daftar model dari provider';
 
 function saveProviderModels(name, models) {
   if (!name || !Array.isArray(models)) return;
@@ -1095,22 +1169,17 @@ function saveProviderModels(name, models) {
   } catch {}
 }
 
-function knownModels(ctx) {
-  const cacheKey = (ctx.cfg.provider || '') + '|' + ctx.cfg.baseURL;
-  if (ctx.modelCache && ctx.modelCache.key === cacheKey && Array.isArray(ctx.modelCache.list)) return ctx.modelCache.list;
-  const saved = (loadStore().providers[ctx.cfg.provider] || {}).models;
-  return Array.isArray(saved) ? saved : [];
-}
-
-async function loadModelList(ctx, { refresh = false } = {}) {
-  let models;
-  if (!refresh) models = knownModels(ctx);
-  if (refresh || !models || !models.length) {
-    models = await fetchModels(ctx.cfg, { signal: ctx.slashSignal || null });
-    if (models.length) saveProviderModels(ctx.cfg.provider, models);
-  }
-  models = [...new Set((models || []).map(String).filter(Boolean))];
-  ctx.modelCache = { key: (ctx.cfg.provider || '') + '|' + ctx.cfg.baseURL, list: models };
+// Ambil daftar segar SATU provider (refresh picker). Provider aktif
+// memakai cfg efektif (env override ikut); provider lain dari store.
+async function refreshProviderModels(ctx, name) {
+  const store = loadStore();
+  const prov = store.providers[name];
+  if (!prov) throw new Error(`provider "${name}" tidak ada di config`);
+  const target = name === ctx.cfg.provider
+    ? { baseURL: ctx.cfg.baseURL, apiKey: ctx.cfg.apiKey }
+    : { baseURL: prov.baseURL, apiKey: prov.apiKey || '' };
+  const models = [...new Set((await fetchModels(target, { signal: ctx.slashSignal || null })).map(String).filter(Boolean))];
+  if (models.length) saveProviderModels(name, models);
   return models;
 }
 
@@ -1131,30 +1200,61 @@ function modelSuggestions(name, models) {
     }
     if (score >= 0) scored.push({ id, score });
   }
-  return scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, 5).map(x => x.id);
+  return scored.sort((a, b) => b.score - a.score).slice(0, 5).map(x => x.id);
 }
 
-// /model <nama>: bila daftar model diketahui (cache/config) atau bisa
-// diambil dari provider, nama asing ditolak + diberi saran — tidak
-// diam-diam diterima. Bila daftar memang tidak bisa dicek (fetch gagal /
-// kosong), model tetap dipasang tapi diberi catatan jujur.
-async function setModelArg(ctx, name) {
-  let models = knownModels(ctx);
-  let note = '';
-  if (!models.length) {
-    try { models = await loadModelList(ctx); }
-    catch (e) {
-      if (e && e.name === 'AbortError') throw e; // Ctrl+C slash (36)
-      note = 'daftar model tidak bisa dicek: ' + e.message;
+// Selesaikan nama model dari katalog lintas provider. Return
+// {provider, model, note?} | {error}. Aturan bentrok nama ber-slash:
+// kecocokan nama utuh persis di katalog menang; bentuk
+// <provider>/<model> hanya dipakai bila tidak ada kecocokan utuh lain
+// yang membuatnya ambigu. Nama sama di >1 provider = ambigu, tidak
+// ditebak — pilih lewat picker yang membedakan kelompoknya.
+function resolveModelName(catalog, name) {
+  const exact = [];
+  for (const g of catalog) {
+    if (g.models.includes(name)) exact.push({ provider: g.name, model: name });
+  }
+  const slash = name.indexOf('/');
+  let viaProvider = null;
+  if (slash > 0) {
+    const pname = name.slice(0, slash);
+    const rest = name.slice(slash + 1);
+    const g = catalog.find(x => x.name === pname);
+    if (g && rest) {
+      if (g.models.includes(rest)) viaProvider = { provider: pname, model: rest };
+      else if (!g.cached) viaProvider = { provider: pname, model: rest, note: `daftar model ${pname} belum tersimpan, nama tidak bisa dicek` };
     }
-    if (!models.length && !note) note = 'provider tidak mengembalikan daftar model untuk dicek';
   }
-  if (models.length && !models.includes(name)) {
-    const saran = modelSuggestions(name, models);
-    return `Model tidak ditemukan: ${name}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''}\nPilih lewat /model, atau cek nama persisnya. Model aktif tidak berubah: ${ctx.cfg.model}`;
+  const same = (a, b) => a && b && a.provider === b.provider && a.model === b.model;
+  if (exact.length === 1 && (!viaProvider || same(exact[0], viaProvider))) return exact[0];
+  if (!exact.length && viaProvider) return viaProvider;
+  if (exact.length > 1 || (exact.length === 1 && viaProvider && !same(exact[0], viaProvider))) {
+    const opts = [...exact, ...(viaProvider && !exact.some(e => same(e, viaProvider)) ? [viaProvider] : [])];
+    return {
+      error: `Model ambigu: ${name} ada di ${opts.map(o => `${o.provider}/${o.model}`).join(', ')} — pilih lewat /models supaya providernya jelas. Model aktif tidak berubah.`,
+    };
   }
-  const applied = applyModel(ctx, name);
-  return applied.output + (note ? ` (${note})` : '');
+  return { error: null };
+}
+
+// /model <nama>: cari di semua provider (cache config, tanpa jaringan).
+// Ketemu di provider lain = pindah sekalian. Tidak ketemu = ditolak +
+// saran lintas provider; bentuk <provider>/<model> untuk provider yang
+// daftarnya belum tersimpan diterima dengan catatan jujur.
+async function setModelArg(ctx, name) {
+  const catalog = providerCatalog(ctx);
+  if (!catalog.length) return '(belum ada provider — keya provider add)';
+  const r = resolveModelName(catalog, name);
+  if (r.error) return r.error;
+  if (!r.provider) {
+    const all = catalog.flatMap(g => g.models.map(m => `${g.name}/${m}`));
+    const saran = modelSuggestions(name, all);
+    const belumCache = catalog.filter(g => !g.cached).map(g => g.name);
+    return `Model tidak ditemukan: ${name}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''}\n`
+      + `Pilih lewat /models${belumCache.length ? ` (daftar ${belumCache.join(', ')} belum tersimpan — ambil dulu dari picker, atau pakai /model <provider>/<model>)` : ''}, atau cek nama persisnya. Model aktif tidak berubah: ${ctx.cfg.model} · provider: ${ctx.cfg.provider}`;
+  }
+  const applied = applyModelSelection(ctx, r.provider, r.model);
+  return applied.output + (r.note ? ` (${r.note})` : '');
 }
 
 function normalizePickResult(result) {
@@ -1163,44 +1263,67 @@ function normalizePickResult(result) {
   return result;
 }
 
-// Picker model interaktif bersama mode simpel + dashboard. pick(opts)
-// mengembalikan {value} | {cancelled:true} (+ summarized bila menu sudah
-// mencetak ringkasan konfirmasi sendiri). Sentinel refresh membuka lagi
-// picker dengan daftar segar; input menu tidak pernah jadi pesan chat.
+// Picker model interaktif bersama mode simpel + dashboard: satu daftar
+// berkelompok per provider, filter menyaring nama model + provider.
+// Refresh per provider membuka lagi picker; refresh gagal tampil
+// sebagai notice dan picker tetap bisa dipakai provider lain.
 async function chooseModelInteractive(ctx, pick, { onRefresh = null } = {}) {
-  let models = await loadModelList(ctx);
-  if (!models.length) return { output: '(provider tidak mengembalikan model)' };
+  const overrides = {};
+  let notice = '';
   for (;;) {
-    const { flat } = groupedModelIds(models);
-    const items = flat.map(id => ({
-      label: id,
-      value: id,
-      active: id === ctx.cfg.model,
-      hint: id === ctx.cfg.model ? 'aktif' : '',
-    }));
-    items.push({ label: FETCH_SENTINEL, value: FETCH_SENTINEL, hint: `${models.length} model tersimpan` });
-    const result = normalizePickResult(await pick({
-      title: `Pilih model · ${ctx.cfg.provider || '-'}`,
-      items,
-      initial: Math.max(0, flat.indexOf(ctx.cfg.model)),
-      allowManual: false,
-    }));
-    if (result.cancelled) return { output: '[picker model dibatalkan]', summarized: result.summarized };
-    if (result.value === FETCH_SENTINEL) {
-      if (onRefresh) onRefresh();
-      try { models = await loadModelList(ctx, { refresh: true }); }
-      catch (e) {
-        if (e && e.name === 'AbortError') throw e;
-        return { output: 'Gagal ambil model: ' + e.message + ' — model aktif tidak berubah: ' + ctx.cfg.model };
+    const catalog = providerCatalog(ctx, overrides);
+    if (!catalog.length) return { output: '(belum ada provider — keya provider add)' };
+    const entries = catalogEntries(catalog);
+    const items = entries.map((e) => {
+      if (e.refreshProvider) {
+        return {
+          label: FETCH_SENTINEL, value: e, group: e.refreshProvider,
+          search: e.refreshProvider,
+          hint: e.cached ? `${e.cachedCount} model tersimpan` : 'belum ada daftar tersimpan',
+          summaryLabel: `${FETCH_SENTINEL} · ${e.refreshProvider}`,
+        };
       }
-      if (!models.length) return { output: '(provider tidak mengembalikan model) — model aktif tidak berubah: ' + ctx.cfg.model };
+      const aktif = e.provider === ctx.cfg.provider && e.model === ctx.cfg.model;
+      return {
+        label: e.model, value: e, group: e.provider, search: e.provider,
+        active: aktif, hint: aktif ? 'aktif' : '',
+        summaryLabel: `${e.provider} · ${e.model}`,
+      };
+    });
+    const initial = Math.max(0, entries.findIndex(e => e.provider === ctx.cfg.provider && e.model === ctx.cfg.model));
+    const result = normalizePickResult(await pick({
+      title: 'Pilih model',
+      items,
+      initial,
+      allowManual: false,
+      notice,
+    }));
+    notice = '';
+    if (result.cancelled) return { output: '[picker model dibatalkan]', summarized: result.summarized };
+    const v = result.value;
+    if (v && v.refreshProvider) {
+      if (onRefresh) onRefresh(v.refreshProvider);
+      try {
+        const models = await refreshProviderModels(ctx, v.refreshProvider);
+        if (!models.length) {
+          notice = `⚠ ${v.refreshProvider} tidak mengembalikan model — pilihan lain tetap bisa dipakai`;
+        } else {
+          overrides[v.refreshProvider] = models;
+          notice = `✓ ${models.length} model ${v.refreshProvider} diambil & tersimpan`;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw e;
+        notice = `⚠ Gagal ambil model ${v.refreshProvider}: ${e.message} — pilihan lain tetap bisa dipakai`;
+      }
       continue;
     }
-    const applied = applyModel(ctx, result.value);
-    // notice: menu interaktif sudah mencetak ringkasan pilihannya
-    // sendiri (summarized), jadi status simpan ditampilkan terpisah
-    // oleh pemanggil mode simpel; dashboard memakai output penuh.
-    return { output: applied.output, notice: applied.saved ? '✓ ' + applied.note : applied.note, summarized: result.summarized };
+    if (!v || !v.provider || !v.model) return { output: '[picker model dibatalkan]', summarized: result.summarized };
+    const applied = applyModelSelection(ctx, v.provider, v.model);
+    return {
+      output: applied.output,
+      notice: applied.saved ? `✓ provider ${v.provider} · model ${v.model} · ${applied.note}` : applied.note,
+      summarized: result.summarized,
+    };
   }
 }
 
@@ -1296,22 +1419,33 @@ async function resolvePicker(ctx, raw) {
     return '[resume dibatalkan]';
   }
   if (p.type === 'model') {
-    if (item === FETCH_SENTINEL) {
+    // Ketik nama langsung: selesaikan lintas provider (ambigu ditolak).
+    if (typeof item === 'string') {
+      const r = resolveModelName(providerCatalog(ctx, p.overrides || {}), item);
+      if (r.error) return invalid(r.error + ' Ketik nomor dari daftar, atau q untuk batal.');
+      if (!r.provider) {
+        const all = p.items.filter(x => x.model).map(x => `${x.provider}/${x.model}`);
+        const saran = modelSuggestions(item, all);
+        return invalid(`Model tidak ditemukan: ${item}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''} — ketik nomor/nama dari daftar, atau q untuk batal.`);
+      }
+      item = { provider: r.provider, model: r.model };
+    }
+    if (item && item.refreshProvider) {
       try {
-        const models = await loadModelList(ctx, { refresh: true });
-        if (!models.length) return '(provider tidak mengembalikan model) — ketik /model <nama> manual, atau q untuk batal.';
-        const { text, flat } = modelPickerText(models, ctx.cfg.model);
-        ctx.picker = { type: 'model', items: [...flat, FETCH_SENTINEL] };
-        return `${models.length} model diambil dari provider & tersimpan di config.\n` + text + `\n  ${flat.length + 1}. ${FETCH_SENTINEL}`;
+        const models = await refreshProviderModels(ctx, item.refreshProvider);
+        const overrides = { ...(p.overrides || {}), [item.refreshProvider]: models };
+        const catalog = providerCatalog(ctx, overrides);
+        const { text, entries } = modelPickerText(catalog, ctx.cfg.provider, ctx.cfg.model);
+        ctx.picker = { type: 'model', items: entries, overrides };
+        if (!models.length) return `⚠ ${item.refreshProvider} tidak mengembalikan model — pilihan lain tetap bisa dipakai.\n` + text;
+        return `${models.length} model ${item.refreshProvider} diambil dari provider & tersimpan di config.\n` + text;
       } catch (e) {
-        return 'Gagal ambil model: ' + e.message + ' — ketik /model <nama> manual, atau q untuk batal.';
+        if (e && e.name === 'AbortError') throw e;
+        return `Gagal ambil model ${item.refreshProvider}: ${e.message} — pilihan lain tetap bisa dipakai, ketik nomor/nama lain, atau q untuk batal.`;
       }
     }
-    if (!p.items.includes(item)) {
-      const saran = modelSuggestions(item, p.items.filter(x => x !== FETCH_SENTINEL));
-      return invalid(`Model tidak ditemukan: ${item}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''} — ketik nomor/nama dari daftar, atau q untuk batal.`);
-    }
-    ctx.picker = null; return applyModel(ctx, item).output;
+    if (!item || !item.provider || !item.model) return invalid('Ketik nomor/nama dari daftar, atau q untuk batal.');
+    ctx.picker = null; return applyModelSelection(ctx, item.provider, item.model).output;
   }
   if (p.type === 'provider') {
     const out = switchProvider(ctx, item);
@@ -1389,86 +1523,122 @@ function rollbackAskText(plan) {
     + '\nKeadaan sekarang di-snapshot dulu sebagai pengaman sebelum rollback jalan.';
 }
 
-// /trust (v0.26.0, diperluas v0.27.0): izin eksplisit untuk
-// command/rule/agent/hook/skill/instruksi project. Tanpa argumen =
-// daftar yang belum dipercaya. Argumen: nama, commands/<nama>,
-// rules/<nama>, agents/<nama>, hooks, skills/<nama>,
-// instruksi/AGENTS.md (alias AGENTS.md / agents-md), atau "semua".
-// Mengetik perintah ini adalah
-// izinnya — hash isi file saat ini dicatat; isi berubah = trust lagi.
-function processTrust(arg, cwd) {
-  const skillResult = skillsLib.discoverSkills({ cwd });
-  const cmdResult = commandsLib.discoverCommands({ cwd, builtinNames: BUILTIN_SLASH });
-  const ruleResult = rulesLib.discoverRules({ cwd });
-  const all = [
-    ...[...cmdResult.commands, ...(cmdResult.untrusted || [])]
-      .filter(c => c.source === 'project' && !c.conflict).map(item => ({ kind: 'commands', item })),
-    ...[...ruleResult.rules, ...(ruleResult.untrusted || [])]
-      .filter(r => r.source === 'project').map(item => ({ kind: 'rules', item })),
-    ...agentsLib.discoverAgents({ cwd }).agents
-      .filter(a => a.source === 'project').map(item => ({ kind: 'agents', item })),
-    ...hooksLib.discoverHooks({ cwd }).files
-      .filter(f => f.source === 'project' && f.count > 0).map(item => ({ kind: 'hooks', item })),
-    ...mcpLib.discoverMcp({ cwd }).servers
-      .filter(m => m.source === 'project').map(item => ({ kind: 'mcp', item })),
-    ...skillResult.skills
-      .filter(sk => sk.source === 'project').map(item => ({ kind: 'skills', item })),
-    ...(skillResult.untrusted || []).map(item => ({ kind: 'skills', item })),
-    ...trustLib.discoverProjectInstructions(cwd)
-      .filter(ins => !ins.rejected).map(item => ({ kind: 'instruksi', item })),
-  ];
-  const pending = all.filter(({ item }) => !item.trusted);
-  if (!arg) {
-    if (!pending.length) {
-      return '[trust] tidak ada command/rule/agent/hook/skill/instruksi/server MCP project yang menunggu izin. Yang global di ~/.keya milikmu sendiri, tidak perlu trust.';
+// /trust = pengaturan trust project. Bawaan (v0.29.11): item project
+// langsung dipercaya/aktif, awalan startup bersih. Di sini daftar +
+// statusnya, bisa dimatikan per item/semua, dan mode ketat dinyalakan
+// bagi yang mau perilaku lama (wajib izin per hash isi).
+//   /trust                      daftar + status + cara mengubah
+//   /trust <jenis>/<nama>       nyalakan/izinkan satu item
+//   /trust semua                nyalakan/izinkan semua
+//   /trust matikan <jenis>/<nama>|semua
+//   /trust nyalakan <jenis>/<nama>|semua
+//   /trust ketat                mode ketat (config trustProject:false)
+//   /trust bawaan               kembali percaya bawaan (trustProject:true)
+function processTrust(args, cwd, ctx) {
+  const argv = Array.isArray(args) ? args : (args ? [args] : []);
+  const all = projectTrustItems(cwd);
+  const strict = !trustLib.trustProjectEnabled();
+  const statusOf = ({ item }) => trustLib.isDenied(item.trustPath || item.path)
+    ? 'dimatikan'
+    : (item.trusted ? 'aktif' : 'belum dipercaya');
+  const labels = {
+    commands: 'Command', rules: 'Rule', agents: 'Agent', hooks: 'Hook',
+    skills: 'Skill', instruksi: 'Instruksi', mcp: 'Server MCP',
+  };
+  const findMatches = (rawWanted) => {
+    const alias = { 'agents-md': 'instruksi/AGENTS.md', 'keya-md': 'instruksi/KEYA.md' }[rawWanted.toLowerCase()];
+    const wanted = (alias || rawWanted).replace(/\.md$/, '');
+    return all.filter(({ kind, item }) =>
+      wanted === item.name.replace(/\.md$/, '') || wanted === `${kind}/${item.name}` ||
+      wanted === `${kind}/${item.name.replace(/\.md$/, '')}` ||
+      wanted === `${kind.slice(0, -1)}/${item.name}` || item.path.endsWith('/' + rawWanted) ||
+      item.path.endsWith('/' + wanted + '.md'));
+  };
+  const resolveTarget = (raw) => {
+    const matches = findMatches(raw.replace(/^\.keya\//, ''));
+    if (!matches.length) return { error: `[trust] tidak ditemukan: ${raw} — daftarnya di /trust.` };
+    if (matches.length > 1) {
+      return { error: `[trust] nama "${raw}" ambigu (${matches.map(m => m.kind + '/' + m.item.name).join(', ')}) — sebut lengkap: /trust ${matches[0].kind}/${matches[0].item.name}` };
     }
-    const labels = {
-      commands: 'Command', rules: 'Rule', agents: 'Agent', hooks: 'Hook',
-      skills: 'Skill', instruksi: 'Instruksi', mcp: 'Server MCP',
-    };
-    const lines = [`${pending.length} item project belum dipercaya (belum aktif):`];
-    for (const kind of Object.keys(labels)) {
-      const group = pending.filter(p => p.kind === kind);
-      if (!group.length) continue;
-      lines.push('', `${labels[kind]} (${group.length}):`);
-      for (const { item } of group) {
-        lines.push(`  ${kind}/${item.name} — ${item.path}`);
-        if (item.description) lines.push('      ' + item.description);
-      }
-    }
-    lines.push('', 'Baca dulu isinya, lalu izinkan per nama: /trust <jenis>/<nama> (mis. /trust skills/demo), atau semuanya: /trust semua.');
-    return lines.join('\n');
-  }
-  const record = ({ kind, item }) => {
-    // Server MCP: kepercayaan per entri config (trustPath), bukan
-    // seluruh file — mengubah server lain tidak menggugurkannya.
+    return { target: matches[0] };
+  };
+  const enable = ({ kind, item }) => {
     trustLib.recordTrust(item.trustPath || item.path, item.hash);
     return `[trust] ${kind}/${item.name} dipercaya (hash ${item.hash.slice(0, 8)}…)`;
   };
-  if (arg === 'semua') {
-    if (!pending.length) return '[trust] tidak ada yang menunggu izin.';
-    return pending.map(record).join('\n') + '\nBerlaku mulai pemakaian berikut; isi file berubah = trust lagi.';
+  const disable = ({ kind, item }) => {
+    trustLib.recordUntrust(item.trustPath || item.path);
+    return `[trust] ${kind}/${item.name} dimatikan — tidak aktif sampai dinyalakan lagi`;
+  };
+  const setMode = (on) => {
+    const note = persistSetting('trustProject', on);
+    if (ctx && ctx.cfg) ctx.cfg.trustProject = on;
+    const env = process.env.KEYA_TRUST_PROJECT;
+    const envNote = (env === '0' || env === '1')
+      ? ` Catatan: env KEYA_TRUST_PROJECT=${env} sesi ini tetap menang.`
+      : '';
+    return on
+      ? `[trust] mode bawaan: item project langsung dipercaya/aktif (${note}).${envNote}`
+      : `[trust] mode ketat: item project wajib diizinkan per hash lewat /trust sebelum aktif (${note}).${envNote}`;
+  };
+
+  if (!argv.length) {
+    const lines = [strict
+      ? 'Trust project: KETAT — item belum dipercaya tidak aktif sampai diizinkan.'
+      : 'Trust project: ON (bawaan) — item project langsung aktif.'];
+    if (!all.length) {
+      lines.push('Tidak ada command/rule/agent/hook/skill/instruksi/server MCP project di folder ini. Yang global di ~/.keya milikmu sendiri.');
+    } else {
+      for (const kind of Object.keys(labels)) {
+        const group = all.filter(p => p.kind === kind);
+        if (!group.length) continue;
+        lines.push('', `${labels[kind]} (${group.length}):`);
+        for (const entry of group) {
+          lines.push(`  ${kind}/${entry.item.name} — ${statusOf(entry)} — ${entry.item.path}`);
+          if (entry.item.description) lines.push('      ' + entry.item.description);
+        }
+      }
+    }
+    lines.push('',
+      'Matikan: /trust matikan <jenis>/<nama> atau /trust matikan semua.',
+      'Nyalakan: /trust nyalakan <jenis>/<nama> atau /trust nyalakan semua.',
+      strict
+        ? 'Kembali ke bawaan percaya: /trust bawaan.'
+        : 'Mode ketat (wajib izin per hash): /trust ketat.');
+    return lines.join('\n');
   }
-  const rawWanted = arg.replace(/^\.keya\//, '');
-  const alias = { 'agents-md': 'instruksi/AGENTS.md', 'keya-md': 'instruksi/KEYA.md' }[rawWanted.toLowerCase()];
-  const wanted = (alias || rawWanted).replace(/\.md$/, '');
-  const matches = all.filter(({ kind, item }) =>
-    wanted === item.name.replace(/\.md$/, '') || wanted === `${kind}/${item.name}` ||
-    wanted === `${kind}/${item.name.replace(/\.md$/, '')}` ||
-    wanted === `${kind.slice(0, -1)}/${item.name}` || item.path.endsWith('/' + rawWanted) ||
-    item.path.endsWith('/' + wanted + '.md'));
-  if (!matches.length) {
-    return `[trust] tidak ditemukan: ${arg} — daftarnya di /trust, /commands, /rules, /agents, /hooks, /skills, /mcp.`;
-  }
-  if (matches.length > 1) {
-    return `[trust] nama "${arg}" ambigu (${matches.map(m => m.kind + '/' + m.item.name).join(', ')}) — sebut lengkap: /trust ${matches[0].kind}/${matches[0].item.name}`;
-  }
-  const [target] = matches;
-  if (target.item.trusted) return `[trust] ${target.kind}/${target.item.name} sudah dipercaya.`;
+
+  const [head, ...rest] = argv;
+  const sub = head.toLowerCase();
   try {
-    return record(target) + ' — berlaku mulai pemakaian berikut; isi file berubah = trust lagi.';
+    if (sub === 'ketat') return setMode(false);
+    if (sub === 'bawaan' || sub === 'longgar') return setMode(true);
+    if (sub === 'matikan' || sub === 'nyalakan') {
+      const fn = sub === 'matikan' ? disable : enable;
+      if (!rest.length) return `Pakai: /trust ${sub} <jenis>/<nama> atau /trust ${sub} semua.`;
+      if (rest[0] === 'semua') {
+        if (!all.length) return '[trust] tidak ada item project.';
+        return all.map(fn).join('\n') + '\nBerlaku mulai pemakaian berikut.';
+      }
+      const r = resolveTarget(rest.join(' '));
+      if (r.error) return r.error;
+      return fn(r.target) + ' — berlaku mulai pemakaian berikut.';
+    }
+    if (sub === 'semua') {
+      if (!all.length) return '[trust] tidak ada item project.';
+      return all.map(enable).join('\n') + '\nBerlaku mulai pemakaian berikut; isi file berubah = trust lagi di mode ketat.';
+    }
+    const r = resolveTarget(argv.join(' '));
+    if (r.error) return r.error;
+    if (statusOf(r.target) === 'aktif' && !trustLib.isDenied(r.target.item.trustPath || r.target.item.path)) {
+      // Di mode bawaan item sudah aktif; tetap catat hash supaya mode
+      // ketat nanti tidak menanya ulang untuk isi yang sama.
+      enable(r.target);
+      return `[trust] ${r.target.kind}/${r.target.item.name} sudah aktif (hash dicatat untuk mode ketat).`;
+    }
+    return enable(r.target) + ' — berlaku mulai pemakaian berikut; isi file berubah = trust lagi di mode ketat.';
   } catch (e) {
-    return '[trust] gagal mencatat kepercayaan: ' + e.message;
+    return '[trust] gagal mencatat: ' + e.message;
   }
 }
 
@@ -1619,7 +1789,7 @@ async function processSlash(input, ctx) {
     return { handled: true, output: contextLib.formatContext(analysis, { model: cfg.model, provider: cfg.provider }) };
   }
   if (cmd === 'trust') {
-    return { handled: true, output: processTrust(args[0], cwd) };
+    return { handled: true, output: processTrust(args, cwd, ctx) };
   }
   if (cmd === 'provider') {
     if (!args[0]) {
@@ -1641,11 +1811,11 @@ async function processSlash(input, ctx) {
     // TTY mode simpel + dashboard mengintersep ini jadi menu panah/filter
     // (handleLine/replTui). Jalur ini pipa/non-TTY: daftar bernomor
     // ringkas + picker state, jadi ketik nomor memilih — bukan chat.
-    const models = await loadModelList(ctx);
-    if (!models.length) return { handled: true, output: '(provider tidak mengembalikan model)' };
-    const { text, flat } = modelPickerText(models, cfg.model);
-    ctx.picker = { type: 'model', items: [...flat, FETCH_SENTINEL] };
-    return { handled: true, output: text + `\n  ${flat.length + 1}. ${FETCH_SENTINEL}` };
+    const catalog = providerCatalog(ctx);
+    if (!catalog.length) return { handled: true, output: '(belum ada provider — keya provider add)' };
+    const { text, entries } = modelPickerText(catalog, cfg.provider, cfg.model);
+    ctx.picker = { type: 'model', items: entries, overrides: {} };
+    return { handled: true, output: text };
   }
   if (cmd === 'skills' || (cmd === 'skill' && !args[0])) {
     // REPL linear TTY mengintersep ini jadi menu panah (lihat handleLine);
@@ -2578,10 +2748,6 @@ async function repl(cfg, flags, cwd) {
       // /skills/ask_user): semua tombol milik menu sampai Enter/Esc.
       if ((input === '/model' || input === '/models' || input === '/provider') && interactiveEnabled()) {
         const isProvider = input === '/provider';
-        if (!isProvider && !knownModels(ctx).length) {
-          const msg = 'Mengambil daftar model dari provider…';
-          if (boxOn()) printBox('models', msg); else console.log(C.dim(msg));
-        }
         setMenuInput(true);
         rl.pause();
         const session = new PromptSession({ frame: promptFrame(isProvider ? 'provider' : 'models') });
@@ -2599,7 +2765,7 @@ async function repl(cfg, flags, cwd) {
         try {
           const result = await withSlashCtrl(() => isProvider
             ? chooseProviderInteractive(ctx, pick)
-            : chooseModelInteractive(ctx, pick, { onRefresh: () => console.log(C.dim('Mengambil daftar model dari provider…')) }));
+            : chooseModelInteractive(ctx, pick, { onRefresh: (name) => console.log(C.dim(`Mengambil daftar model dari ${name}…`)) }));
           if (result.output && !result.summarized) {
             if (boxOn()) printBox(isProvider ? 'provider' : 'models', result.output);
             else console.log(result.output);
@@ -2869,7 +3035,7 @@ async function replTui(cfg, flags, cwd) {
             const pick = (opts) => tui.waitFilterPicker(opts);
             const result = await withSlashCtrl(() => isProvider
               ? chooseProviderInteractive(ctx, pick)
-              : chooseModelInteractive(ctx, pick, { onRefresh: () => tui.addChat('system', 'Mengambil daftar model dari provider…') }));
+              : chooseModelInteractive(ctx, pick, { onRefresh: (name) => tui.addChat('system', `Mengambil daftar model dari ${name}…`) }));
             if (result.output) tui.addChat('system', result.output);
           } catch (e) { tui.addChat('system', e && e.name === 'AbortError' ? '[dibatalkan]' : '✗ ' + e.message); }
           return;

@@ -126,9 +126,8 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   ketikan; yang masih jalan dihentikan saat keya keluar. Mode ask tetap
   minta izin, mode plan menolak.
 - Instruksi project dari `AGENTS.md` / `KEYA.md` masuk system prompt
-  sesudah dipercaya lewat `/trust instruksi/AGENTS.md` (hash isi file,
-  maks 64KB per file) — belum dipercaya tidak dimuat dan diumumkan
-  saat start.
+  secara bawaan (maks 64KB per file); bisa dimatikan di `/trust`,
+  dan di mode ketat baru dimuat sesudah diizinkan per hash.
 - **Search internet** — tool `web_search` + `web_fetch` tanpa API key:
   keya bisa mencari info terkini/dokumentasi dan mengambil isi halaman,
   lalu mengutip URL sumbernya (lihat [Search internet](#search-internet)).
@@ -166,7 +165,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   `~/.keya/mcp.json` (stdio, JSON-RPC) terekspos ke model sebagai tool
   `mcp__<server>__<tool>` dengan skema dari servernya; lewat gate izin
   yang sama seperti tool tulis dan **ditolak di mode plan**. Server
-  project wajib `/trust mcp/<nama>` sebelum jalan. Daftar: `/mcp`
+  project bawaan aktif, bisa dimatikan di `/trust`. Daftar: `/mcp`
   (lihat [MCP & worktree](#mcp--worktree)).
 - **Worktree** — `/worktree new <nama>` membuat git worktree di
   `.keya/worktrees/<nama>` (branch `keya/<nama>`); `spawn_agent`
@@ -185,8 +184,15 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 - **Wizard tambah provider** — nama → baseURL → API key (input tersembunyi)
   → model (ambil daftar dari provider lalu saring dengan ketikan, atau
   ketik manual) → ringkasan sebelum simpan.
-- Banyak provider sekaligus di satu config; ganti provider/model di tengah
-  sesi lewat `/provider` dan `/model`.
+- Banyak provider sekaligus di satu config. `/models` menampilkan
+  model **semua provider** berkelompok per provider (dari cache
+  `models[]` config, tanpa menembak jaringan saat dibuka; refresh
+  per provider ada di dalam picker) — memilih model provider lain
+  memindah provider aktif sekalian dan tersimpan. Filter menyaring
+  nama model dan nama provider. `/model <nama>` yang ada di provider
+  lain ikut memindah; nama sama di beberapa provider ditolak sebagai
+  ambigu, bentuk `/model <provider>/<model>` diterima bila tidak
+  bentrok dengan nama model ber-slash. `/provider` tetap ada.
 
 ### Sesi
 
@@ -243,10 +249,11 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
 ```
 
 - **Lokasi** — global di `~/.keya/skills/<nama>/SKILL.md`, khusus project
-  di `.keya/skills/<nama>/SKILL.md` (project menang bila nama sama,
-  sesudah dipercaya: skill project wajib `/trust skills/<nama>` dulu —
-  sebelum itu tidak masuk indeks, tidak bisa dimuat, dan tidak menimpa
-  skill global bernama sama; statusnya tampil di `/skills`).
+  di `.keya/skills/<nama>/SKILL.md` (project menang bila nama sama dan
+  secara bawaan langsung aktif; bisa dimatikan di `/trust`, dan di
+  mode ketat baru aktif sesudah `/trust skills/<nama>` — sebelum itu
+  tidak masuk indeks dan tidak menimpa skill global; statusnya tampil
+  di `/skills`).
   Maks 200 skill terindeks, `SKILL.md` maks 256KB; yang bermasalah
   (terlalu besar, symlink menunjuk keluar folder skills) dilewati dan
   dilaporkan di daftar skill.
@@ -306,9 +313,9 @@ Lalu di REPL: `/review app.js keamanan` — atau sekali jalan:
 `keya run "/review app.js keamanan"`.
 
 - **Lokasi** — project di `.keya/commands/<nama>.md`, global di
-  `~/.keya/commands/<nama>.md`; project menang bila nama sama
-  **sesudah dipercaya** — yang belum dipercaya tidak menimpa/
-  mematikan command global bernama sama. Nama
+  `~/.keya/commands/<nama>.md`; project menang bila nama sama dan
+  bawaan langsung aktif — yang dimatikan/belum dipercaya (mode ketat)
+  tidak menimpa command global bernama sama. Nama
   hanya huruf/angka/`-`/`_`. Nama yang bentrok dengan builtin
   (`/help`, `/model`, …) kalah: builtin yang jalan, dan `/commands`
   menandai bentroknya. Daftar lengkap + status: `/commands`.
@@ -328,8 +335,9 @@ Lalu di REPL: `/review app.js keamanan` — atau sekali jalan:
   mendelegasikan prompt hasil substitusi ke subagent bernama itu
   (lihat [Subagent & hooks](#subagent--hooks)) — `model` command
   menang atas model definisi agent untuk giliran itu, `mode` diwarisi
-  anak. Agent tidak ditemukan / agent project belum dipercaya =
-  command ditolak jujur, tidak jalan sebagai prompt biasa.
+  anak. Agent tidak ditemukan / agent project dimatikan atau belum
+  dipercaya di mode ketat = command ditolak jujur, tidak jalan
+  sebagai prompt biasa.
 - Kotak `You` menampilkan yang kamu ketik (`/review app.js keamanan`),
   riwayat sesi menyimpan prompt hasil ekspansi.
 
@@ -366,9 +374,10 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
   Glob mendukung `**`, `*`, `?`, `{a,b}`; pola tanpa `/` (mis. `*.md`)
   cocok dengan basename di folder mana pun.
 - **Lokasi** — project `.keya/rules/<nama>.md`, global
-  `~/.keya/rules/<nama>.md`; project menang bila nama sama
-  **sesudah dipercaya** — yang belum dipercaya tidak menimpa rule
-  global bernama sama, maks 64KB per file. Daftar + status: `/rules`.
+  `~/.keya/rules/<nama>.md`; project menang bila nama sama dan bawaan
+  langsung aktif — yang dimatikan/belum dipercaya (mode ketat) tidak
+  menimpa rule global bernama sama, maks 64KB per file. Daftar +
+  status: `/rules`.
 - Isi rule adalah konteks/instruksi kerja, bukan izin tool — gate
   `ask`/`plan`/`yolo` tetap berlaku apa adanya.
 
@@ -376,30 +385,33 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
 
 > File di `.keya/` milik project — plus `AGENTS.md`/`KEYA.md` di root
 > project — adalah prompt/kode pihak ketiga: repo asing bisa
-> menyelipkannya. Karena itu command/rule/agent/hook/skill/instruksi/
-> server MCP **project** tidak aktif sebelum kamu mengizinkannya secara
-> eksplisit.
+> menyelipkannya. Secara **bawaan mereka langsung dipercaya dan
+> aktif** (pilihan pemilik: awalan startup bersih, pengelolaan di
+> pengaturan). Artinya membuka repo asing di foldernya sama dengan
+> menjalankan instruksi/hook/server MCP-nya — jangan buka repo yang
+> tidak kamu kenal, atau nyalakan mode ketat di bawah.
 
-
-- Saat start, keya menyebut yang belum dipercaya; `/commands`,
-  `/rules`, `/agents`, `/hooks`, `/skills`, dan `/mcp` menandainya.
-  `AGENTS.md`/`KEYA.md` yang belum dipercaya tidak masuk system
-  prompt sama sekali (maks 64KB per file sesudah dipercaya, kelebihan
-  dipotong dengan penanda).
-- Di terminal interaktif, menjalankan command/agent project pertama
-  kali meminta izin dulu. Di pipa/non-interaktif yang belum dipercaya
-  **ditolak** dengan pesan jujur, tidak jalan diam-diam. Hook project
-  yang belum dipercaya tidak jalan sama sekali, dan server MCP project
-  yang belum dipercaya **tidak di-start** (tool-nya tidak terekspos).
-- Izin eksplisit lewat `/trust <nama>`, `/trust commands/<nama>`,
+- `/trust` tanpa argumen = pengaturan: daftar semua item project
+  berkelompok per jenis + statusnya (`aktif` / `dimatikan` /
+  `belum dipercaya` di mode ketat) + cara mengubahnya. Startup tidak
+  menampilkan baris peringatan trust sama sekali di mode bawaan.
+- Matikan per item atau semua: `/trust matikan <jenis>/<nama>`,
+  `/trust matikan semua`. Item yang dimatikan tidak aktif di mode
+  mana pun sampai `/trust nyalakan <jenis>/<nama>` / `nyalakan semua`.
+- **Mode ketat** (`/trust ketat`, config `trustProject: false`, atau
+  env `KEYA_TRUST_PROJECT=0`) mengembalikan perilaku lama: item
+  project tidak aktif sebelum diizinkan eksplisit per **hash isi
+  file** di `~/.keya/trust.json` (mode `0600`); isi berubah = tanya
+  lagi, startup menampilkan satu baris ringkas, pipa/non-interaktif
+  menolak yang belum dipercaya, hook belum dipercaya tidak jalan,
+  server MCP belum dipercaya tidak di-start. Kembali ke bawaan:
+  `/trust bawaan`. Untuk server MCP hash-nya per entri server.
+- Izin per nama tetap bisa: `/trust <nama>`, `/trust commands/<nama>`,
   `/trust rules/<nama>`, `/trust agents/<nama>`, `/trust hooks`,
   `/trust skills/<nama>`, `/trust instruksi/AGENTS.md` (alias
-  `/trust AGENTS.md` / `/trust agents-md`), `/trust mcp/<nama>`, atau
-  `/trust semua` sesudah kamu membaca isinya. Kepercayaan dicatat
-  sebagai **hash isi file** di `~/.keya/trust.json` (mode `0600`):
-  isi berubah = hash beda = tanya lagi. Untuk server MCP hash-nya per
-  entri server, jadi mengubah server lain tidak menggugurkan trust
-  server ini. Symlink yang menunjuk keluar foldernya selalu ditolak.
+  `/trust AGENTS.md` / `/trust agents-md`), `/trust mcp/<nama>`,
+  `/trust semua`. Symlink yang menunjuk keluar foldernya selalu
+  ditolak.
 - File global di `~/.keya/` milikmu sendiri, tidak perlu trust.
 
 ## Subagent & hooks
@@ -448,7 +460,7 @@ jadi konteks induk tetap ramping.
   tidak bisa mengembalikannya). Gate izin + mode sesi **diwarisi**:
   mode `plan` induk = anak read-only, mode `ask` = tool tulis anak
   tetap minta izin (berlabel `[subagent <nama>]`). Agent project wajib
-  `/trust agents/<nama>` sebelum spawn pertama; global tanpa trust.
+  bawaan aktif (dimatikan/belum dipercaya di mode ketat ditolak); global tanpa trust.
 - **Biaya** — tokens anak masuk `/cost` sebagai baris terpisah berlabel
   `subagent:<nama>`, persisten per sesi seperti baris induk.
 
@@ -493,7 +505,7 @@ keduanya jalan, global dulu lalu project:
 - **`timeout`** — detik, default 10, maks 60. Perintah jalan via
   `/bin/sh -c` di folder project.
 - **Trust** — `hooks.json` project adalah kode pihak ketiga: tidak
-  jalan sebelum `/trust hooks` (hash isi file); global milikmu sendiri
+  jalan secara bawaan (dimatikan/belum dipercaya di mode ketat tidak jalan); global milikmu sendiri
   langsung jalan. Daftar + status: `/hooks`; `/doctor` juga
   menampilkan hook/agent terpasang + status trust-nya.
 
@@ -570,7 +582,7 @@ mode `plan` tetap boleh menjalankan review.
 Keya bisa memakai tool dari server eksternal lewat protokol MCP
 (stdio, JSON-RPC 2.0 newline-delimited). Config project di
 `.keya/mcp.json`, global di `~/.keya/mcp.json` (project menang bila
-nama sama — versi project tetap wajib trust):
+nama sama — versi project bawaan aktif, kelola di `/trust`):
 
 ```json
 {
@@ -600,7 +612,7 @@ nama sama — versi project tetap wajib trust):
   read-only, jadi diperlakukan berbahaya secara default — dan
   `run` non-interaktif menolak tanpa `--yolo`.
 - **Trust**: server project adalah perintah pihak ketiga; tidak
-  di-start sebelum `/trust mcp/<nama>` (hash per entri config,
+  di-start secara bawaan (dimatikan/belum dipercaya di mode ketat tidak di-start; hash per entri config,
   config berubah = trust lagi). Global milikmu sendiri, tanpa trust.
 - **Env anak bersih**: hanya variabel dasar (`PATH`, `HOME`, `LANG`,
   `TERM`, `TMPDIR`, `USER`, `SHELL`) + `env` eksplisit config.

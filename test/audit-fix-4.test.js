@@ -1,4 +1,6 @@
 'use strict';
+// Perilaku trust lama kini mode ketat (bawaan v0.29.11 percaya).
+process.env.KEYA_TRUST_PROJECT = '0';
 // Test audit temuan 15-24: untrusted project tidak menimpa global,
 // clone skill berbatas, ringkasan izin bash background jujur + batas
 // waktu job, rule path-scoped normalisasi/sukses-saja, frontmatter

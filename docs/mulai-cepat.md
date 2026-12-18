@@ -117,8 +117,8 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 |---|---|
 | `/help` | Bantuan |
 | `/provider [nama]` | Pilih/ganti provider aktif (menu panah; pipa: picker bernomor) — tersimpan di config |
-| `/model [nama]` | Pilih/ganti model (menu panah + filter ketik; nama asing ditolak + saran) — tersimpan di config |
-| `/models` | Alias `/model`: buka picker model (pipa: daftar ringkas bernomor) |
+| `/model [nama]` | Pilih model semua provider berkelompok (filter nama model/provider); nama di provider lain memindah sekalian, ambigu ditolak, bentuk `<provider>/<model>` diterima bila tidak bentrok — tersimpan di config |
+| `/models` | Alias `/model`: picker model lintas provider (pipa: daftar bernomor berkelompok; refresh per provider di dalam picker) |
 | `/skills` | Menu skill terpasang (panah <kbd>↑</kbd><kbd>↓</kbd>, Enter = muat) |
 | `/skill [nama]` | Muat skill manual untuk giliran berikut |
 | `/theme [nama\|nomor]` | Tema: `default` / `matrix` / `mono` / `sunset` (tanpa argumen: pilih nomor/nama) — tersimpan di config |
@@ -138,7 +138,7 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/rules` | Daftar rules + status aktif |
 | `/agents` | Daftar subagent + status trust |
 | `/hooks` | Daftar hook + status trust |
-| `/trust [semua\|<jenis>/<nama>\|<nama>]` | Izinkan command/rule/agent/hook/skill/instruksi/server MCP project — jenis: `commands`/`rules`/`agents`/`hooks`/`skills`/`instruksi`/`mcp` (tanpa argumen: yang menunggu izin) |
+| `/trust [matikan\|nyalakan\|ketat\|bawaan\|semua\|<jenis>/<nama>]` | Pengaturan trust project: bawaan langsung aktif; tanpa argumen daftar + status, matikan/nyalakan per item atau semua, `ketat` = wajib izin per hash, `bawaan` = kembali percaya |
 | `/<nama> [argumen]` | Custom command dari `.keya/commands/<nama>.md` |
 | `/bg <perintah>` | Jalankan perintah bash di background |
 | `/jobs` · `/job <id>` · `/job stop <id>` | Daftar / output / hentikan tugas background |
@@ -184,20 +184,20 @@ Semua state lokal ada di `~/.keya/`:
 | `~/.keya/checkpoints/` | Snapshot checkpoint (maks 20 / 50MB) |
 | `~/.keya/history` | Riwayat input REPL (maks 500 baris) |
 | `~/.keya/skills/` | Skill global (satu folder per skill, berisi `SKILL.md`) |
-| `.keya/skills/` | Skill khusus project (menang atas global bila nama sama; wajib `/trust`) |
+| `.keya/skills/` | Skill khusus project (menang atas global bila nama sama; bawaan aktif, kelola di `/trust`) |
 | `~/.keya/commands/` | Custom command global (`<nama>.md` = `/<nama>`) |
-| `.keya/commands/` | Custom command project (menang atas global; wajib `/trust`) |
+| `.keya/commands/` | Custom command project (menang atas global; bawaan aktif, kelola di `/trust`) |
 | `~/.keya/rules/` | Rules global (selalu aktif / path-scoped) |
-| `.keya/rules/` | Rules project (menang atas global; wajib `/trust`) |
+| `.keya/rules/` | Rules project (menang atas global; bawaan aktif, kelola di `/trust`) |
 | `~/.keya/agents/` | Definisi subagent global (`<nama>.md`) |
-| `.keya/agents/` | Definisi subagent project (menang atas global; wajib `/trust`) |
+| `.keya/agents/` | Definisi subagent project (menang atas global; bawaan aktif, kelola di `/trust`) |
 | `~/.keya/hooks.json` | Hooks global (SessionStart/PreToolUse/PostToolUse/Stop) |
-| `.keya/hooks.json` | Hooks project (wajib `/trust hooks`) |
-| `~/.keya/trust.json` | Hash command/rule/agent/hook/skill/instruksi/server MCP project yang sudah dipercaya (mode `0600`) |
+| `.keya/hooks.json` | Hooks project (bawaan aktif, kelola di `/trust`) |
+| `~/.keya/trust.json` | Catatan trust per item: hash yang diizinkan (mode ketat) dan item yang dimatikan (mode `0600`) |
 | `~/.keya/mcp.json` | Server MCP global (`{servers:{nama:{command,args,env,timeout}}}`) |
-| `.keya/mcp.json` | Server MCP project (wajib `/trust mcp/<nama>`) |
+| `.keya/mcp.json` | Server MCP project (bawaan aktif, kelola di `/trust`) |
 | `.keya/worktrees/` | Git worktree Keya (`/worktree`, isolasi subagent) |
-| `AGENTS.md` / `KEYA.md` | Instruksi project di root (wajib `/trust instruksi/AGENTS.md`) |
+| `AGENTS.md` / `KEYA.md` | Instruksi project di root (bawaan dimuat, kelola di `/trust`) |
 | `~/.keya/config.json.bak` | Backup config lama saat migrasi format |
 
 Contoh `config.json`:
@@ -221,7 +221,7 @@ Contoh `config.json`:
 Kunci opsional: `theme`, `notify` (boolean), `maxSteps` (1–500),
 `stripReasoning` (boolean), `markdown` (boolean), `syntaxHighlight`
 (boolean), `treeDiff` (boolean), `treeDiffLines` (0–100, default 10;
-0 = mini-diff mati), `checkpointAuto` (boolean, default nyala). Per
+0 = mini-diff mati), `checkpointAuto` (boolean, default nyala), `trustProject` (boolean, default nyala = item project langsung aktif; `false` = mode ketat wajib `/trust` per hash). Per
 provider boleh ada `contextWindow` (angka tokens) dan/atau
 `contextWindows` (peta nama model → angka) untuk persen + peringatan
 di `/context`; tidak diisi = window tidak diketahui. Config lama
@@ -249,6 +249,7 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_WEB_SEARCH=0\|1` | `0` = matikan tool `web_search`/`web_fetch` |
 | `KEYA_NOTIFY=0\|1` | Paksa notifikasi Termux sesi ini |
 | `KEYA_CHECKPOINT_AUTO=0\|1` | `0` = matikan checkpoint otomatis giliran edit besar |
+| `KEYA_TRUST_PROJECT=0\|1` | Bawaan `1`: item project langsung dipercaya/aktif; `0` = mode ketat wajib `/trust` per hash |
 | `KEYA_CONTEXT_WINDOW` | Override context window untuk `/context` (angka tokens) |
 | `KEYA_GOAL_TOKEN_BUDGET` | Budget tokens loop `/goal` (default 200000) |
 | `KEYA_IDLE_TIMEOUT_MS` | Timeout diam provider (default 60000) |

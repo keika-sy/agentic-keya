@@ -1,4 +1,6 @@
 'use strict';
+// Perilaku trust lama kini mode ketat (bawaan v0.29.11 percaya).
+process.env.KEYA_TRUST_PROJECT = '0';
 // Test v0.29.0 — Fase 4: MCP client stdio (.keya/mcp.json + ~/.keya/mcp.json,
 // trust project, gate izin, timeout/error jujur) + worktree
 // (/worktree new/list/rm, spawn_agent isolation:"worktree").

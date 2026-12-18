@@ -35,18 +35,26 @@ Model izin dan batas keamanan Agentic Keya. Kembali ke [README](../README.md).
   (mis. dari versi lebih baru) dipertahankan saat simpan.
 - **Trust project** — command/rule/agent/hook/skill/server MCP di
   `.keya/` project plus `AGENTS.md`/`KEYA.md` adalah prompt/kode pihak
-  ketiga: tidak aktif sebelum kamu
-  mengizinkannya (`/trust`, tercatat per hash isi file di
-  `~/.keya/trust.json`); isi berubah = tanya lagi, pipa/non-interaktif
-  menolak yang belum dipercaya, dan symlink keluar folder ditolak.
-  Mode `plan` tetap read-only apa pun isi command/rule/agent-nya, dan
-  diwarisi subagent.
+  ketiga. Secara bawaan mereka **langsung dipercaya dan aktif**
+  (pilihan pemilik supaya awalan startup bersih) — artinya membuka
+  repo asing sama dengan menjalankan instruksi/hook/MCP-nya, jadi
+  jangan buka repo yang tidak kamu kenal di foldernya. Pengelolaan
+  ada di `/trust`: daftar + status, matikan per item/semua
+  (`/trust matikan <jenis>/<nama>`), nyalakan lagi, atau mode ketat
+  (`/trust ketat`, config `trustProject: false`, env
+  `KEYA_TRUST_PROJECT=0`) yang mewajibkan izin eksplisit per hash isi
+  di `~/.keya/trust.json` sebelum aktif; isi berubah = tanya lagi,
+  pipa/non-interaktif menolak yang belum dipercaya. Item yang
+  dimatikan tidak aktif di mode mana pun. Symlink keluar folder
+  selalu ditolak. Mode `plan` tetap read-only apa pun isi
+  command/rule/agent-nya, dan diwarisi subagent.
 - **Subagent terbatas** — tool anak dibatasi allowlist definisi (tanpa
   definisi = read-only), `spawn_agent` dicabut dari anak (kedalaman
   maks 1), gate izin induk berlaku untuk anak.
 - **MCP diperlakukan berbahaya** — tool server eksternal lewat gate
-  izin tool tulis dan ditolak di mode `plan`; server project tidak
-  di-start sebelum `/trust mcp/<nama>`; environment server hanya
+  izin tool tulis dan ditolak di mode `plan`; server project yang
+  dimatikan (atau belum dipercaya di mode ketat) tidak di-start;
+  environment server hanya
   variabel dasar + `env` eksplisit config, tanpa API key provider.
 - **Worktree terisolasi** — subagent `isolation: "worktree"` bekerja
   di `.keya/worktrees/<nama>` (branch `keya/<nama>`), folder utama

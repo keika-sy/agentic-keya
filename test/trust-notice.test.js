@@ -1,4 +1,6 @@
 'use strict';
+// Perilaku trust lama kini mode ketat (bawaan v0.29.11 percaya).
+process.env.KEYA_TRUST_PROJECT = '0';
 // Pemberitahuan trust startup ringkas: banner tidak lagi diikuti dinding
 // nama. Detail lengkap pindah ke /trust, berkelompok per jenis.
 const fs = require('fs');
@@ -32,10 +34,10 @@ function writeSkills(proj, n) {
       `---\nname: ${name}\ndescription: Skill uji ${i}\n---\nIsi.\n`);
   }
 }
-function runPipe(home, proj, input) {
+function runPipe(home, proj, input, extraEnv = {}) {
   const r = spawnSync('node', [BIN], {
     cwd: proj,
-    env: { ...process.env, HOME: home, KEYA_NO_ANIM: '1', TERM: 'xterm', KEYA_MODEL: '', KEYA_PROVIDER: '' },
+    env: { ...process.env, HOME: home, KEYA_NO_ANIM: '1', TERM: 'xterm', KEYA_MODEL: '', KEYA_PROVIDER: '', ...extraEnv },
     input, encoding: 'utf8', timeout: 30000,
   });
   return stripAnsi(r.stdout + r.stderr);
@@ -48,15 +50,18 @@ test('startup pipa: 18 item jadi satu baris ringkas, /trust detail berkelompok',
   writeFile(proj, 'AGENTS.md', 'aturan project\n');
   const out = runPipe(home, proj, '/trust\n/exit\n');
   const notice = out.split('\n').filter(l => l.includes('item project belum dipercaya'));
-  assert.strictEqual(notice.length, 2, 'baris ringkas startup + judul daftar /trust:\n' + out);
+  assert.strictEqual(notice.length, 1, 'satu baris ringkas startup mode ketat:\n' + out);
+  assert.match(out, /Trust project: KETAT/);
   assert.match(notice[0].trim(), /^⚠ 19 item project belum dipercaya · \/trust untuk melihat$/);
   assert.ok(!notice[0].includes('skill-'), 'baris startup tanpa daftar nama');
   assert.match(out, /Skill \(18\):/);
   assert.match(out, /Instruksi \(1\):/);
   assert.match(out, /skills\/skill-00 — /);
   assert.match(out, /instruksi\/AGENTS\.md — /);
-  assert.match(out, /\/trust <jenis>\/<nama>/);
-  assert.match(out, /\/trust semua/);
+  assert.match(out, /skills\/skill-00 — belum dipercaya/);
+  assert.match(out, /\/trust matikan <jenis>\/<nama>/);
+  assert.match(out, /\/trust nyalakan <jenis>\/<nama>/);
+  assert.match(out, /\/trust bawaan/);
 });
 
 test('startup pipa: 1 item disebut namanya, 0 item tidak ada baris', () => {
@@ -131,4 +136,31 @@ print(clean)
   assert.ok(Math.abs(pad - (72 - pad - [...notice[0].trim()].length)) <= 1,
     'baris terpusat: "' + notice[0] + '"');
   assert.ok(!out.includes('skill-00'), 'nol daftar nama saat startup:\n' + out);
+});
+
+
+test('bawaan: startup nol baris trust, skill project aktif, /trust pengaturan matikan/nyalakan/ketat', () => {
+  const home = tmp('keya-tn-home-'); const proj = tmp('keya-tn-proj-');
+  writeConfig(home);
+  writeSkills(proj, 3);
+  writeFile(proj, 'AGENTS.md', 'aturan project\n');
+  const out = runPipe(home, proj,
+    '/skills\n/trust\n/trust matikan skills/skill-00\n/trust\n/trust nyalakan skills/skill-00\n/trust ketat\n/exit\n',
+    { KEYA_TRUST_PROJECT: '' });
+  assert.ok(!out.includes('item project belum dipercaya'), 'awalan bawaan bersih:\n' + out);
+  assert.match(out, /skill-00/, 'skill project tampil aktif di /skills');
+  assert.match(out, /Trust project: ON \(bawaan\)/);
+  assert.match(out, /skills\/skill-00 — aktif/);
+  assert.match(out, /\[trust\] skills\/skill-00 dimatikan/);
+  assert.match(out, /skills\/skill-00 — dimatikan/);
+  assert.match(out, /\[trust\] skills\/skill-00 dipercaya/);
+  assert.match(out, /\[trust\] mode ketat/);
+  const cfg = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
+  assert.strictEqual(cfg.trustProject, false, 'mode ketat tersimpan di config');
+  // Sesi berikut tanpa env: config ketat yang bicara, baris ringkas balik.
+  const strictOut = runPipe(home, proj, '/trust bawaan\n/exit\n', { KEYA_TRUST_PROJECT: '' });
+  assert.match(strictOut, /item project belum dipercaya/);
+  assert.match(strictOut, /\[trust\] mode bawaan/);
+  const cfg2 = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
+  assert.strictEqual(cfg2.trustProject, true);
 });

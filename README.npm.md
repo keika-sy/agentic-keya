@@ -47,8 +47,8 @@ Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya penuh.
   model vision. Path file terkunci ke folder project.
 - Kotak per giliran, tree eksekusi, mini-diff, render markdown,
   syntax highlighting 18 bahasa.
-- Provider dan model diganti di tengah sesi lewat menu panah dengan
-  filter ketik; pilihan tersimpan di config.
+- `/models` menampilkan model semua provider berkelompok; memilih
+  model provider lain memindah provider sekalian, tersimpan di config.
 - Checkpoint + `/rollback`, `/rewind`, `/branch`, `/undo`, `/goal`,
   `/review`.
 - Bisa diperluas: skills, custom commands, rules, subagent, hooks,
@@ -60,8 +60,9 @@ Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya penuh.
 
 Setiap aksi yang mengubah sesuatu melewati gate izin sesuai mode.
 File project pihak ketiga (skills, commands, rules, subagent, hooks,
-instruksi, konfigurasi MCP) tidak aktif sebelum dipercaya per hash
-lewat `/trust`; isinya berubah, kepercayaan diminta ulang. Detailnya
+instruksi, konfigurasi MCP) secara bawaan langsung dipercaya dan
+aktif. Kelola lewat `/trust`: matikan per item/semua, atau nyalakan
+mode ketat yang mewajibkan izin per hash. Detailnya
 di [docs/keamanan.md](https://github.com/keika-sy/agentic-keya/blob/main/docs/keamanan.md).
 
 ## Dokumentasi

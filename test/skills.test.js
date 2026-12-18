@@ -1,4 +1,6 @@
 'use strict';
+// Perilaku trust lama kini mode ketat (bawaan v0.29.11 percaya).
+process.env.KEYA_TRUST_PROJECT = '0';
 // Test v0.18.0 — fitur Skills: discovery global+project, indeks hemat
 // token, load_skill/list_skills/install_skill (disuruh pasang sendiri),
 // CLI keya skill, slash /skills + /skill, PTY menu panah + tree.

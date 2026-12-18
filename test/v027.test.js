@@ -1,4 +1,6 @@
 'use strict';
+// Perilaku trust lama kini mode ketat (bawaan v0.29.11 percaya).
+process.env.KEYA_TRUST_PROJECT = '0';
 // Test v0.27.0 — Fase 2: subagent (.keya/agents + tool spawn_agent,
 // delegasi frontmatter agent: custom command) dan hooks
 // (.keya/hooks.json: SessionStart/PreToolUse/PostToolUse/Stop).

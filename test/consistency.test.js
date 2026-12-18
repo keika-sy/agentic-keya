@@ -116,12 +116,12 @@ test('44+46+47: CLI + signature slash terdokumentasi di README dan HELP', () => 
   const help = stripAnsi(r.stdout);
   for (const s of ['keya provider list', 'keya skill ', '-h', '-v',
     '/checkpoint hapus <nomor|id>', '/theme [nama|nomor]',
-    '/trust [semua|<jenis>/<nama>|<nama>]', '/revert <nomor|path>', '/quit']) {
+    '/trust [matikan|nyalakan|ketat|bawaan|semua|<jenis>/<nama>]', '/revert <nomor|path>', '/quit']) {
     assert.ok(help.includes(s), 'HELP memuat ' + s);
   }
   for (const s of ['`keya provider list`', '`keya skill`', '`keya -h`', '`keya -v`',
     '/checkpoint hapus <nomor\\|id>', '/theme [nama\\|nomor]',
-    '/trust [semua\\|<jenis>/<nama>\\|<nama>]', '/revert <nomor\\|path>', '/quit']) {
+    '/trust [matikan\\|nyalakan\\|ketat\\|bawaan\\|semua\\|<jenis>/<nama>]', '/revert <nomor\\|path>', '/quit']) {
     assert.ok(allDocs.includes(s), 'README/docs memuat ' + s);
   }
   assert.ok(!help.includes('/revert [nomor|path]'), 'revert wajib argumen, bukan []');

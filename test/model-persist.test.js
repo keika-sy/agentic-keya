@@ -45,7 +45,7 @@ test('pipa: picker nomor + /model <nama> + /provider tersimpan, field lain utuh,
   writeConfig(home);
 
   let out = runPipe(home, proj, '/models\n2\n/exit\n');
-  assert.match(out, /model: grup\/model-01 \(tersimpan di config\)/);
+  assert.match(out, /model: grup\/model-01 · provider: satu \(tersimpan di config\)/);
   let cfg = readConfig(home);
   assert.strictEqual(cfg.providers.satu.model, 'grup/model-01', 'pilihan picker tertulis ke config');
   assert.strictEqual(cfg.providers.satu.apiKey, 'kunci-uji-rahasia', 'apiKey tidak tersentuh');
@@ -54,9 +54,9 @@ test('pipa: picker nomor + /model <nama> + /provider tersimpan, field lain utuh,
   assert.strictEqual(cfg.theme, 'matrix');
   assert.ok(!out.includes('kunci-uji-rahasia'), 'apiKey tidak tercetak');
 
-  out = runPipe(home, proj, '/model grup/model-03\n/exit\n');
+  out = runPipe(home, proj, '/model satu/grup/model-03\n/exit\n');
   assert.match(out, /grup\/model-01 · satu/, 'banner restart memakai model tersimpan, bukan model awal');
-  assert.match(out, /model: grup\/model-03 \(tersimpan di config\)/);
+  assert.match(out, /model: grup\/model-03 · provider: satu \(tersimpan di config\)/);
   assert.strictEqual(readConfig(home).providers.satu.model, 'grup/model-03');
 
   out = runPipe(home, proj, '/provider\n2\n/exit\n');
@@ -88,7 +88,7 @@ test('restart: request chat memakai model hasil pilihan sesi sebelumnya', async 
     const home = tmp('keya-persist-req-home-');
     const proj = tmp('keya-persist-req-proj-');
     writeConfig(home, `http://127.0.0.1:${srv.address().port}/v1`);
-    runPipe(home, proj, '/model grup/model-04\n/exit\n');
+    runPipe(home, proj, '/model satu/grup/model-04\n/exit\n');
     assert.strictEqual(readConfig(home).providers.satu.model, 'grup/model-04');
 
     const out = await new Promise((resolve, reject) => {
@@ -135,8 +135,8 @@ fs.renameSync = (a, b) => {
   return orig(a, b);
 };
 `);
-  const out = runPipe(home, proj, '/model grup/model-03\n/models\nq\n/exit\n', {}, ['-r', preload]);
-  assert.match(out, /model: grup\/model-03 \(⚠ tidak tersimpan ke config \(izin ditolak uji\) — berlaku sesi ini saja\)/);
+  const out = runPipe(home, proj, '/model satu/grup/model-03\n/models\nq\n/exit\n', {}, ['-r', preload]);
+  assert.match(out, /model: grup\/model-03 · provider: satu \(⚠ tidak tersimpan ke config \(izin ditolak uji\) — berlaku sesi ini saja\)/);
   assert.match(out, /grup\/model-03 • aktif/, 'sesi tetap memakai model baru walau gagal simpan');
   const cfg = readConfig(home);
   assert.strictEqual(cfg.providers.satu.model, 'grup/model-00', 'config lama tidak rusak/setengah tertulis');

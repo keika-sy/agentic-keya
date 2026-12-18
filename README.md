@@ -9,7 +9,7 @@
 # Agentic Keya
 
 [![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.29.10-blue?style=flat-square)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.29.11-blue?style=flat-square)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
 
 **[Instalasi](#-instalasi)** · **[Mulai cepat](#-mulai-cepat)** ·
@@ -34,7 +34,7 @@ menentukan.
 
 | 📱 Betah di Termux | 🔒 Izin di tanganmu | 🪶 Zero dependencies |
 | :---: | :---: | :---: |
-| Kotak per giliran sadar lebar layar, keyboard buka-tutup tidak merusak tampilan. | Setiap aksi yang mengubah sesuatu minta izin; file project pihak ketiga wajib dipercaya per hash. | Hanya Node.js builtins dan `fetch` bawaan. Tidak ada yang perlu diunduh selain paketnya. |
+| Kotak per giliran sadar lebar layar, keyboard buka-tutup tidak merusak tampilan. | Setiap aksi yang mengubah sesuatu minta izin; file project langsung aktif secara bawaan, bisa dimatikan atau dibuat ketat di `/trust`. | Hanya Node.js builtins dan `fetch` bawaan. Tidak ada yang perlu diunduh selain paketnya. |
 
 </div>
 
@@ -170,8 +170,10 @@ Alur satu giliran dan diagram arsitekturnya ada di
 
 Setiap aksi yang mengubah sesuatu melewati gate izin sesuai mode.
 File project pihak ketiga — skills, commands, rules, subagent, hooks,
-instruksi, konfigurasi MCP — tidak aktif sebelum kamu percaya per
-hash lewat `/trust`; isinya berubah, kepercayaan diminta ulang.
+instruksi, konfigurasi MCP — secara bawaan langsung dipercaya dan
+aktif, jadi awalan startup bersih. Pengelolaannya ada di `/trust`:
+matikan per item/semua, atau nyalakan mode ketat yang mewajibkan izin
+per hash sebelum aktif.
 Model izin lengkap dan batasnya ada di
 [docs/keamanan.md](docs/keamanan.md).
 
@@ -179,7 +181,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.29.10, suite test 445 hijau. Keya dipakai harian di Termux dan
+Versi 0.29.11, suite test 449 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk

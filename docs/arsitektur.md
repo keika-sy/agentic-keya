@@ -15,7 +15,7 @@ flowchart LR
     G --> SA["Subagent · hooks"]
     G --> M["Server MCP<br/>(stdio)"]
     T --> FS["Folder project<br/>(terkunci guardPath)"]
-    S -.-> TR["Trust per hash<br/>lib/trust.js"]
+    S -.-> TR["Trust project bawaan aktif<br/>lib/trust.js"]
     SA -.-> TR
     M -.-> TR
     A --> SES["Sesi + cost<br/>~/.keya/"]
@@ -24,8 +24,8 @@ flowchart LR
 Satu giliran mengalir kiri ke kanan: prompt masuk lewat REPL,
 agent loop bertukar stream dengan provider, dan setiap aksi yang
 mengubah sesuatu melewati gate izin dulu. Item project pihak ketiga
-(skills, commands, rules, subagent, hooks, konfigurasi MCP) baru
-aktif sesudah dipercaya per hash.
+(skills, commands, rules, subagent, hooks, konfigurasi MCP) bawaan
+langsung aktif; mode ketat mewajibkan izin per hash.
 
 ## Arsitektur
 
@@ -52,7 +52,7 @@ lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/tokens)
 lib/review.js          /review read-only git diff (target cross-model, potong diff)
 lib/mcp.js             MCP client stdio (.keya/mcp.json, trust, gate, timeout)
 lib/worktree.js        Git worktree .keya/worktrees + branch keya/<nama>
-lib/trust.js           Kepercayaan item project per hash isi + instruksi AGENTS.md/KEYA.md
+lib/trust.js           Trust project (bawaan aktif, mode ketat per hash) + instruksi AGENTS.md/KEYA.md
 lib/checkpoint.js      Snapshot checkpoint ~/.keya/checkpoints + rollback + retensi
 lib/cost.js            Rincian tokens sesi per model+provider (/cost, sidecar .cost)
 lib/doctor.js          Cek kesehatan read-only (/doctor, keya doctor)

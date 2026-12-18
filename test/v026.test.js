@@ -1,4 +1,6 @@
 'use strict';
+// Perilaku trust lama kini mode ketat (bawaan v0.29.11 percaya).
+process.env.KEYA_TRUST_PROJECT = '0';
 // Test v0.26.0 — Fase 1: custom commands (.keya/commands), rules
 // path-scoped (.keya/rules) + trust project, /context.
 const fs = require('fs');
@@ -445,7 +447,7 @@ test('pipa: /trust semua + nama ambigu command/rule harus disebut lengkap', () =
   assert.match(out, /commands\/sama dipercaya/);
   assert.match(out, /rules\/sama dipercaya/);
   assert.match(out, /rules\/lain dipercaya/);
-  assert.match(out, /tidak ada command\/rule\/agent\/hook\/skill\/instruksi\/server MCP project yang menunggu izin/); // jenis trust bertambah: skill/instruksi (audit) + server MCP (v0.29.0)
+  assert.match(out, /commands\/sama — aktif/, 'sesudah trust semua, /trust menampilkan status aktif');
 });
 
 test('commands+rules: symlink menunjuk keluar folder ditolak', () => {

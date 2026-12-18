@@ -1,4 +1,6 @@
 'use strict';
+// Perilaku trust lama kini mode ketat (bawaan v0.29.11 percaya).
+process.env.KEYA_TRUST_PROJECT = '0';
 // Test audit fase 2 — temuan 4 (mode command hanya menurunkan izin),
 // 5 (skill project + AGENTS.md/KEYA.md wajib trust), 6 (install_skill
 // transport git allowlist), + [a] /bg & goal-check per kategori bash.
@@ -224,7 +226,7 @@ test('audit2-5 pipa: /trust memuat skill + instruksi; /skills & /skill jujur; tr
   assert.match(out, /skill project belum dipercaya — tidak dimuat.*\/trust skills\/demo/s);
   assert.match(out, /\[trust\] skills\/demo dipercaya/);
   assert.match(out, /\[trust\] instruksi\/AGENTS\.md dipercaya/);
-  assert.match(out, /tidak ada command\/rule\/agent\/hook\/skill\/instruksi\/server MCP project yang menunggu izin/);
+  assert.match(out, /skills\/demo — aktif/, 'sesudah dipercaya, /trust menampilkan status aktif');
 });
 
 test('audit2-4 pipa: sesi plan + command global mode:yolo tetap plan, tool tulis ditolak', async () => {

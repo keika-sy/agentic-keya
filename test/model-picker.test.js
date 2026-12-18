@@ -107,21 +107,24 @@ test('pipa: /models ringkas bernomor + nomor memilih, /model asing ditolak + sar
   const r = spawnSync('node', [bin], {
     cwd: proj,
     env: { ...process.env, HOME: home, KEYA_NO_ANIM: '1', TERM: 'xterm' },
-    input: '/models\n2\n/model grup/model-03\n/model grup/model-99\n/model model-04\n/provider\n2\n/exit\n',
+    input: '/models\n2\n/model grup/model-03\n/model dua/grup/model-03\n/model grup/model-99\n/model model-04\n/provider\n1\n/exit\n',
     encoding: 'utf8', timeout: 20000,
   });
   const out = stripAnsi(r.stdout + r.stderr);
-  assert.match(out, /Pilih model \(66 model\)/);
+  assert.match(out, /Pilih model \(132 model · 2 provider\)/);
+  assert.match(out, /satu · aktif/);
   assert.match(out, /1\. grup\/model-00 • aktif/);
-  assert.match(out, /46 model lain tidak ditampilkan/);
-  assert.match(out, /67\. ↻ Ambil daftar model dari provider/);
+  assert.match(out, /114 pilihan lain tidak ditampilkan/);
   assert.ok(!out.includes('grup/model-65'), 'daftar pipa tidak memenuhi layar:\n' + out);
-  assert.match(out, /model: grup\/model-01/, 'ketik nomor 2 memilih, bukan chat');
-  assert.match(out, /model: grup\/model-03/);
+  assert.match(out, /model: grup\/model-01 · provider: satu/, 'ketik nomor 2 memilih, bukan chat');
+  assert.match(out, /Model ambigu: grup\/model-03 ada di satu\/grup\/model-03, dua\/grup\/model-03/);
+  assert.match(out, /model: grup\/model-03 · provider: dua \(tersimpan di config\)/, 'bentuk provider/model memindah provider sekalian');
   assert.match(out, /Model tidak ditemukan: grup\/model-99/);
-  assert.match(out, /Model tidak ditemukan: model-04 — mungkin maksudmu: grup\/model-04/);
-  assert.match(out, /Model aktif tidak berubah: grup\/model-03/);
-  assert.match(out, /\[provider aktif: dua · model grup\/model-07 · tersimpan di config\]/);
+  assert.match(out, /Model tidak ditemukan: model-04 — mungkin maksudmu: dua\/grup\/model-04/);
+  assert.match(out, /Model aktif tidak berubah: grup\/model-03 · provider: dua/);
+  assert.match(out, /\[provider aktif: satu · model grup\/model-01 · tersimpan di config\]/);
+  const cfg = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
+  assert.strictEqual(cfg.providers.dua.model, 'grup/model-03', 'model provider dua tersimpan');
 });
 
 test('PTY: /models filter memilih, /provider panah, Esc batal — angka tidak bocor jadi chat', { timeout: 40000 }, async (t) => {
@@ -209,13 +212,13 @@ print('REQUESTS_JSON=' + json.dumps(requests))
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
   const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
-  assert.ok(flat.includes('Pilih model · satu'), out);
-  assert.ok(flat.includes('posisi 1/67'), out);
+  assert.ok(flat.includes('Pilih model'), out);
+  assert.ok(flat.includes('posisi 1/134'), out);
   assert.ok(flat.includes('• grup/model-00'), out);
-  assert.ok(flat.includes('Pilih model · satu: grup/model-42'), out);
+  assert.ok(flat.includes('Pilih model: satu · grup/model-42'), out);
   assert.ok(flat.includes('Pilih provider: dua'), out);
-  assert.ok((flat.match(/✓ tersimpan di config/g) || []).length >= 2, 'pilihan model + provider terkonfirmasi tersimpan permanen:\n' + out);
-  assert.ok(flat.includes('Pilih model · dua: (batal)'), out);
+  assert.ok((flat.match(/tersimpan di config/g) || []).length >= 2, 'pilihan model + provider terkonfirmasi tersimpan permanen:\n' + out);
+  assert.ok(flat.includes('Pilih model: (batal)'), out);
   const m = out.match(/REQUESTS_JSON=(\[.*\])/);
   assert.ok(m, out);
   const requests = JSON.parse(m[1]);
@@ -224,4 +227,140 @@ print('REQUESTS_JSON=' + json.dumps(requests))
   assert.deepStrictEqual(requests[0].users, ['halo'], 'angka/filter menu tidak bocor jadi pesan chat');
   assert.strictEqual(requests[1].model, 'grup/model-07', 'Esc tidak mengubah model');
   assert.deepStrictEqual(requests[1].users, ['halo', 'cek lagi']);
+});
+
+test('filterSelect berkelompok: kepala provider tampil, filter nama provider menyaring', async () => {
+  const { session, send, output } = fakeIO();
+  const items = [
+    { label: 'model-a1', value: { provider: 'satu', model: 'model-a1' }, group: 'satu', search: 'satu', active: true, hint: 'aktif', summaryLabel: 'satu · model-a1' },
+    { label: 'model-b1', value: { provider: 'dua', model: 'model-b1' }, group: 'dua', search: 'dua', summaryLabel: 'dua · model-b1' },
+    { label: 'model-b2', value: { provider: 'dua', model: 'model-b2' }, group: 'dua', search: 'dua', summaryLabel: 'dua · model-b2' },
+  ];
+  const p = session.filterSelect({ title: 'Pilih model', items, initial: 0, allowManual: false });
+  await new Promise(r => setTimeout(r, 10));
+  let txt = output.text();
+  assert.ok(txt.includes('satu') && txt.includes('dua'), 'kepala kelompok provider tampil:\n' + txt);
+  send('dua');
+  await new Promise(r => setTimeout(r, 10));
+  txt = output.text();
+  assert.ok(txt.includes('posisi 1/2'), 'filter provider menyaring ke modelnya:\n' + txt);
+  send(DOWN, ENTER);
+  assert.deepStrictEqual(await p, { provider: 'dua', model: 'model-b2' });
+  session.close();
+});
+
+test('pipa lintas provider: nomor model provider lain memindah, refresh gagal tetap bisa pilih', () => {
+  const home = tmp('keya-picker-home-');
+  const proj = tmp('keya-picker-proj-');
+  const dir = path.join(home, '.keya');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
+    activeProvider: 'satu',
+    providers: {
+      satu: { baseURL: 'http://127.0.0.1:9/v1', apiKey: '', model: 'model-a1', models: ['model-a1', 'model-a2'] },
+      // dua tanpa cache + baseURL mati: refresh-nya gagal jujur.
+      dua: { baseURL: 'http://127.0.0.1:9/v1', apiKey: '', model: 'model-b1' },
+    },
+    theme: 'default',
+  }));
+  const bin = path.join(__dirname, '..', 'bin', 'keya.js');
+  // Entri: 1 a1, 2 a2, 3 refresh satu, 4 b1, 5 refresh dua.
+  const r = spawnSync('node', [bin], {
+    cwd: proj,
+    env: { ...process.env, HOME: home, KEYA_NO_ANIM: '1', TERM: 'xterm' },
+    input: '/models\n5\n4\n/exit\n',
+    encoding: 'utf8', timeout: 30000,
+  });
+  const out = stripAnsi(r.stdout + r.stderr);
+  assert.match(out, /Pilih model \(3 model · 2 provider\)/);
+  assert.match(out, /dua\n\s+4\. model-b1/);
+  assert.match(out, /5\. ↻ Ambil daftar model dari provider \(belum ada daftar tersimpan\)/);
+  assert.match(out, /Gagal ambil model dua:.*pilihan lain tetap bisa dipakai/s);
+  assert.match(out, /model: model-b1 · provider: dua \(tersimpan di config\)/);
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+  assert.strictEqual(cfg.activeProvider, 'dua');
+  assert.strictEqual(cfg.providers.dua.model, 'model-b1');
+  assert.strictEqual(cfg.providers.satu.model, 'model-a1', 'provider lain tidak tersentuh');
+});
+
+test('PTY lintas provider: filter nama provider, pilih modelnya, request pergi ke provider itu', { timeout: 40000 }, async (t) => {
+  if (spawnSync('python3', ['-c', 'import pty']).status !== 0) return t.skip('python3/pty tidak tersedia');
+  const driver = `
+import os, pty, time, json, threading, tempfile, select, re, signal, fcntl, termios, struct
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+hits = {'satu': [], 'dua': []}
+def make(name):
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
+            hits[name].append(body.get('model'))
+            self.send_response(200); self.send_header('Content-Type', 'text/event-stream'); self.end_headers()
+            def ev(d): return ('data: ' + json.dumps(d) + '\\n\\n').encode()
+            self.wfile.write(ev({'choices': [{'delta': {'content': 'Jawaban ' + name + '.'}}]}))
+            self.wfile.write(b'data: [DONE]\\n\\n'); self.wfile.flush()
+    srv = ThreadingHTTPServer(('127.0.0.1', 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return 'http://127.0.0.1:%d/v1' % srv.server_address[1]
+base_satu = make('satu'); base_dua = make('dua')
+home = tempfile.mkdtemp(); cwd = tempfile.mkdtemp()
+os.makedirs(os.path.join(home, '.keya'))
+cfg = {'activeProvider': 'satu', 'providers': {
+  'satu': {'baseURL': base_satu, 'apiKey': '', 'model': 'model-a1', 'models': ['model-a1', 'model-a2']},
+  'dua': {'baseURL': base_dua, 'apiKey': '', 'model': 'model-b1', 'models': ['model-b1', 'model-b2']},
+}, 'theme': 'default'}
+cfg_path = os.path.join(home, '.keya', 'config.json')
+open(cfg_path, 'w').write(json.dumps(cfg))
+env = dict(os.environ, HOME=home, TERM='xterm', KEYA_NO_ANIM='1')
+for k in ('KEYA_MODEL', 'KEYA_PROVIDER', 'KEYA_BASE_URL', 'KEYA_API_KEY', 'NO_COLOR'):
+    env.pop(k, None)
+master, slave = pty.openpty()
+fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 72, 0, 0))
+pid = os.fork()
+if pid == 0:
+    os.setsid(); os.chdir(cwd)
+    os.dup2(slave, 0); os.dup2(slave, 1); os.dup2(slave, 2)
+    os.close(master); os.close(slave)
+    os.execvpe('node', ['node', os.path.join(os.environ['KEYA_REPO'], 'bin', 'keya.js')], env)
+os.close(slave)
+out = b''
+def drain(sec):
+    global out
+    end = time.time() + sec
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.1)
+        if r:
+            try: d = os.read(master, 65536)
+            except OSError: break
+            if not d: break
+            out += d
+drain(1.5)
+os.write(master, b'/models\\r'); drain(1.0)
+os.write(master, b'dua'); drain(0.6)
+os.write(master, b'\\x1b[B'); drain(0.4)
+os.write(master, b'\\r'); drain(1.2)
+os.write(master, b'halo\\r'); drain(2.5)
+os.write(master, b'/exit\\r'); drain(1.0)
+try: os.kill(pid, signal.SIGKILL)
+except ProcessLookupError: pass
+clean = re.sub(r'\\x1b\\[[0-9;?]*[A-Za-z]', '', out.decode('utf-8', 'replace'))
+print(clean)
+print('HITS_JSON=' + json.dumps(hits))
+print('CFG_JSON=' + open(cfg_path).read())
+`;
+  const child = spawn('python3', ['-c', driver], {
+    env: { ...process.env, KEYA_REPO: path.join(__dirname, '..') },
+  });
+  let out = '';
+  child.stdout.on('data', d => { out += d; });
+  child.stderr.on('data', d => { out += d; });
+  await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
+  const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
+  assert.ok(flat.includes('Pilih model: dua · model-b2'), out);
+  assert.ok(flat.includes('provider dua · model model-b2 · tersimpan di config'), out);
+  const hits = JSON.parse(out.match(/HITS_JSON=(\{.*\})/)[1]);
+  assert.deepStrictEqual(hits, { satu: [], dua: ['model-b2'] }, 'request chat pergi ke provider dua');
+  const cfg = JSON.parse(out.match(/CFG_JSON=(\{.*\})/s)[1]);
+  assert.strictEqual(cfg.activeProvider, 'dua');
+  assert.strictEqual(cfg.providers.dua.model, 'model-b2');
 });
