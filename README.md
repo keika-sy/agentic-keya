@@ -9,7 +9,7 @@
 # Agentic Keya
 
 [![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.29.6-blue?style=flat-square)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.29.7-blue?style=flat-square)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
 
 **[Instalasi](#-instalasi)** · **[Mulai cepat](#-mulai-cepat)** ·
@@ -37,6 +37,19 @@ menentukan.
 | Kotak per giliran sadar lebar layar, keyboard buka-tutup tidak merusak tampilan. | Setiap aksi yang mengubah sesuatu minta izin; file project pihak ketiga wajib dipercaya per hash. | Hanya Node.js builtins dan `fetch` bawaan. Tidak ada yang perlu diunduh selain paketnya. |
 
 </div>
+
+## 📑 Daftar isi
+
+- [📦 Instalasi](#-instalasi) — npm atau git clone
+- [🚀 Mulai cepat](#-mulai-cepat) — provider pertama + mode izin
+- [🖥️ Tampilan](#-tampilan) — demo sesi + kotak per giliran
+- [✨ Fitur](#-fitur)
+- [🔒 Keamanan](#-keamanan) — gate izin + trust per hash
+- [📌 Status](#-status)
+- [📚 Dokumentasi](#-dokumentasi)
+- [📄 Lisensi](#-lisensi)
+
+<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
@@ -78,6 +91,8 @@ git pull && ./install.sh
 Config dan sesi di `~/.keya/` tidak tersentuh update, cara mana pun
 yang dipakai.
 
+<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
+
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
 ## 🚀 Mulai cepat
@@ -108,52 +123,30 @@ penuh. Pakai hanya di folder yang memang kamu relakan diubah.
 Daftar perintah lengkap, konfigurasi, dan environment variable ada
 di [docs/mulai-cepat.md](docs/mulai-cepat.md).
 
+<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
+
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
 ## 🖥️ Tampilan
 
 Satu giliran = satu kotak. Pesanmu, jawaban, eksekusi tool, dan prompt izin
 semuanya tinggal di dalam kotak yang sama — tidak ada baris yang bocor ke
-tepi layar (contoh di bawah dihasilkan renderer aslinya pada
-lebar 68 kolom, warna ANSI dihilangkan):
+tepi layar, ditutup kotak selesai yang menyebut total tokens sesi.
+Demo di bawah dihasilkan renderer aslinya, teksnya persis:
 
-```text
-                          █▄▀ █▀▀ ▀▄▀ ▄▀█
-                          █▀▄ ██▄  █  █▀█
-                          ▀ ▀ ▀▀▀  ▀  ▀ ▀
-                          ━━━━━━━━━━━━━━━
-                        Agentic Keya v0.29.6
-       ╭─────── nama-model · provider · mode=ask · ~ ───────╮
-       │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
-       ╰────────────────────────────────────────────────────╯
+<div align="center">
 
-╭─ You ────────────────────────────────────────────────────────────╮
-│ Buat file halo.js yang mencetak halo, lalu tes                   │
-╰──────────────────────────────────────────────────────────────────╯
-╭─ keya ───────────────────────────────────────────────────────────╮
-│ Siap, kubuat dulu filenya.                                       │
-│ ╭─ ? keya bertanya ────────────────────────────────────────────╮ │
-│ │ ⚠ izin: write_file — halo.js (file baru, 24 char)            │ │
-│ │ + console.log('halo');                                       │ │
-│ │ ✓ diizinkan                                                  │ │
-│ ╰──────────────────────────────────────────────────────────────╯ │
-│ ├─ ⚙ write_file halo.js ✓ 0.0s                                   │
-│ │    ╰─ +1 −0 baris                                              │
-│ │       + console.log('halo');                                   │
-│ ╰─ ⚙ bash node halo.js ✓ 0.0s                                    │
-│      ╰─ halo                                                     │
-│ Beres. halo.js mencetak halo saat dijalankan.                    │
-╰──────────────────────────────────────────────────────────────────╯
-   ╭─────────────── selesai · 3.2s · 3 langkah ────────────────╮
-   │ nama-model · provider · sesi 6 pesan · total 12.345 tokens │
-   ╰───────────────────────────────────────────────────────────╯
-```
+<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/demo.svg?v=1" width="100%" alt="Demo sesi Agentic Keya: banner terpusat, kotak header, kotak You, tree eksekusi dengan prompt izin, dan kotak selesai melengkung terpusat">
+
+</div>
 
 Jawaban dirender sebagai markdown sungguhan saat mengalir — heading,
 **bold**, daftar, tabel, dan blok kode berpagar tampil terformat, bukan
 penanda mentah. Saat keya menulis kode, cabang eksekusinya hidup: pena
 bergerak, label `menulis <file>` disapu gradasi, dan penghitung baris naik
 menuju totalnya sebelum ditutup cabang final `✓`.
+
+<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
@@ -176,6 +169,10 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   giliran yang sedang jalan.
 
 Detail tiap fitur, termasuk batasnya, ada di [docs/fitur.md](docs/fitur.md).
+Alur satu giliran dan diagram arsitekturnya ada di
+[docs/arsitektur.md](docs/arsitektur.md#diagram).
+
+<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
@@ -188,15 +185,19 @@ hash lewat `/trust`; isinya berubah, kepercayaan diminta ulang.
 Model izin lengkap dan batasnya ada di
 [docs/keamanan.md](docs/keamanan.md).
 
+<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
+
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
 ## 📌 Status
 
-Versi 0.29.6, suite test 441 hijau. Keya dipakai harian di Termux dan
+Versi 0.29.7, suite test 441 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
 diff, dicatat di [docs/roadmap.md](docs/roadmap.md).
+
+<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
@@ -211,11 +212,15 @@ diff, dicatat di [docs/roadmap.md](docs/roadmap.md).
 - [Roadmap & status](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 
+<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
+
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
 ## 📄 Lisensi
 
 [MIT](LICENSE)
+
+<p align="right"><a href="#agentic-keya">↑ Kembali ke atas</a></p>
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 

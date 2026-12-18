@@ -169,9 +169,13 @@ test('40: klaim data dibatasi, pengecualian web/clone disebut', () => {
 });
 
 test('52+53: contoh tampilan hasil renderer + istilah tokens/sesi seragam', () => {
-  const contoh = readme.split('## 🖥️ Tampilan')[1].split('## ✨ Isinya')[0];
+  const contoh = readme.split('## 🖥️ Tampilan')[1].split('## ✨ Fitur')[0];
   assert.match(contoh, /dihasilkan renderer aslinya/);
-  assert.match(contoh, /sesi 6 pesan · total 12\.345 tokens/);
+  assert.match(contoh, /assets\/demo\.svg/, 'demo visual asli ditampilkan di README');
+  const demo = fs.readFileSync(path.join(ROOT, 'assets/demo.svg'), 'utf8');
+  assert.match(demo, /sesi 6 pesan · total 12\.345 tokens/, 'demo memakai teks renderer asli');
+  assert.match(demo, /selesai · 3\.2s · 3 langkah/);
+  assert.match(demo, /prefers-reduced-motion/, 'demo hormat reduced-motion');
   assert.match(readme, /\btokens\b/, 'README memakai "tokens" (pilihan eksplisit user)');
   assert.ok(!/total [\d.]+ token\b/.test(allDocs), 'docs tanpa "total N token" singular');
   assert.ok(!/ON —|OFF —/.test(binSrc), 'status aktif/mati, bukan ON/OFF');

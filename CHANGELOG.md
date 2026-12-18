@@ -2,6 +2,12 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.29.7** — README menerapkan lima pola referensi modern:
+  demo visual animasi mandiri `assets/demo.svg` (teks persis renderer
+  asli, bertahap, hormat `prefers-reduced-motion`), daftar isi bisa
+  diklik, diagram Mermaid arsitektur di `docs/arsitektur.md`, topics
+  repo GitHub, dan tautan kembali ke atas tiap seksi. Tanpa
+  perubahan perilaku.
 - **v0.29.6** — informasi README dirapikan: susunan mengalir
   instalasi → mulai cepat → tampilan → fitur → keamanan →
   dokumentasi → status, dan seksi Instalasi kini menonjolkan dua

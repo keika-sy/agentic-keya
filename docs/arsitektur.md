@@ -2,6 +2,31 @@
 
 Struktur kode dan state lokal Agentic Keya. Kembali ke [README](../README.md).
 
+## Diagram
+
+```mermaid
+flowchart LR
+    U["Pengguna<br/>(terminal / Termux)"] --> R["REPL / dashboard<br/>bin/keya.js"]
+    R --> A["Agent loop<br/>lib/agent.js"]
+    A <--> P["Provider<br/>endpoint OpenAI-compatible"]
+    A --> G{"Gate izin<br/>ask / plan / yolo"}
+    G --> T["Tools<br/>file · bash · git · web"]
+    G --> S["Skills · commands · rules"]
+    G --> SA["Subagent · hooks"]
+    G --> M["Server MCP<br/>(stdio)"]
+    T --> FS["Folder project<br/>(terkunci guardPath)"]
+    S -.-> TR["Trust per hash<br/>lib/trust.js"]
+    SA -.-> TR
+    M -.-> TR
+    A --> SES["Sesi + cost<br/>~/.keya/"]
+```
+
+Satu giliran mengalir kiri ke kanan: prompt masuk lewat REPL,
+agent loop bertukar stream dengan provider, dan setiap aksi yang
+mengubah sesuatu melewati gate izin dulu. Item project pihak ketiga
+(skills, commands, rules, subagent, hooks, konfigurasi MCP) baru
+aktif sesudah dipercaya per hash.
+
 ## Arsitektur
 
 ```text

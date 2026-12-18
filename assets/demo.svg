@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" width="1200" height="860" role="img" aria-label="Demo sesi Agentic Keya: banner terpusat, kotak header, kotak You, tree eksekusi dengan prompt izin, dan kotak selesai melengkung terpusat">
+<title>Demo sesi Agentic Keya</title>
+<defs>
+<linearGradient id="dm-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05070d"/><stop offset=".55" stop-color="#0a0f1e"/><stop offset="1" stop-color="#150b2e"/></linearGradient>
+<linearGradient id="dm-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#818cf8"/><stop offset="1" stop-color="#c084fc"/></linearGradient>
+<linearGradient id="dm-stroke" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".9"/><stop offset=".5" stop-color="#818cf8" stop-opacity=".35"/><stop offset="1" stop-color="#c084fc" stop-opacity=".9"/></linearGradient>
+<style>.mono{font-family:"JetBrains Mono","Cascadia Code",Consolas,"DejaVu Sans Mono",monospace}.tahap{animation:dm-muncul 18s linear infinite;animation-fill-mode:backwards}@keyframes dm-muncul{0%{opacity:0}3%{opacity:1}94%{opacity:1}100%{opacity:0}}.kursor{animation:dm-kedip 1.1s steps(1) infinite}@keyframes dm-kedip{0%,55%{opacity:1}56%,100%{opacity:0}}@media (prefers-reduced-motion: reduce){*{animation:none!important}.tahap{opacity:1}}</style></defs>
+<rect width="1200" height="860" fill="url(#dm-bg)"/>
+<rect x="40" y="32" width="1120" height="796" rx="26" fill="#ffffff" fill-opacity="0.04"/>
+<rect x="40" y="32" width="1120" height="796" rx="26" fill="none" stroke="url(#dm-stroke)" stroke-opacity="0.5" stroke-width="1.6"/>
+<circle cx="82" cy="68" r="7" fill="#f87171"/><circle cx="108" cy="68" r="7" fill="#fbbf24"/><circle cx="134" cy="68" r="7" fill="#34d399"/>
+<text x="1118" y="74" text-anchor="end" class="mono" font-size="15" fill="#8b9bb4">keya — sesi demo</text>
+<text x="86" y="118" class="mono tahap" style="animation-delay:0.0s" font-size="20.5" fill="url(#dm-grad)" xml:space="preserve">                          █▄▀ █▀▀ ▀▄▀ ▄▀█</text>
+<text x="86" y="142.5" class="mono tahap" style="animation-delay:0.0s" font-size="20.5" fill="url(#dm-grad)" xml:space="preserve">                          █▀▄ ██▄  █  █▀█</text>
+<text x="86" y="167.0" class="mono tahap" style="animation-delay:0.0s" font-size="20.5" fill="url(#dm-grad)" xml:space="preserve">                          ▀ ▀ ▀▀▀  ▀  ▀ ▀</text>
+<text x="86" y="191.5" class="mono tahap" style="animation-delay:0.0s" font-size="20.5" fill="url(#dm-grad)" xml:space="preserve">                          ━━━━━━━━━━━━━━━</text>
+<text x="86" y="216.0" class="mono tahap" style="animation-delay:0.0s" font-size="20.5" fill="#c7d2fe" xml:space="preserve">                        Agentic Keya v0.29.7</text>
+<text x="86" y="240.5" class="mono tahap" style="animation-delay:1.5s" font-size="20.5" fill="#64748b" xml:space="preserve">       ╭─────── nama-model · provider · mode=ask · ~ ───────╮</text>
+<text x="86" y="265.0" class="mono tahap" style="animation-delay:1.5s" font-size="20.5" fill="#94a3b8" xml:space="preserve">       │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │</text>
+<text x="86" y="289.5" class="mono tahap" style="animation-delay:1.5s" font-size="20.5" fill="#64748b" xml:space="preserve">       ╰────────────────────────────────────────────────────╯</text>
+<text x="86" y="338.5" class="mono tahap" style="animation-delay:3.0s" font-size="20.5" fill="#22d3ee" xml:space="preserve">╭─ You ────────────────────────────────────────────────────────────╮</text>
+<text x="86" y="363.0" class="mono tahap" style="animation-delay:3.0s" font-size="20.5" fill="#e8f6ff" xml:space="preserve">│ Buat file halo.js yang mencetak halo, lalu tes                   │</text>
+<text x="86" y="387.5" class="mono tahap" style="animation-delay:3.0s" font-size="20.5" fill="#22d3ee" xml:space="preserve">╰──────────────────────────────────────────────────────────────────╯</text>
+<text x="86" y="412.0" class="mono tahap" style="animation-delay:4.5s" font-size="20.5" fill="#c084fc" xml:space="preserve">╭─ keya ───────────────────────────────────────────────────────────╮</text>
+<text x="86" y="436.5" class="mono tahap" style="animation-delay:4.5s" font-size="20.5" fill="#e8f6ff" xml:space="preserve">│ Siap, kubuat dulu filenya.                                       │</text>
+<text x="86" y="461.0" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#fbbf24" xml:space="preserve">│ ╭─ ? keya bertanya ────────────────────────────────────────────╮ │</text>
+<text x="86" y="485.5" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#fde68a" xml:space="preserve">│ │ ⚠ izin: write_file — halo.js (file baru, 24 char)            │</text>
+<text x="86" y="510.0" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#34d399" xml:space="preserve">│ │ + console.log(&#x27;halo&#x27;);                                       │</text>
+<text x="86" y="534.5" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#34d399" xml:space="preserve">│ │ ✓ diizinkan                                                  │ │</text>
+<text x="86" y="559.0" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#fbbf24" xml:space="preserve">│ ╰──────────────────────────────────────────────────────────────╯ │</text>
+<text x="86" y="583.5" class="mono tahap" style="animation-delay:7.5s" font-size="20.5" fill="#e8f6ff" xml:space="preserve">│ ├─ ⚙ write_file halo.js ✓ 0.0s                                   │</text>
+<text x="86" y="608.0" class="mono tahap" style="animation-delay:7.5s" font-size="20.5" fill="#94a3b8" xml:space="preserve">│ │    ╰─ +1 −0 baris                                              │</text>
+<text x="86" y="632.5" class="mono tahap" style="animation-delay:7.5s" font-size="20.5" fill="#34d399" xml:space="preserve">│ │       + console.log(&#x27;halo&#x27;);                                   │</text>
+<text x="86" y="657.0" class="mono tahap" style="animation-delay:9.0s" font-size="20.5" fill="#e8f6ff" xml:space="preserve">│ ╰─ ⚙ bash node halo.js ✓ 0.0s                                    │</text>
+<text x="86" y="681.5" class="mono tahap" style="animation-delay:9.0s" font-size="20.5" fill="#94a3b8" xml:space="preserve">│      ╰─ halo                                                     │</text>
+<text x="86" y="706.0" class="mono tahap" style="animation-delay:10.5s" font-size="20.5" fill="#e8f6ff" xml:space="preserve">│ Beres. halo.js mencetak halo saat dijalankan.                    │</text>
+<text x="86" y="730.5" class="mono tahap" style="animation-delay:10.5s" font-size="20.5" fill="#c084fc" xml:space="preserve">╰──────────────────────────────────────────────────────────────────╯</text>
+<text x="86" y="755.0" class="mono tahap" style="animation-delay:12.0s" font-size="20.5" fill="#64748b" xml:space="preserve">   ╭─────────────── selesai · 3.2s · 3 langkah ────────────────╮</text>
+<text x="86" y="779.5" class="mono tahap" style="animation-delay:12.0s" font-size="20.5" fill="#c7d2fe" xml:space="preserve">   │ nama-model · provider · sesi 6 pesan · total 12.345 tokens │</text>
+<text x="86" y="804.0" class="mono tahap" style="animation-delay:12.0s" font-size="20.5" fill="#64748b" xml:space="preserve">   ╰───────────────────────────────────────────────────────────╯</text>
+<rect x="86" y="800" width="11" height="20" fill="#22d3ee" class="kursor"/>
+</svg>
