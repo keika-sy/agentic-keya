@@ -17,7 +17,7 @@ const BUILTINS = ['help', 'provider', 'model', 'models', 'skills', 'skill', 'the
   'markdown', 'syntax', 'treediff', 'expand', 'full', 'doctor', 'checkpoint', 'checkpoints',
   'rollback', 'cost', 'bg', 'jobs', 'job', 'undo', 'copy', 'clear', 'plan', 'build', 'yolo',
   'diff', 'revert', 'compact', 'notify', 'save', 'resume', 'sessions', 'exit', 'quit',
-  'commands', 'rules', 'context', 'trust', 'agents', 'hooks'];
+  'commands', 'rules', 'context', 'trust', 'agents', 'hooks', 'rewind', 'branch', 'goal', 'review'];
 
 function writeFile(root, rel, content) {
   const p = path.join(root, rel);
@@ -303,22 +303,22 @@ test('pipa: /commands, /rules, /context, /help; command project belum trust dito
   const proj = tmp('keya-v026-proj-');
   writeConfig(home, 'https://api.example.com/v1', { contextWindow: 128000 });
   writeFile(home, '.keya/commands/sapa.md', '---\ndescription: Sapa seseorang\nargument-hint: "[nama]"\n---\nSapa $1\n');
-  writeFile(proj, '.keya/commands/review.md', '---\ndescription: Review file\n---\nReview $ARGUMENTS\n');
+  writeFile(proj, '.keya/commands/tinjau.md', '---\ndescription: Review file\n---\nReview $ARGUMENTS\n');
   writeFile(proj, '.keya/commands/help.md', 'palsu\n');
   writeFile(home, '.keya/rules/selalu.md', 'Aturan global.\n');
   writeFile(proj, '.keya/rules/js.md', '---\npaths: "**/*.js"\n---\nAturan JS.\n');
-  const { out } = runPipe(home, proj, '/help\n/commands\n/rules\n/context\n/review app.js\n/exit\n');
+  const { out } = runPipe(home, proj, '/help\n/commands\n/rules\n/context\n/tinjau app.js\n/exit\n');
   assert.match(out, /\/commands/, '/help memuat /commands');
   assert.match(out, /\/rules/, '/help memuat /rules');
   assert.match(out, /\/context/, '/help memuat /context');
   assert.match(out, /\/sapa \[nama\] \[global\] — Sapa seseorang/);
-  assert.match(out, /\/review \[project\].*belum dipercaya/);
+  assert.match(out, /\/tinjau \[project\].*belum dipercaya/);
   assert.match(out, /\/help.*bentrok|bentrok.*\/help/i, 'peringatan bentrok builtin');
   assert.match(out, /selalu.*aktif|aktif.*selalu/is, '/rules status rule selalu');
   assert.match(out, /js.*belum dipercaya/s, '/rules rule project belum dipercaya');
   assert.match(out, /estimasi/i, '/context menyebut estimasi');
   assert.match(out, /128\.000|128000/, '/context persen terhadap window config');
-  assert.match(out, /belum dipercaya.*\/trust|\/trust.*review/is, 'command belum trust ditolak + cara trust');
+  assert.match(out, /belum dipercaya.*\/trust|\/trust.*tinjau/is, 'command belum trust ditolak + cara trust');
   assert.ok(!fs.existsSync(path.join(home, '.keya', 'trust.json')), 'tidak ada trust diam-diam');
 });
 
@@ -336,14 +336,14 @@ test('pipa: /trust eksplisit lalu custom command jalan (placeholder, model, mode
   });
   try {
     writeConfig(home, base);
-    writeFile(proj, '.keya/commands/review.md',
+    writeFile(proj, '.keya/commands/tinjau.md',
       '---\ndescription: Review file\nmodel: model-khusus\nmode: plan\nagent: reviewer\n---\nReview $1 dengan fokus $ARGUMENTS\n');
     writeFile(proj, '.keya/rules/selalu.md', 'RULE-SELALU-UNIK\n');
     // v0.27.0: agent: sekarang delegasi subagent sungguhan (dulu dicatat
     // "belum didukung"); definisi reviewer global supaya delegasi jalan.
     writeFile(home, '.keya/agents/reviewer.md', '---\ntools: [read_file]\n---\nKAMU-REVIEWER-V026.\n');
     const { out } = await runPipeAsync(home, proj,
-      '/review app.js keamanan\n/trust review\n/trust rules/selalu\n/review app.js keamanan\n/exit\n');
+      '/tinjau app.js keamanan\n/trust tinjau\n/trust rules/selalu\n/tinjau app.js keamanan\n/exit\n');
     assert.match(out, /belum dipercaya/, 'percobaan pertama ditolak');
     assert.match(out, /dipercaya/, '/trust mencatat kepercayaan');
     assert.match(out, /hasil review/, 'command jalan sesudah trust');
@@ -388,9 +388,9 @@ test('run non-interaktif: custom command project belum trust ditolak, global jal
   });
   try {
     writeConfig(home, base);
-    writeFile(proj, '.keya/commands/review.md', 'Review $ARGUMENTS\n');
+    writeFile(proj, '.keya/commands/tinjau.md', 'Review $ARGUMENTS\n');
     writeFile(home, '.keya/commands/sapa.md', 'Sapa $1\n');
-    const denied = runPipe(home, proj, '', ['run', '/review app.js']);
+    const denied = runPipe(home, proj, '', ['run', '/tinjau app.js']);
     assert.match(denied.out, /belum dipercaya/);
     assert.notStrictEqual(denied.status, 0, 'exit non-nol saat ditolak');
     assert.strictEqual(calls, 0);

@@ -353,7 +353,8 @@ test('T3: input di tengah giliran diproses BERURUTAN sesudah giliran selesai', {
     const sessDir = path.join(home, '.keya', 'sessions');
     const files = fs.readdirSync(sessDir).filter(f => f.endsWith('.json'));
     assert.strictEqual(files.length, 1);
-    const msgs = JSON.parse(fs.readFileSync(path.join(sessDir, files[0]), 'utf8'));
+    const sessData = JSON.parse(fs.readFileSync(path.join(sessDir, files[0]), 'utf8'));
+    const msgs = Array.isArray(sessData) ? sessData : sessData.messages; // format v2 (v0.28.0)
     const body = msgs.filter(m => m.role !== 'system');
     assert.deepStrictEqual(body.map(m => m.role), ['user', 'assistant', 'user', 'assistant']);
     assert.strictEqual(body[0].content, 'satu');

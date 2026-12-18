@@ -554,9 +554,9 @@ test('pipa: custom command agent: mendelegasikan ke subagent; /cost label subage
     writeConfig(home, base);
     writeFile(home, '.keya/agents/reviewer.md',
       '---\ndescription: Review kode\ntools: [read_file]\n---\nKAMU-REVIEWER-DELEGASI.\n');
-    writeFile(home, '.keya/commands/review.md',
+    writeFile(home, '.keya/commands/tinjau.md',
       '---\ndescription: Review file\nagent: reviewer\n---\nReview $1 dengan teliti\n');
-    const { out } = await runPipeAsync(home, proj, '/review app.js\n/cost\n/exit\n');
+    const { out } = await runPipeAsync(home, proj, '/tinjau app.js\n/cost\n/exit\n');
     assert.match(out, /LAPORAN-DELEGASI/, 'laporan subagent tampil ke user');
     assert.match(out, /agent=reviewer|delegasi/i, 'catatan delegasi jujur');
     assert.ok(!/belum didukung/.test(out), 'catatan lama Fase 1 hilang');

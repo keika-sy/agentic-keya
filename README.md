@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.27.0-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.28.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -27,6 +27,7 @@ Tidak ada `npm install` paket pihak ketiga, tidak ada binary khusus.
 - [Skills](#skills)
 - [Custom commands & rules](#custom-commands--rules)
 - [Subagent & hooks](#subagent--hooks)
+- [Rewind, branch, goal & review](#rewind-branch-goal--review)
 - [Search internet](#search-internet)
 - [Pertanyaan pilihan](#pertanyaan-pilihan)
 - [Konfigurasi](#konfigurasi)
@@ -48,7 +49,7 @@ tepi layar:
                         █▀▄ ██▄  █  █▀█
                         ▀ ▀ ▀▀▀  ▀  ▀ ▀
                         ━━━━━━━━━━━━━━━
-                      Agentic Keya v0.27.0
+                      Agentic Keya v0.28.0
      ╭─────── nama-model · provider · mode=ask · ~ ───────╮
      │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
      ╰────────────────────────────────────────────────────╯
@@ -238,6 +239,15 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   `contextWindows` per model), persen terhadap window + peringatan
   kisaran 40%/60% ikut tampil; tanpa itu persen tidak dikarang.
 - Sesi tersimpan otomatis, `/resume` memilih sesi lama dari picker.
+  File sesi menyimpan snapshot riwayat per giliran: `/rewind [n]`
+  mundur n giliran percakapan, `/branch [nama]` mem-fork sesi jadi
+  sesi baru tanpa mengubah asal (lihat
+  [Rewind, branch, goal & review](#rewind-branch-goal--review)).
+- **`/goal <kondisi>`** — loop giliran sampai model menyatakan selesai
+  (baris `GOAL_DONE`) dan perintah `--check` (bila ada) exit 0, dengan
+  batas iterasi + budget token.
+- **`/review [provider/model]`** — review read-only `git diff`
+  (staged + unstaged) oleh provider/model kedua dari config bila ada.
 - Riwayat input persisten (panah ↑/↓ antar sesi), Tab melengkapi slash
   command, baris yang diketik di tengah giliran diantrekan rapi.
 - Notifikasi Termux saat giliran selesai (bila `termux-notification` ada),
@@ -382,6 +392,11 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/notify [on\|off]` | Notifikasi Termux sesudah giliran |
 | `/save` | Simpan sesi |
 | `/resume` · `/sessions` | Pilih & muat sesi tersimpan |
+| `/rewind [n] [--files]` | Mundur n giliran percakapan (default 1); `--files` sekalian rollback file ke checkpoint bersesuaian |
+| `/branch [nama]` | Fork sesi jadi sesi baru (asal utuh), lanjut di branch |
+| `/goal <kondisi> [--check "<perintah>"] [--max N]` | Loop sampai `GOAL_DONE` + check exit 0 (default maks 10 iterasi) |
+| `/goal` · `/goal clear` | Status goal / batalkan goal |
+| `/review [provider/model]` | Review read-only git diff staged+unstaged |
 | `/clear` | Bersihkan sesi |
 | `/plan` · `/build` · `/yolo` | Ganti mode izin |
 | `/exit` | Keluar |
@@ -634,6 +649,72 @@ keduanya jalan, global dulu lalu project:
   langsung jalan. Daftar + status: `/hooks`; `/doctor` juga
   menampilkan hook/agent terpasang + status trust-nya.
 
+## Rewind, branch, goal & review
+
+### `/rewind [n] [--files]` dan `/branch [nama]`
+
+File sesi (`~/.keya/sessions/*.json`) menyimpan snapshot riwayat pesan
+per giliran user (format v2: `{version, messages, snapshots, branch?}`,
+maks 50 snapshot terakhir). Sesi format lama (array pesan polos) tetap
+bisa di-`/resume` — snapshotnya diturunkan dari batas pesan user, lalu
+termigrasi aditif saat disimpan lagi.
+
+- `/rewind` mundur 1 giliran, `/rewind 3` mundur 3 giliran. `n` tidak
+  valid atau melewati awal sesi ditolak jujur, tidak ada yang diubah.
+  Token sesi yang sudah terpakai tidak kembali.
+- File **tidak** pernah di-rollback diam-diam. Bila ada checkpoint
+  bersesuaian (checkpoint manual yang dibuat di titik tujuan, atau
+  checkpoint otomatis pre-image giliran yang dimundurkan), terminal
+  interaktif menawarkannya; di pipa rollback file hanya terjadi dengan
+  flag eksplisit `/rewind [n] --files`. Di mode `plan`, `--files`
+  ditolak (read-only). Tanpa checkpoint bersesuaian, itu disebut
+  apa adanya — buat `/checkpoint` sebelum giliran berisiko.
+- `/branch [nama]` mem-fork sesi sekarang jadi file sesi baru
+  (`…-branch-<nama>.json`, tampil berlabel `[branch <nama>]` di
+  picker `/resume`) dan melanjutkan di branch itu; file asal utuh
+  dan bisa dimuat lagi lewat `/resume`.
+
+### `/goal <kondisi> [--check "<perintah>"] [--max N]`
+
+Loop giliran untuk satu kondisi selesai, misalnya
+`/goal semua tes hijau --check "npm test" --max 5`:
+
+- Selesai hanya bila model mengakhiri jawaban dengan baris persis
+  `GOAL_DONE` **dan** perintah `--check` (bila ada) exit 0. Check
+  gagal diteruskan outputnya ke iterasi berikut; check lulus tanpa
+  `GOAL_DONE` juga belum cukup.
+- Batas: `--max N` iterasi (default 10, maks 50) dan budget token
+  loop 200.000 token sesi (atur `KEYA_GOAL_TOKEN_BUDGET`). Status
+  tampil di baris status (`goal <iterasi>/<maks>`) dan tiap iterasi
+  dicatat. `Ctrl+C` berhenti bersih.
+- Perintah check lewat gate izin yang sama seperti `bash`: mode
+  `ask` interaktif ditanya sekali, `ask` non-interaktif menolak
+  jujur (pakai `--yolo`), mode `plan` menolak `--check`.
+- `/goal` tanpa argumen = status goal aktif/terakhir, `/goal clear`
+  menghapusnya. Hasil akhir selalu jujur: tercapai, mentok iterasi,
+  check gagal, mentok budget token, atau dibatalkan.
+
+### `/review [provider/model]`
+
+Review read-only atas `git diff` staged + unstaged oleh subagent
+konteks bersih: tool-nya dibatasi allowlist read-only
+(`read_file`/`list_dir`/`glob`/`grep_search`/`git_status`/`git_diff`)
+dan gate-nya dipaksa `plan` di semua mode — file tidak diubah, dan
+mode `plan` tetap boleh menjalankan review.
+
+- Tanpa argumen, provider kedua dari config (dengan modelnya) dipakai
+  bila ada — cross-model sungguhan. Satu provider saja = model yang
+  sama dengan konteks bersih, dilabeli jujur **bukan cross-model**.
+- `/review provider/model` memilih eksplisit; segmen pertama yang
+  bukan nama provider dianggap nama model utuh di provider aktif
+  (nama model sering mengandung `/`).
+- Repo bersih dilaporkan "tidak ada diff" tanpa memanggil model;
+  bukan repo git ditolak jujur. File untracked tidak masuk diff dan
+  disebut. Diff besar dipotong (maks 60.000 karakter) dengan catatan.
+- Temuan bernomor tingkat keparahan `[TINGGI]`/`[SEDANG]`/`[RENDAH]`,
+  masuk riwayat sebagai pesan assistant supaya giliran berikut bisa
+  menindaklanjutinya; biaya masuk `/cost` berlabel `review`.
+
 ## Search internet
 
 Keya punya akses internet lewat dua tool, tanpa API key dan tanpa
@@ -780,6 +861,7 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_NOTIFY=0\|1` | Paksa notifikasi Termux sesi ini |
 | `KEYA_CHECKPOINT_AUTO=0` | Matikan checkpoint otomatis giliran edit besar |
 | `KEYA_CONTEXT_WINDOW` | Override context window untuk `/context` (angka token) |
+| `KEYA_GOAL_TOKEN_BUDGET` | Budget token loop `/goal` (default 200000) |
 | `KEYA_IDLE_TIMEOUT_MS` | Timeout diam provider (default 60000) |
 
 ## Mode izin & keamanan
@@ -842,6 +924,9 @@ lib/commands.js        Custom commands .keya/commands (template + placeholder)
 lib/rules.js           Rules selalu-aktif + path-scoped (glob, suntik sekali/sesi)
 lib/agents.js          Definisi subagent .keya/agents (frontmatter + allowlist)
 lib/hooks.js           Hooks .keya/hooks.json (event, matcher, blokir PreToolUse)
+lib/sessions.js        Format sesi v2 + snapshot per giliran (/rewind, /branch)
+lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/token)
+lib/review.js          /review read-only git diff (target cross-model, potong diff)
 lib/trust.js           Kepercayaan command/rule/agent/hook project per hash isi
 lib/context.js         Estimasi konteks per kategori (/context)
 lib/frontmatter.js     Parser frontmatter sederhana (commands + rules + agents)
@@ -915,6 +1000,19 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.28.0** — `/rewind [n] [--files]` + `/branch [nama]` (snapshot
+  riwayat per giliran di file sesi format v2, format lama tetap bisa
+  resume + migrasi aditif; rollback file tidak pernah diam-diam —
+  ditawarkan di terminal, di pipa hanya flag `--files`, mode plan
+  menolak), `/goal <kondisi> [--check "<perintah>"] [--max N]` (loop
+  sampai baris `GOAL_DONE` + check exit 0 lewat gate bash, default
+  maks 10 iterasi + budget 200.000 token, Ctrl+C bersih, status di
+  baris status, hasil jujur tercapai/mentok/check gagal/batal), dan
+  `/review [provider/model]` (review read-only git diff
+  staged+unstaged, provider/model kedua bila ada, satu provider
+  dilabeli bukan cross-model, temuan bernomor tingkat keparahan,
+  diff besar dipotong + catatan). Custom command bernama `review`/
+  `goal`/`branch`/`rewind` kini kalah dari builtin.
 - **v0.27.0** — subagent (definisi `.keya/agents/*.md` +
   `~/.keya/agents/*.md`, frontmatter `name`/`description`/`model`/
   `provider`/`tools`, isi file = system prompt agent; tool

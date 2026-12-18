@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const { loadConfig, loadStore, saveStore, persistProviderModel, persistActiveProvider, publicConfig, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps, resolveContextWindow } = require('../lib/config');
-const { systemPrompt, runTurn, runDelegatedTurn, listModels, fetchModels, splitForCompact, buildCompacted, historyStats, summarizeHistory, LinearRenderer, expandDiffText } = require('../lib/agent');
+const { systemPrompt, runTurn, runDelegatedTurn, spawnSubagent, listModels, fetchModels, splitForCompact, buildCompacted, historyStats, summarizeHistory, LinearRenderer, expandDiffText } = require('../lib/agent');
 const { runBash } = require('../lib/tools');
 const { expandAtFiles, userContent, imageMarker } = require('../lib/atfile');
 const { runDoctor } = require('../lib/doctor');
@@ -29,6 +29,9 @@ const trustLib = require('../lib/trust');
 const contextLib = require('../lib/context');
 const agentsLib = require('../lib/agents');
 const hooksLib = require('../lib/hooks');
+const sessionsLib = require('../lib/sessions');
+const goalLib = require('../lib/goal');
+const reviewLib = require('../lib/review');
 const crypto = require('crypto');
 const highlightLib = require('../lib/highlight');
 const { InputTransformer, NL } = require('../lib/multiline');
@@ -69,7 +72,7 @@ REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI k
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks; @gambar.jpg/png/webp/gif (maks 5MB, di dalam project) melampirkan gambar untuk model vision.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
 Input multi-baris: tempel teks multi-baris apa adanya (bracketed paste — newline tempelan tidak mengirim; tempelan besar tampil sebagai [tempelan N baris]), Alt+Enter / Ctrl+J menyisipkan baris baru tanpa mengirim, Enter mengirim utuh. Slash command tetap satu baris.
-Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] /doctor /checkpoint [nama|file…] /checkpoints /rollback [id] /cost /context /commands /rules /agents /hooks /trust [nama] /bg <perintah> /jobs /job [stop] <id> /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /exit
+Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama] /theme [nama] /steps [n] /markdown [on|off] /syntax [on|off] /treediff [on|off] /expand [file] /doctor /checkpoint [nama|file…] /checkpoints /rollback [id] /cost /context /commands /rules /agents /hooks /trust [nama] /bg <perintah> /jobs /job [stop] <id> /undo /copy /clear /plan /build /yolo /diff /revert [nomor|path] /compact /notify [on|off] /save /resume /sessions /rewind [n] [--files] /branch [nama] /goal <kondisi> [--check "<perintah>"] [--max N] /review [provider/model] /exit
 Custom commands: .keya/commands/<nama>.md (project) + ~/.keya/commands/<nama>.md (global) jadi /<nama> ($ARGUMENTS, $1..$9); frontmatter agent: mendelegasikan ke subagent. Rules: .keya/rules/*.md + ~/.keya/rules/*.md (frontmatter paths: glob = path-scoped, tanpa paths = selalu aktif). Subagent: .keya/agents/*.md + ~/.keya/agents/*.md (frontmatter name/description/model/provider/tools, isi = system prompt agent) lewat tool spawn_agent. Hooks: .keya/hooks.json + ~/.keya/hooks.json (SessionStart/PreToolUse/PostToolUse/Stop; PreToolUse bisa memblokir tool). Command/rule/agent/hook project wajib dipercaya dulu lewat /trust (hash isi file); global milikmu sendiri.`;
 
 const SLASH_HELP = [
@@ -115,6 +118,12 @@ const SLASH_HELP = [
   ['/save', 'Simpan sesi'],
   ['/resume', 'Pilih & muat sesi tersimpan (picker)'],
   ['/sessions', 'Alias /resume'],
+  ['/rewind [n] [--files]', 'Mundur n giliran percakapan (default 1); --files sekalian rollback file ke checkpoint bersesuaian'],
+  ['/branch [nama]', 'Fork sesi sekarang jadi sesi baru (asal utuh), lanjut di branch'],
+  ['/goal <kondisi>', 'Loop sampai GOAL_DONE (+ --check "<perintah>" exit 0; --max N, default 10)'],
+  ['/goal', 'Status goal (terakhir/aktif)'],
+  ['/goal clear', 'Batalkan/hapus goal'],
+  ['/review [provider/model]', 'Review read-only git diff (staged+unstaged), provider/model kedua bila ada'],
   ['/exit', 'Keluar'],
 ];
 function slashHelpText() {
@@ -577,26 +586,49 @@ function parseFlags(argv) {
   return { flags, rest };
 }
 
-function saveSession(messages) {
+// Format sesi v2 (v0.28.0): { version, messages, snapshots, branch? }.
+// Format lama array polos tetap bisa di-resume (lib/sessions).
+function saveSession(messages, meta = {}) {
   fs.mkdirSync(SESSIONS_DIR, { recursive: true });
-  const file = path.join(SESSIONS_DIR, new Date().toISOString().replace(/[:.]/g, '-') + '.json');
-  stripImageParts(messages); // base64 gambar tidak masuk file sesi (v0.25.0)
-  fs.writeFileSync(file, JSON.stringify(messages, null, 2));
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  let file = path.join(SESSIONS_DIR, stamp + (meta.suffix || '') + '.json');
+  for (let i = 2; fs.existsSync(file); i++) file = path.join(SESSIONS_DIR, `${stamp}${meta.suffix || ''}-${i}.json`);
+  writeSessionFile(file, messages, meta);
   return file;
 }
 
-function writeSessionFile(file, messages) {
+function writeSessionFile(file, messages, meta = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  stripImageParts(messages);
-  fs.writeFileSync(file, JSON.stringify(messages, null, 2));
+  stripImageParts(messages); // base64 gambar tidak masuk file sesi (v0.25.0)
+  const data = sessionsLib.serializeSession({
+    messages, snapshots: meta.snapshots, branch: meta.branch || null,
+  });
+  fs.writeFileSync(file, JSON.stringify(data, null, 2));
   return file;
+}
+
+// Snapshot ctx + tanda checkpoint (manual/otomatis) yang belum
+// terpersist: checkpointId ditempel ke snapshot turn-nya.
+function ctxSnapshots(ctx, messages) {
+  const snaps = sessionsLib.mergeSnapshots(messages, ctx.snapshots);
+  for (const mark of ctx.checkpointMarks || []) {
+    const snap = snaps.find(x => x.turn === mark.turn);
+    if (snap) snap.checkpointId = mark.id;
+  }
+  return snaps;
+}
+function markCheckpoint(ctx, messages, id) {
+  if (!ctx.checkpointMarks) ctx.checkpointMarks = [];
+  ctx.checkpointMarks.push({ turn: sessionsLib.userTurns(messages), id });
 }
 
 // Simpan sesi aktif REPL: satu file per sesi (dibuat saat simpan pertama,
 // sesudahnya ditimpa) supaya /resume rapi — bukan satu file per giliran.
 function saveCtxSession(ctx, messages) {
-  if (!ctx.sessionFile) ctx.sessionFile = saveSession(messages);
-  else writeSessionFile(ctx.sessionFile, messages);
+  ctx.snapshots = ctxSnapshots(ctx, messages);
+  const meta = { snapshots: ctx.snapshots, branch: ctx.branchMeta || null };
+  if (!ctx.sessionFile) ctx.sessionFile = saveSession(messages, meta);
+  else writeSessionFile(ctx.sessionFile, messages, meta);
   if (ctx.sessionStats) costLib.saveCostSidecar(ctx.sessionFile, ctx.sessionStats);
   return ctx.sessionFile;
 }
@@ -619,15 +651,17 @@ function listSessions() {
   const out = [];
   for (const f of files.slice(0, 15)) {
     const full = path.join(SESSIONS_DIR, f);
-    let msgs = [];
-    try { msgs = JSON.parse(fs.readFileSync(full, 'utf8')); } catch { continue; }
-    if (!Array.isArray(msgs)) continue;
+    let parsed = null;
+    try { parsed = sessionsLib.parseSessionData(JSON.parse(fs.readFileSync(full, 'utf8'))); } catch { continue; }
+    if (!parsed) continue;
+    const msgs = parsed.messages;
     const firstUser = msgs.find(m => m.role === 'user' && typeof m.content === 'string');
     out.push({
       file: f,
       path: full,
       count: msgs.filter(m => m.role !== 'system').length,
-      snippet: firstUser ? firstUser.content.replace(/\s+/g, ' ').slice(0, 50) : '(tanpa pesan user)',
+      snippet: (parsed.branch ? `[branch ${parsed.branch.name}] ` : '') +
+        (firstUser ? firstUser.content.replace(/\s+/g, ' ').slice(0, 50) : '(tanpa pesan user)'),
       date: f.replace(/\.json$/, '').replace('T', ' ').slice(0, 19),
     });
   }
@@ -699,6 +733,8 @@ function makeCompleter(ctx) {
       } else if (cmd === '/theme') pool = [...ui.THEMES];
       else if (cmd === '/notify' || cmd === '/markdown' || cmd === '/syntax' || cmd === '/treediff') pool = ['on', 'off'];
       else if (cmd === '/skill') pool = skillsLib.discoverSkills({ cwd: ctx.cwd }).skills.map(s => s.name);
+      else if (cmd === '/goal') pool = ['clear'];
+      else if (cmd === '/rewind') pool = ['--files'];
       else if (cmd === '/trust') pool = ['semua', ...untrustedProjectItems(ctx.cwd).map(({ kind, item }) => `${kind}/${item.name}`)];
       else if (cmd === '/expand' || cmd === '/full') pool = (ctx.lastDiffs || []).map(d => d.path);
     } catch {}
@@ -715,10 +751,16 @@ function notifyOn() {
 // Muat satu item sesi jadi sesi aktif ctx. Sesi yang dimuat lanjut
 // tersimpan ke file yang sama (ctx.sessionFile diarahkan ke file itu).
 function doResumeSession(ctx, item) {
-  let msgs;
-  try { msgs = JSON.parse(fs.readFileSync(item.path, 'utf8')); }
+  let parsed;
+  try { parsed = sessionsLib.parseSessionData(JSON.parse(fs.readFileSync(item.path, 'utf8'))); }
   catch (e) { return '[resume] gagal membaca sesi: ' + e.message; }
-  if (!Array.isArray(msgs) || !msgs.length) return '[resume] file sesi kosong/rusak: ' + item.file;
+  if (!parsed) return '[resume] file sesi kosong/rusak: ' + item.file;
+  const msgs = parsed.messages;
+  ctx.snapshots = parsed.snapshots;
+  ctx.branchMeta = parsed.branch;
+  ctx.checkpointMarks = [];
+  ctx.goal = null;
+  ctx.goalLabel = null;
   ctx.setMessages(msgs);
   ctx.sessionStats = costLib.loadCostSidecar(item.path); // rincian /cost ikut sesi (v0.25.0)
   // Rule path-scoped yang sudah disuntikkan di sesi lama (penanda
@@ -1204,6 +1246,96 @@ function processTrust(arg, cwd) {
   }
 }
 
+
+// --- /goal + /review eksekutor bersama REPL & dashboard (v0.28.0) ---
+// io: { log(text), runGoalTurn(prompt) -> teks jawaban, getSignal(),
+// setGoalLabel(label|null) }. Gate check /goal sama seperti bash:
+// plan menolak, ask interaktif ditanya sekali, ask non-interaktif
+// menolak jujur, yolo/auto jalan.
+async function executeGoal(ctx, spec, io) {
+  const { gate, cwd } = ctx;
+  if (spec.check) {
+    if (gate.mode === 'plan') {
+      io.log('[goal] ditolak: mode PLAN read-only, perintah --check tidak boleh jalan. Lepas --check atau ganti mode dengan /build.');
+      return;
+    }
+    if (gate.mode === 'ask' && !gate.auto) {
+      if (!gate.interactive || !gate.ask || !ctx.isTTY) {
+        io.log(`[goal] check "${spec.check}" butuh izin bash — di mode non-interaktif jalankan dengan --yolo. Goal tidak dijalankan.`);
+        return;
+      }
+      const ans = await gate.ask(`bash (goal check, dijalankan tiap iterasi): ${spec.check}`);
+      if (ans === 'a') gate.auto = true;
+      else if (ans !== 'y') { io.log('[goal dibatalkan — check tidak diizinkan]'); return; }
+    }
+  }
+  const budget = goalLib.tokenBudget();
+  ctx.goal = { condition: spec.condition, check: spec.check, max: spec.max, running: true, iteration: 0, result: null };
+  io.log(`[goal mulai] ${spec.condition} · maks ${spec.max} iterasi · budget ${budget} token${spec.check ? ` · check "${spec.check}"` : ''} · selesai bila penanda ${goalLib.GOAL_DONE_MARKER}${spec.check ? ' + check exit 0' : ''} · Ctrl+C berhenti bersih`);
+  try {
+    const result = await goalLib.runGoalLoop({
+      condition: spec.condition, check: spec.check, max: spec.max, budget,
+      signal: io.getSignal ? io.getSignal() : null,
+      getTokens: () => (ctx.sessionStats && ctx.sessionStats.total) || 0,
+      onIteration: (iteration, max) => {
+        ctx.goal.iteration = iteration;
+        ctx.goalLabel = `${iteration}/${max}`;
+        if (io.setGoalLabel) io.setGoalLabel(ctx.goalLabel);
+        io.log(`[goal iterasi ${iteration}/${max}] ${spec.condition}`);
+      },
+      runIteration: (prompt) => io.runGoalTurn(prompt),
+      runCheck: spec.check
+        ? async () => {
+            const r = await goalLib.runCheckCommand(cwd, spec.check, { signal: io.getSignal ? io.getSignal() : null });
+            io.log(`[goal check] "${spec.check}" exit ${r.code == null ? '(dibatalkan/timeout)' : r.code}`);
+            if (r.aborted) { const e = new Error('dibatalkan'); e.name = 'AbortError'; throw e; }
+            return r;
+          }
+        : null,
+    });
+    ctx.goal = { condition: spec.condition, check: spec.check, max: spec.max, running: false, iteration: result.iterations, result };
+    io.log(goalLib.formatGoalResult(result, spec));
+  } catch (e) {
+    ctx.goal = { condition: spec.condition, check: spec.check, max: spec.max, running: false, iteration: ctx.goal ? ctx.goal.iteration : 0, result: null };
+    io.log('[goal gagal] ' + e.message);
+  } finally {
+    ctx.goalLabel = null;
+    if (io.setGoalLabel) io.setGoalLabel(null);
+  }
+}
+
+// /review: subagent konteks bersih, allowlist read-only + gate plan
+// dipaksa di semua mode. Temuan masuk riwayat sebagai pesan assistant
+// supaya giliran berikut bisa menindaklanjutinya; file tidak diubah.
+async function executeReview(ctx, spec, io) {
+  const { cfg, gate, cwd } = ctx;
+  const { target, diffText, untracked, truncatedNote } = spec;
+  io.log(`[review · ${target.label}] diff staged+unstaged, read-only${truncatedNote ? ' · ' + truncatedNote : ''}${untracked.length ? ` · untracked tidak direview: ${untracked.join(', ')}` : ''}`);
+  try {
+    const result = await spawnSubagent({
+      cfg, cwd, gate,
+      signal: io.getSignal ? io.getSignal() : null,
+      agentName: null,
+      task: reviewLib.reviewTask(diffText, { untracked, truncatedNote }),
+      cfgOverride: { provider: target.provider, model: target.model, baseURL: target.baseURL, apiKey: target.apiKey },
+      allowlistOverride: reviewLib.REVIEW_TOOLS,
+      gateModeOverride: 'plan',
+      costLabelOverride: 'review',
+      systemOverride: 'Kamu reviewer kode read-only. Kamu tidak melihat percakapan utama dan tidak boleh mengubah file apa pun. Laporkan temuan bernomor dengan tingkat keparahan [TINGGI]/[SEDANG]/[RENDAH] dalam Bahasa Indonesia, urut dari paling parah; bila tidak ada temuan katakan eksplisit.',
+      sessionStats: ctx.sessionStats, sessionId: ctx.sessionId, hookState: ctx.hookState,
+      jobs: ctx.jobs,
+    });
+    const text = `[review · ${target.label}]\n${result.final}`;
+    io.log(text);
+    const msgs = ctx.getMessages();
+    msgs.push({ role: 'assistant', content: text });
+    ctx.setMessages(msgs);
+    saveCtxSession(ctx, msgs);
+  } catch (e) {
+    io.log(e && e.name === 'AbortError' ? '[review dibatalkan]' : '[review gagal] ' + e.message);
+  }
+}
+
 // Proses satu slash command. ctx: { cfg, gate, cwd, getMessages, setMessages, picker, modelCache, onTheme }
 // Return: { handled, exit, output, runPrompt?, commandMeta? } — runPrompt
 // (custom command) dijalankan pemanggil sebagai satu giliran user.
@@ -1392,6 +1524,8 @@ async function processSlash(input, ctx) {
     }
     const { manifest, notes } = snapshotPathsSafe(cwd, targets, { name: nameParts.join(' ') });
     if (!manifest) return { handled: true, output: '[checkpoint] gagal: ' + (notes.join('; ') || 'tidak ada file yang bisa di-snapshot') };
+    markCheckpoint(ctx, ctx.getMessages(), manifest.id); // bersesuaian untuk /rewind
+    if (ctx.sessionFile) saveCtxSession(ctx, ctx.getMessages());
     return { handled: true, output: `[checkpoint ${manifest.id}] ${manifest.files.length} file tersimpan${manifest.name ? ' · ' + manifest.name : ''} — balikkan dengan /rollback ${manifest.id}` + (notes.length ? '\n⚠ ' + notes.join('\n⚠ ') : '') };
   }
   if (cmd === 'checkpoints') {
@@ -1460,7 +1594,7 @@ async function processSlash(input, ctx) {
     if (!last) return { handled: true, output: '[copy] belum ada jawaban assistant' };
     return { handled: true, output: copyText(last) ? `jawaban terakhir tersalin (${last.length} char)` : 'clipboard tidak tersedia di perangkat ini' };
   }
-  if (cmd === 'clear') { ctx.lastDiffs = []; ctx.ruleInjected = new Set(); ctx.sessionId = crypto.randomUUID(); ctx.hookState = {}; ctx.setMessages([{ role: 'system', content: buildSystemPrompt(cwd, cfg, ctx) }]); ctx.sessionStart = Date.now(); ctx.sessionStats = costLib.newCostStats(); ctx.sessionFile = null; return { handled: true, output: '[sesi dibersihkan]' }; }
+  if (cmd === 'clear') { ctx.snapshots = []; ctx.branchMeta = null; ctx.checkpointMarks = []; ctx.goal = null; ctx.goalLabel = null; ctx.lastDiffs = []; ctx.ruleInjected = new Set(); ctx.sessionId = crypto.randomUUID(); ctx.hookState = {}; ctx.setMessages([{ role: 'system', content: buildSystemPrompt(cwd, cfg, ctx) }]); ctx.sessionStart = Date.now(); ctx.sessionStats = costLib.newCostStats(); ctx.sessionFile = null; return { handled: true, output: '[sesi dibersihkan]' }; }
   if (cmd === 'plan') { gate.mode = 'plan'; return { handled: true, output: '[mode PLAN — read-only]' }; }
   if (cmd === 'build') { gate.mode = gate.mode === 'yolo' ? 'yolo' : 'ask'; return { handled: true, output: '[mode BUILD — ' + gate.mode + ']' }; }
   if (cmd === 'yolo') { gate.mode = gate.mode === 'yolo' ? 'ask' : 'yolo'; return { handled: true, output: gate.mode === 'yolo' ? '[yolo: yolo — shell penuh, tanpa izin]' : '[yolo: ask]' }; }
@@ -1508,6 +1642,7 @@ async function processSlash(input, ctx) {
     if (!summary.trim()) return { handled: true, output: '[compact] provider membalas ringkasan kosong — riwayat tidak berubah.' };
     const backup = archiveSession(msgs); // backup penuh SEBELUM riwayat diganti
     const compacted = buildCompacted(msgs, summary);
+    ctx.snapshots = []; ctx.checkpointMarks = []; // snapshot diturunkan segar dari riwayat ringkas
     ctx.setMessages(compacted);
     saveCtxSession(ctx, compacted);
     const after = historyStats(compacted);
@@ -1534,6 +1669,106 @@ async function processSlash(input, ctx) {
     const lines = ['Pilih sesi — ketik nomor, atau q untuk batal:'];
     list.forEach((s, i) => lines.push(`  ${i + 1}. ${s.date} · ${s.count} pesan · ${s.snippet}`));
     return { handled: true, output: lines.join('\n') };
+  }
+  if (cmd === 'rewind') {
+    const filesFlag = args.includes('--files');
+    const positional = args.filter(a => a !== '--files');
+    if (positional.length > 1 || positional.some(a => a.startsWith('--'))) {
+      return { handled: true, output: 'Pakai: /rewind [n] [--files] — n bilangan bulat >= 1 (default 1); --files sekalian rollback file ke checkpoint bersesuaian.' };
+    }
+    const n = positional.length ? Number(positional[0]) : 1;
+    const msgs = ctx.getMessages();
+    const plan = sessionsLib.planRewind(msgs, ctxSnapshots(ctx, msgs), n);
+    if (plan.error) return { handled: true, output: plan.error };
+    if (filesFlag && gate.mode === 'plan') {
+      return { handled: true, output: '[rewind] ditolak: --files rollback file tidak boleh di mode PLAN read-only — tidak ada yang diubah (percakapan juga tidak dimundurkan).' };
+    }
+    const checkpoint = plan.checkpointId ? checkpointLib.findCheckpoint(plan.checkpointId) : null;
+    const lines = [`[rewind] mundur ${n} giliran (giliran ${plan.fromTurn} → ${plan.toTurn}). Token sesi yang sudah terpakai tidak kembali.`];
+    let doRollback = false;
+    if (checkpoint && filesFlag) {
+      doRollback = true;
+      if (gate.mode === 'ask' && gate.interactive && gate.ask && ctx.isTTY) {
+        const ans = await gate.ask(`rollback: balikkan ${checkpoint.files.length} file ke checkpoint ${checkpoint.id}${checkpoint.name ? ' (' + checkpoint.name + ')' : ''}? File yang dibuat sesudah checkpoint akan dihapus.`);
+        if (ans !== 'y' && ans !== 'a') { doRollback = false; lines.push('[rollback file dibatalkan — percakapan tetap dimundurkan]'); }
+      }
+    } else if (checkpoint && gate.mode !== 'plan' && gate.interactive && gate.ask && ctx.isTTY) {
+      // Terminal interaktif: tawarkan, jangan rollback diam-diam.
+      const ans = await gate.ask(`rollback file juga ke checkpoint bersesuaian ${checkpoint.id}${checkpoint.name ? ' (' + checkpoint.name + ')' : ''} (${checkpoint.files.length} file)?`);
+      if (ans === 'y' || ans === 'a') doRollback = true;
+      else lines.push(`[file tidak di-rollback] checkpoint bersesuaian ${checkpoint.id} tersedia — rollback kapan pun: /rollback ${checkpoint.id}`);
+    } else if (checkpoint) {
+      lines.push(`[file tidak di-rollback] ada checkpoint bersesuaian ${checkpoint.id}${checkpoint.name ? ' (' + checkpoint.name + ')' : ''} — rollback eksplisit: /rewind ${n} --files (sebelum rewind) atau sekarang /rollback ${checkpoint.id}`);
+    } else {
+      lines.push('[file tidak di-rollback] tidak ada checkpoint bersesuaian untuk giliran ini (checkpoint otomatis hanya untuk giliran edit besar; buat manual dengan /checkpoint sebelum giliran berisiko).');
+    }
+    if (doRollback && checkpoint) {
+      const r = checkpointLib.rollbackCheckpoint(cwd, checkpoint.id);
+      if (r.error) lines.push('[rollback] ' + r.error);
+      else lines.push(`[rollback ${r.manifest.id}]\n` + r.actions.join('\n'));
+    }
+    ctx.setMessages(plan.messages);
+    ctx.snapshots = plan.snapshots;
+    ctx.checkpointMarks = (ctx.checkpointMarks || []).filter(m => m.turn <= plan.toTurn);
+    ctx.lastDiffs = [];
+    ctx.ruleInjected = new Set();
+    for (const m of plan.messages) {
+      if (m.role === 'tool' && typeof m.content === 'string') {
+        for (const hit of m.content.matchAll(/\[rule: ([A-Za-z0-9_-]+) \(/g)) ctx.ruleInjected.add(hit[1]);
+      }
+    }
+    saveCtxSession(ctx, plan.messages);
+    return { handled: true, output: lines.join('\n') };
+  }
+  if (cmd === 'branch') {
+    const msgs = ctx.getMessages();
+    if (sessionsLib.userTurns(msgs) < 1) {
+      return { handled: true, output: '[branch] belum ada giliran di sesi ini — kirim pesan dulu, lalu /branch [nama].' };
+    }
+    const slug = sessionsLib.slugBranchName(rawArgs);
+    if (rawArgs.trim() && !slug) {
+      return { handled: true, output: '[branch] nama tidak valid — pakai huruf/angka/strip, mis. /branch coba-fitur.' };
+    }
+    const name = slug || 'branch';
+    const asal = saveCtxSession(ctx, msgs); // asal tersimpan utuh dulu
+    const branchMeta = { name, from: path.basename(asal), ts: Date.now() };
+    const file = saveSession(msgs, {
+      snapshots: ctx.snapshots, branch: branchMeta, suffix: '-branch-' + name,
+    });
+    ctx.sessionFile = file;
+    ctx.branchMeta = branchMeta;
+    if (ctx.sessionStats) costLib.saveCostSidecar(file, ctx.sessionStats);
+    return { handled: true, output: `[branch ${name}] sesi baru: ${file}\n[branch] asal utuh: ${asal} — lanjut di branch ini; kembali ke asal lewat /resume.` };
+  }
+  if (cmd === 'goal') {
+    const parsed = goalLib.parseGoalArgs(rawArgs);
+    if (parsed.error) return { handled: true, output: parsed.error };
+    if (parsed.kind === 'status') return { handled: true, output: goalLib.formatGoalStatus(ctx.goal) };
+    if (parsed.kind === 'clear') {
+      if (ctx.goal && ctx.goal.running) return { handled: true, output: '[goal] sedang jalan — hentikan dengan Ctrl+C.' };
+      const had = !!ctx.goal;
+      ctx.goal = null;
+      ctx.goalLabel = null;
+      return { handled: true, output: had ? '[goal clear] goal dihapus.' : '[goal] tidak ada goal aktif.' };
+    }
+    if (parsed.check && gate.mode === 'plan') {
+      return { handled: true, output: '[goal] ditolak: mode PLAN read-only, perintah --check tidak boleh jalan. Lepas --check atau ganti mode dengan /build.' };
+    }
+    return { handled: true, output: '', runGoal: parsed };
+  }
+  if (cmd === 'review') {
+    const collected = await reviewLib.collectGitDiff(cwd);
+    if (collected.error) return { handled: true, output: collected.error };
+    if (collected.empty) {
+      return { handled: true, output: '[review] tidak ada diff (staged+unstaged bersih) — tidak ada yang direview.' +
+        (collected.untracked.length ? ` File untracked tidak masuk diff: ${collected.untracked.join(', ')}` : '') };
+    }
+    const target = reviewLib.resolveReviewTarget(cfg, rawArgs.trim());
+    const cut = reviewLib.truncateDiff(collected.diff);
+    return {
+      handled: true, output: '',
+      runReview: { target, diffText: cut.text, untracked: collected.untracked, truncatedNote: cut.note },
+    };
   }
   // Custom command (v0.26.0): bukan builtin -> cari .keya/commands +
   // ~/.keya/commands. Bentrok builtin tidak pernah sampai sini (builtin
@@ -1607,6 +1842,8 @@ async function repl(cfg, flags, cwd) {
     sessionId: crypto.randomUUID(), // identitas sesi untuk payload hook (v0.27.0)
     hookState: {}, // SessionStart hook sekali per sesi (v0.27.0)
     systemParts: null, // bagian system prompt untuk /context (v0.26.0)
+    snapshots: [], branchMeta: null, checkpointMarks: [], // /rewind + /branch (v0.28.0)
+    goal: null, goalLabel: null, // /goal (v0.28.0)
     isTTY: !!(process.stdin.isTTY && process.stdout.isTTY), // trust prompt hanya di terminal asli
     getMessages: () => messages, setMessages: m => { messages = m; },
     onTheme: () => { try { if (rl) rl.setPrompt(ui.promptStr()); } catch {} },
@@ -1811,6 +2048,7 @@ async function repl(cfg, flags, cwd) {
       provider: cfg.provider, model: cfg.model, mode: gate.mode,
       messages: messages.filter(m => m.role !== 'system').length,
       total: ctx.sessionStats.total,
+      goal: ctx.goalLabel || null,
     });
   };
   ctx.onTheme = () => { try { rl.setPrompt(ui.promptStr()); } catch {} syncBar(); };
@@ -2026,11 +2264,15 @@ async function repl(cfg, flags, cwd) {
         return showPrompt();
       }
       let slashRun = null;
+      let slashGoal = null;
+      let slashReview = null;
       try {
         muteInput(); // slash async (/compact, /model fetch): echo ditahan
         const r = await processSlash(input, ctx);
         if (r.exit) return rl.close();
         if (r.runPrompt != null) slashRun = r; // custom command: jalan sebagai giliran
+        else if (r.runGoal) slashGoal = r.runGoal;
+        else if (r.runReview) slashReview = r.runReview;
         else if (r.output) {
           // Output slash/picker dikotakkan berlabel nama perintahnya;
           // interaksi picker (ketik nomor) tidak berubah.
@@ -2039,6 +2281,42 @@ async function repl(cfg, flags, cwd) {
         }
       } catch (e) { console.error(C.red('✗ ' + e.message)); }
       if (slashRun) return runUserTurn(input, slashRun.runPrompt, slashRun.commandMeta, wasMuted, line);
+      if (slashGoal || slashReview) {
+        // Satu AbortController untuk seluruh loop/review: Ctrl+C
+        // berhenti bersih, bukan keluar proses.
+        ctrl = new AbortController();
+        const io = {
+          log: (t) => { if (boxOn()) printBox(slashGoal ? 'goal' : 'review', t); else console.log(t); },
+          getSignal: () => ctrl.signal,
+          setGoalLabel: () => syncBar(),
+          runGoalTurn: async (prompt) => {
+            if (messages[0] && messages[0].role === 'system') {
+              messages[0] = { role: 'system', content: buildSystemPrompt(cwd, cfg, ctx) };
+            }
+            messages.push({ role: 'user', content: prompt });
+            const renderer = new LinearRenderer(process.stdout, bar, { markdown: cfg.markdown !== false, syntax: cfg.syntaxHighlight !== false, treeDiff: cfg.treeDiff, treeDiffLines: cfg.treeDiffLines, diffStore: ctx });
+            renderer.sessionStats = ctx.sessionStats;
+            renderer.getMessageCount = () => messages.filter(m => m.role !== 'system').length;
+            activeRenderer = renderer;
+            turnActive = true;
+            muteInput();
+            try {
+              await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id) });
+              saveCtxSession(ctx, messages);
+            } finally { activeRenderer = null; turnActive = false; }
+            for (let i = messages.length - 1; i >= 0; i--) {
+              if (messages[i].role === 'assistant' && messages[i].content) return messages[i].content;
+            }
+            return '';
+          },
+        };
+        try {
+          if (slashGoal) await executeGoal(ctx, slashGoal, io);
+          else await executeReview(ctx, slashReview, io);
+        } finally { ctrl = null; }
+        syncBar();
+        return showPrompt();
+      }
       syncBar();
       return showPrompt();
     }
@@ -2086,9 +2364,9 @@ async function repl(cfg, flags, cwd) {
     muteInput(); // echo ketikan di tengah giliran ditahan (item 4)
     try {
       if (meta && meta.agent) {
-        await runDelegatedTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, jobs: ctx.jobs, sessionId: ctx.sessionId, hookState: ctx.hookState, agentName: meta.agent, task: text, model: meta.model });
+        await runDelegatedTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, jobs: ctx.jobs, sessionId: ctx.sessionId, hookState: ctx.hookState, agentName: meta.agent, task: text, model: meta.model, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id) });
       } else {
-        await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState });
+        await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id) });
       }
       saveCtxSession(ctx, messages);
       if (notifyOn()) notify('Keya', 'Selesai menjawab');
@@ -2128,6 +2406,8 @@ async function replTui(cfg, flags, cwd) {
     sessionId: crypto.randomUUID(),
     hookState: {},
     systemParts: null,
+    snapshots: [], branchMeta: null, checkpointMarks: [],
+    goal: null, goalLabel: null,
     isTTY: true, // dashboard hanya jalan di TTY
     getMessages: () => messages, setMessages: m => { messages = m; },
     onTheme: null, // dashboard: aksen header mengikuti palet C dinamis otomatis
@@ -2170,6 +2450,39 @@ async function replTui(cfg, flags, cwd) {
         try {
           const r = await processSlash(input, ctx);
           if (r.exit) return 'exit';
+          if (r.runGoal || r.runReview) {
+            ctrl = new AbortController();
+            const io = {
+              log: (t) => tui.addChat('system', t),
+              getSignal: () => ctrl.signal,
+              setGoalLabel: (label) => { if (label) tui.setStatus('goal ' + label); },
+              runGoalTurn: async (prompt) => {
+                if (messages[0] && messages[0].role === 'system') {
+                  messages[0] = { role: 'system', content: buildSystemPrompt(cwd, cfg, ctx) };
+                }
+                messages.push({ role: 'user', content: prompt });
+                tui.addChat('user', prompt);
+                try {
+                  await runTurn(cfg, messages, {
+                    cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
+                    readCache: ctx.readCache, skillCache: ctx.skillCache, ruleInjected: ctx.ruleInjected,
+                    sessionId: ctx.sessionId, hookState: ctx.hookState, jobs: ctx.jobs,
+                    onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id),
+                  });
+                  saveCtxSession(ctx, messages);
+                } finally { tui.setStatus('idle'); }
+                for (let i = messages.length - 1; i >= 0; i--) {
+                  if (messages[i].role === 'assistant' && messages[i].content) return messages[i].content;
+                }
+                return '';
+              },
+            };
+            try {
+              if (r.runGoal) await executeGoal(ctx, r.runGoal, io);
+              else await executeReview(ctx, r.runReview, io);
+            } finally { ctrl = null; tui.setStatus('idle'); }
+            return;
+          }
           if (r.runPrompt != null) { promptText = r.runPrompt; meta = r.commandMeta; }
           else {
             if (r.output) tui.addChat('system', r.output);
@@ -2197,6 +2510,7 @@ async function replTui(cfg, flags, cwd) {
             cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
             jobs: ctx.jobs, sessionId: ctx.sessionId, hookState: ctx.hookState,
             agentName: meta.agent, task: text, model: meta.model,
+            onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id),
           });
         } else await runTurn(cfg, messages, {
           cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
@@ -2206,6 +2520,7 @@ async function replTui(cfg, flags, cwd) {
           sessionId: ctx.sessionId,
           hookState: ctx.hookState,
           jobs: ctx.jobs,
+          onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id),
           askContinue: async ({ limit }) => {
             tui.addChat('system', `Batas ${limit} langkah tercapai. Lanjut ${limit} langkah lagi? [y] lanjut · [n] berhenti`);
             const raw = await tui.waitPermission(`Batas ${limit} langkah tercapai — lanjut ${limit} lagi?`);
