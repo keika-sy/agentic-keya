@@ -248,7 +248,7 @@ test('audit3: git_status/git_diff tidak menjalankan core.fsmonitor/diff.external
   assert.match(status, /M a\.txt/, 'status tetap berfungsi: ' + status);
   const diff = await execTool('git_diff', {}, { cwd });
   assert.match(diff, /halo berubah/, 'diff tetap berfungsi: ' + diff);
-  git(['add', 'a.txt']);
+  git(['-c', 'core.fsmonitor=', 'add', 'a.txt']); // git tes sendiri jangan menjalankan fsmonitor config jahat
   const staged = await execTool('git_diff', { staged: true }, { cwd });
   assert.match(staged, /halo berubah/, 'diff staged tetap berfungsi: ' + staged);
   for (const name of ['fsmon', 'ext', 'tc']) {

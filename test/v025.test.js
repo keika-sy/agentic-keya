@@ -246,14 +246,13 @@ test('jobs: jalan, selesai, output, stop, killAll', async () => {
   const jm = new JobManager({ onDone: j => done.push(j.id) });
   const j1 = jm.start('echo halo-bg; sleep 0.2; echo selesai-bg', proj);
   assert.strictEqual(j1.status, 'jalan');
-  await sleep(700);
+  for (let i = 0; i < 50 && jm.get(j1.id).status === 'jalan'; i++) await sleep(100);
   assert.strictEqual(jm.get(j1.id).status, 'selesai');
   assert.match(formatJob(jm.get(j1.id)), /selesai-bg/);
   assert.deepStrictEqual(done, [j1.id]);
 
   const j2 = jm.start('sleep 30', proj);
-  jm.stop(j2.id);
-  await sleep(300);
+  await jm.stop(j2.id); // tunggu benar-benar mati, bukan tebak waktu (CI lambat)
   assert.strictEqual(jm.get(j2.id).status, 'dihentikan');
   assert.match(formatJobs(jm), /#1 \[selesai\]/);
 

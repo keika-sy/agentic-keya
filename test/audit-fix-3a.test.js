@@ -329,6 +329,9 @@ test('audit3a-11: stop job abaikan SIGTERM -> SIGKILL grup, ditunggu, status juj
   assert.strictEqual(done.status, 'dihentikan');
   assert.strictEqual(done.signal, 'SIGKILL');
   assert.ok(!alive(induk), 'induk benar-benar mati');
+  // Anak kena SIGKILL segrup; sesudah induk mati ia jadi zombie yang
+  // di-reap init — di runner CI itu bisa telat, jadi poll sebentar.
+  for (let i = 0; i < 50 && alive(anak); i++) await sleep(100);
   assert.ok(!alive(anak), 'anak segrup ikut mati, bukan orphan');
 });
 
