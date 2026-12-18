@@ -595,9 +595,41 @@ function doResumeSession(ctx, item) {
   return `[sesi dimuat: ${item.date} · ${msgs.filter(m => m.role !== 'system').length} pesan]`;
 }
 
+// Pertanyaan pilihan ask_user (v0.22.0) di mode simpel: kotak tanya
+// kuning "? keya bertanya" (nested di kotak keya bila sedang terbuka),
+// menu radio/centang raw-mode PromptSession. Sesudah dijawab/dibatalkan
+// kotak dibersihkan — ringkasannya lahir sebagai baris tree
+// "? pertanyaan → jawaban". Return outcome | {cancelled:true} | null
+// (tidak ada terminal interaktif).
+async function askUserInteractive(spec, { nested = false } = {}) {
+  if (!interactiveEnabled()) return null;
+  let frame = null;
+  if (ui.boxEnabled(process.stdout)) {
+    const W = ui.boxWidth(process.stdout);
+    const colors = { borderColor: ui.C.yellow, labelColor: ui.C.boldYellow };
+    frame = nested
+      ? { label: '? keya bertanya', width: Math.max(24, W - 4), prefix: ui.C.dim('│') + ' ', suffix: ' ' + ui.C.dim('│'), ...colors }
+      : { label: '? keya bertanya', width: W, ...colors };
+  }
+  const session = new PromptSession({ frame });
+  try { return await session.choiceList(spec); }
+  catch (e) {
+    if (e instanceof CancelError) return { cancelled: true };
+    throw e;
+  } finally {
+    session.clear();
+    session.close();
+  }
+}
+
 async function cmdRun(prompt, cfg, flags, cwd) {
   if (flags.yolo) console.error(C.boldYellow('⚠ mode=yolo — shell penuh, tanpa izin'));
   const gate = { mode: flags.plan ? 'plan' : flags.yolo ? 'yolo' : 'ask', interactive: false, auto: false, ask: async () => 'n' };
+  // run di TTY tetap bisa ditanya pilihan; pipa/tanpa TTY = hasil jujur
+  // tidak-ada-terminal dari execTool (tidak menggantung).
+  if (interactiveEnabled()) {
+    gate.askUser = (spec) => askUserInteractive(spec, { nested: ui.boxEnabled(process.stdout) });
+  }
   const { text, notes } = expandAtFiles(prompt, cwd);
   for (const n of notes) console.log('⚠ @file: ' + n);
   // Mode kotak (TTY): prompt tampil sebagai kotak "You" sebelum kotak keya.
@@ -1058,6 +1090,23 @@ async function repl(cfg, flags, cwd) {
       resolve(ans);
     });
   });
+  // ask_user (v0.22.0): readline di-pause selama PromptSession memegang
+  // stdin raw (pola /skills) — tombol panah/spasi/Enter tidak bocor jadi
+  // baris antrean REPL, echo prompt tidak muncul di tengah kotak tanya.
+  gate.askUser = async (spec) => {
+    if (!interactiveEnabled()) return null;
+    questionPending = true;
+    if (rl) rl.pause();
+    try {
+      const nested = !!(activeRenderer && activeRenderer.box && activeRenderer._boxOpen);
+      return await askUserInteractive(spec, { nested });
+    } finally {
+      questionPending = false;
+      if (rl) rl.resume();
+      if (process.stdin.resume) process.stdin.resume();
+      muteInput(); // giliran lanjut: echo ditahan lagi sampai prompt berikut
+    }
+  };
 
   let ctrl = null;
   let bar = null; // StatusBar (sticky) / LineStatus (Termux) — dibuat setelah animasi startup
@@ -1388,6 +1437,9 @@ async function replTui(cfg, flags, cwd) {
     const a = String(raw).trim().toLowerCase();
     return a === 'a' ? 'a' : a === 'y' || a === 'ya' ? 'y' : 'n';
   };
+  // ask_user di dashboard: pertanyaan + pilihan tampil di panel EKSEKUSI,
+  // tombol panah/spasi/Enter/Esc sama seperti mode simpel.
+  gate.askUser = (spec, { signal } = {}) => tui.waitChoice(spec, signal);
   tui.addChat('system', '/help untuk slash commands · PgUp/PgDn scroll chat · Ctrl+C batal/keluar');
   try {
     tui.start();

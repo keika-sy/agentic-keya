@@ -2,7 +2,7 @@
 
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
-[![Versi](https://img.shields.io/badge/versi-0.21.1-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.22.0-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -25,6 +25,7 @@ Tidak ada `npm install` paket pihak ketiga, tidak ada binary khusus.
 - [Perintah](#perintah)
 - [Skills](#skills)
 - [Search internet](#search-internet)
+- [Pertanyaan pilihan](#pertanyaan-pilihan)
 - [Konfigurasi](#konfigurasi)
 - [Mode izin & keamanan](#mode-izin--keamanan)
 - [Arsitektur](#arsitektur)
@@ -128,6 +129,9 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   ringkasnya dikenal model, isi penuhnya dimuat hanya saat tugasnya cocok
   (lihat [Skills](#skills)). Keya juga bisa **disuruh memasang skill
   sendiri** dari folder lokal atau URL git di tengah sesi.
+- **Pertanyaan pilihan** — untuk keputusan yang memang milikmu, keya
+  bertanya lewat menu radio/centang (`ask_user`) di dalam kotak giliran,
+  bukan menebak (lihat [Pertanyaan pilihan](#pertanyaan-pilihan)).
 
 ### Provider
 
@@ -360,6 +364,49 @@ melaporkan kegagalannya apa adanya — hasil tidak dikarang.
   tidak terjangkau sama sekali. Halaman yang butuh JavaScript/login
   mungkin tidak menghasilkan teks terbaca lewat `web_fetch`.
 
+## Pertanyaan pilihan
+
+Kalau ada keputusan yang memang milikmu — pilihan fitur, pendekatan,
+konfirmasi arah — keya tidak menebak: ia memanggil tool `ask_user` dan
+pertanyaannya tampil sebagai kotak tanya di dalam kotak giliran (di
+dashboard: di panel EKSEKUSI). Satu pertanyaan per panggilan, 2–8 opsi
+konkret, selalu ada opsi **Lainnya…** untuk jawaban bebas kecuali model
+mematikannya.
+
+Pilihan tunggal (radio) — panah ↑↓/j/k, Enter memilih, angka langsung
+memilih:
+
+```
+╭─ ? keya bertanya ───────────────────────────────╮
+│ Pakai pendekatan yang mana?                      │
+│ ❯ (•) 1. Cepat  — patch minimal                  │
+│   ( ) 2. Rapi   — refactor sekalian              │
+│   ( ) 3. Lainnya…  — isi jawaban sendiri         │
+│ ↑↓ gerak · Enter pilih · angka langsung · Esc batal │
+╰──────────────────────────────────────────────────╯
+```
+
+Pilihan centang (`multi`) — spasi mencentang/melepas, Enter mengirim
+semua yang tercentang (minimal satu):
+
+```
+│ Fitur mana saja yang ditambahkan?                │
+│ ❯ [✓] 1. Search internet                         │
+│   [ ] 2. Skills                                  │
+│   [✓] 3. Syntax highlighting                     │
+│   [ ] 4. Lainnya…  — isi jawaban sendiri         │
+│ ↑↓ gerak · spasi centang · Enter kirim · Esc batal │
+```
+
+Sesudah dijawab, kotak tanya menyusut jadi satu baris ringkasan di tree
+eksekusi, misalnya `╰─ ? Pakai pendekatan yang mana? → Cepat ✓`.
+Esc/Ctrl+C membatalkan pertanyaan saja (sesi dan giliran lanjut; keya
+diberi tahu jujur bahwa tidak ada jawaban, bukan dikarang). Di pipa /
+`run` tanpa TTY pertanyaan tidak ditampilkan dan tidak menggantung —
+keya memutuskan sendiri atau bertanya lewat teks. `ask_user` selalu
+boleh di mode `ask`/`plan`/`yolo`: ini bertanya, bukan aksi, jadi tidak
+ada prompt izin tambahan.
+
 ## Konfigurasi
 
 Semua state lokal ada di `~/.keya/`:
@@ -456,6 +503,7 @@ lib/markdown.js        Render markdown streaming (mode simpel + dashboard)
 lib/highlight.js       Syntax highlighting tokenizer per bahasa (blok kode + diff)
 lib/tui.js             Dashboard full-screen opsional
 lib/prompt.js          Prompt interaktif zero-deps (panah, filter, input tersembunyi)
+lib/ask.js             Pertanyaan pilihan ask_user (validasi, radio/centang, hasil)
 lib/provider-menu.js   Menu interaktif provider
 lib/provider-wizard.js Wizard tambah provider
 lib/skills.js          Discovery, indeks, muat & pasang skill (SKILL.md)
@@ -526,6 +574,10 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.22.0** — pertanyaan pilihan `ask_user`: keya bertanya lewat menu
+  radio/centang + Lainnya isi bebas di kotak giliran (dashboard: panel
+  EKSEKUSI), ringkasan `? pertanyaan → jawaban` di tree; Esc/Ctrl+C
+  membatalkan pertanyaan saja, pipa/tanpa TTY tidak menggantung.
 - **v0.21.1** — tampilan diff dirapikan: yang berwarna hanya simbol
   `−`/`+`, latar merah/hijau selebar kotak dihapus (preview izin
   bertumpuk/berdampingan, mini-diff tree, dashboard); kode tetap
