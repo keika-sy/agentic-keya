@@ -60,11 +60,11 @@ Slash di REPL: /help /provider [nama] /model [nama] /models /skills /skill [nama
 
 const SLASH_HELP = [
   ['/help', 'Bantuan ini'],
-  ['/provider', 'Pilih provider (picker bernomor)'],
+  ['/provider', 'Pilih provider (menu panah; pipa: picker bernomor)'],
   ['/provider <nama>', 'Ganti provider aktif (model ikut provider)'],
-  ['/model', 'Pilih model (picker bernomor; ada opsi ambil dari provider)'],
+  ['/model', 'Pilih model (menu panah + filter ketik; pipa: picker bernomor ringkas)'],
   ['/model <nama>', 'Override model provider aktif'],
-  ['/models', 'List model dari provider aktif'],
+  ['/models', 'Alias /model: buka picker model (pipa: daftar ringkas bernomor)'],
   ['/skills', 'Daftar skill terpasang (menu panah; Enter = muat)'],
   ['/skill [nama]', 'Muat skill manual untuk giliran berikut (tanpa nama = /skills)'],
   ['/theme [nama]', 'Ganti tema: default / matrix / mono / sunset'],
@@ -680,19 +680,35 @@ function switchProvider(ctx, name) {
 }
 
 // Teks picker model: dikelompokkan per prefix sebelum '/', aktif ditandai *.
-function modelPickerText(models, active) {
+function groupedModelIds(models) {
   const groups = new Map();
   for (const id of models) {
     const g = id.includes('/') ? id.split('/')[0] : '(tanpa prefix)';
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(id);
   }
-  const lines = ['Pilih model — ketik nomor, nama langsung, atau q untuk batal:'];
-  const flat = [];
+  return { groups, flat: [...groups.values()].flat() };
+}
+
+// Teks picker pipa: bernomor tapi DIBATASI (v0.24.7) — daftar 66 model
+// tidak lagi memenuhi layar. Nomor di luar yang tampil tetap bisa
+// diketik karena ctx.picker menyimpan daftar penuh; cara lain yang
+// selalu jelas: /model <nama>.
+function modelPickerText(models, active, limit = 20) {
+  const { groups, flat } = groupedModelIds(models);
+  const lines = [`Pilih model (${models.length} model) — ketik nomor, nama langsung, atau q untuk batal:`];
+  let shown = 0;
   for (const [g, items] of groups) {
+    if (shown >= limit) break;
     lines.push(`  [${g}]`);
-    for (const id of items) { flat.push(id); lines.push(`   ${flat.length}. ${id}${id === active ? ' *' : ''}`); }
+    for (const id of items) {
+      if (shown >= limit) break;
+      shown++;
+      const n = flat.indexOf(id) + 1;
+      lines.push(`   ${n}. ${id}${id === active ? ' • aktif' : ''}`);
+    }
   }
+  if (flat.length > shown) lines.push(`  … ${flat.length - shown} model lain tidak ditampilkan — ketik nomornya, nama langsung, atau /model <nama>`);
   return { text: lines.join('\n'), flat };
 }
 
@@ -706,6 +722,127 @@ function saveProviderModels(name, models) {
     const store = loadStore();
     if (store.providers[name]) { store.providers[name].models = models; saveStore(store); }
   } catch {}
+}
+
+function knownModels(ctx) {
+  const cacheKey = (ctx.cfg.provider || '') + '|' + ctx.cfg.baseURL;
+  if (ctx.modelCache && ctx.modelCache.key === cacheKey && Array.isArray(ctx.modelCache.list)) return ctx.modelCache.list;
+  const saved = (loadStore().providers[ctx.cfg.provider] || {}).models;
+  return Array.isArray(saved) ? saved : [];
+}
+
+async function loadModelList(ctx, { refresh = false } = {}) {
+  let models;
+  if (!refresh) models = knownModels(ctx);
+  if (refresh || !models || !models.length) {
+    models = await fetchModels(ctx.cfg);
+    if (models.length) saveProviderModels(ctx.cfg.provider, models);
+  }
+  models = [...new Set((models || []).map(String).filter(Boolean))];
+  ctx.modelCache = { key: (ctx.cfg.provider || '') + '|' + ctx.cfg.baseURL, list: models };
+  return models;
+}
+
+function modelSuggestions(name, models) {
+  const q = String(name || '').toLowerCase();
+  const scored = [];
+  for (const id of models) {
+    const low = id.toLowerCase();
+    let score = -1;
+    if (low === q) score = 100;
+    else if (low.startsWith(q)) score = 80;
+    else if (low.split('/').pop().startsWith(q)) score = 70;
+    else if (low.includes(q)) score = 50;
+    else {
+      const parts = q.split(/[^a-z0-9]+/).filter(Boolean);
+      const hits = parts.filter(part => low.includes(part)).length;
+      if (hits) score = hits * 10;
+    }
+    if (score >= 0) scored.push({ id, score });
+  }
+  return scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, 5).map(x => x.id);
+}
+
+// /model <nama>: bila daftar model diketahui (cache/config) atau bisa
+// diambil dari provider, nama asing ditolak + diberi saran — tidak
+// diam-diam diterima. Bila daftar memang tidak bisa dicek (fetch gagal /
+// kosong), model tetap dipasang tapi diberi catatan jujur.
+async function setModelArg(ctx, name) {
+  let models = knownModels(ctx);
+  let note = '';
+  if (!models.length) {
+    try { models = await loadModelList(ctx); }
+    catch (e) { note = 'daftar model tidak bisa dicek: ' + e.message; }
+    if (!models.length && !note) note = 'provider tidak mengembalikan daftar model untuk dicek';
+  }
+  if (models.length && !models.includes(name)) {
+    const saran = modelSuggestions(name, models);
+    return `Model tidak ditemukan: ${name}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''}\nPilih lewat /model, atau cek nama persisnya. Model aktif tidak berubah: ${ctx.cfg.model}`;
+  }
+  ctx.cfg.model = name;
+  return 'model: ' + name + (note ? ` (${note})` : '');
+}
+
+function normalizePickResult(result) {
+  if (!result) return { cancelled: true };
+  if (typeof result === 'string') return { value: result };
+  return result;
+}
+
+// Picker model interaktif bersama mode simpel + dashboard. pick(opts)
+// mengembalikan {value} | {cancelled:true} (+ summarized bila menu sudah
+// mencetak ringkasan konfirmasi sendiri). Sentinel refresh membuka lagi
+// picker dengan daftar segar; input menu tidak pernah jadi pesan chat.
+async function chooseModelInteractive(ctx, pick, { onRefresh = null } = {}) {
+  let models = await loadModelList(ctx);
+  if (!models.length) return { output: '(provider tidak mengembalikan model)' };
+  for (;;) {
+    const { flat } = groupedModelIds(models);
+    const items = flat.map(id => ({
+      label: id,
+      value: id,
+      active: id === ctx.cfg.model,
+      hint: id === ctx.cfg.model ? 'aktif' : '',
+    }));
+    items.push({ label: FETCH_SENTINEL, value: FETCH_SENTINEL, hint: `${models.length} model tersimpan` });
+    const result = normalizePickResult(await pick({
+      title: `Pilih model · ${ctx.cfg.provider || '-'}`,
+      items,
+      initial: Math.max(0, flat.indexOf(ctx.cfg.model)),
+      allowManual: false,
+    }));
+    if (result.cancelled) return { output: '[picker model dibatalkan]', summarized: result.summarized };
+    if (result.value === FETCH_SENTINEL) {
+      if (onRefresh) onRefresh();
+      try { models = await loadModelList(ctx, { refresh: true }); }
+      catch (e) { return { output: 'Gagal ambil model: ' + e.message + ' — model aktif tidak berubah: ' + ctx.cfg.model }; }
+      if (!models.length) return { output: '(provider tidak mengembalikan model) — model aktif tidak berubah: ' + ctx.cfg.model };
+      continue;
+    }
+    ctx.cfg.model = result.value;
+    return { output: 'model: ' + result.value, summarized: result.summarized };
+  }
+}
+
+async function chooseProviderInteractive(ctx, pick) {
+  const store = loadStore();
+  const names = Object.keys(store.providers);
+  if (!names.length) return { output: '(belum ada provider — keya provider add)' };
+  const items = names.map(n => ({
+    label: n,
+    value: n,
+    active: n === ctx.cfg.provider,
+    hint: `${store.providers[n].model || ''}${n === ctx.cfg.provider ? ' · aktif' : ''}`,
+  }));
+  const result = normalizePickResult(await pick({
+    title: 'Pilih provider',
+    items,
+    initial: Math.max(0, names.indexOf(ctx.cfg.provider)),
+    allowManual: false,
+  }));
+  if (result.cancelled) return { output: '[picker provider dibatalkan]', summarized: result.summarized };
+  const out = switchProvider(ctx, result.value);
+  return { output: out || ('Provider tidak ditemukan: ' + result.value), summarized: result.summarized };
 }
 
 // Muat skill manual (/skill <nama> / menu /skills): isi skill masuk
@@ -763,16 +900,18 @@ async function resolvePicker(ctx, raw) {
   if (p.type === 'model') {
     if (item === FETCH_SENTINEL) {
       try {
-        const models = await fetchModels(ctx.cfg);
-        if (!models.length) return '(provider tidak mengembalikan model) — ketik nama model manual, atau q untuk batal.';
-        saveProviderModels(ctx.cfg.provider, models);
-        ctx.modelCache = { key: (ctx.cfg.provider || '') + '|' + ctx.cfg.baseURL, list: models };
+        const models = await loadModelList(ctx, { refresh: true });
+        if (!models.length) return '(provider tidak mengembalikan model) — ketik /model <nama> manual, atau q untuk batal.';
         const { text, flat } = modelPickerText(models, ctx.cfg.model);
         ctx.picker = { type: 'model', items: [...flat, FETCH_SENTINEL] };
         return `${models.length} model diambil dari provider & disimpan ke config.\n` + text + `\n  ${flat.length + 1}. ${FETCH_SENTINEL}`;
       } catch (e) {
-        return 'Gagal ambil model: ' + e.message + ' — ketik nama model manual, atau q untuk batal.';
+        return 'Gagal ambil model: ' + e.message + ' — ketik /model <nama> manual, atau q untuk batal.';
       }
+    }
+    if (!p.items.includes(item)) {
+      const saran = modelSuggestions(item, p.items.filter(x => x !== FETCH_SENTINEL));
+      return `Model tidak ditemukan: ${item}${saran.length ? ' — mungkin maksudmu: ' + saran.join(', ') : ''} — ketik nomor/nama dari daftar, atau q untuk batal.`;
     }
     ctx.picker = null; ctx.cfg.model = item; return 'model: ' + item;
   }
@@ -800,7 +939,7 @@ async function resolvePicker(ctx, raw) {
 async function processSlash(input, ctx) {
   const { cfg, gate, cwd } = ctx;
   const [cmd, ...args] = input.slice(1).split(/\s+/);
-  if (!['model', 'provider', 'theme'].includes(cmd)) ctx.picker = null;
+  if (!['model', 'models', 'provider', 'theme'].includes(cmd)) ctx.picker = null;
   if (cmd === 'exit' || cmd === 'quit') return { handled: true, exit: true, output: '' };
   if (cmd === 'help') return { handled: true, output: slashHelpText() };
   if (cmd === 'provider') {
@@ -810,34 +949,24 @@ async function processSlash(input, ctx) {
       ctx.picker = { type: 'provider', items: names };
       const store = loadStore();
       const lines = ['Pilih provider — ketik nomor, nama langsung, atau q untuk batal:'];
-      names.forEach((n, i) => lines.push(`  ${i + 1}. ${n} — ${store.providers[n].model}${n === cfg.provider ? ' *' : ''}`));
+      names.forEach((n, i) => lines.push(`  ${i + 1}. ${n === cfg.provider ? '• ' : ''}${n} — ${store.providers[n].model}${n === cfg.provider ? ' · aktif' : ''}`));
       return { handled: true, output: lines.join('\n') };
     }
     const out = switchProvider(ctx, args[0]);
     return { handled: true, output: out || ('Provider tidak ditemukan: ' + args[0]) };
   }
-  if (cmd === 'model') {
-    if (args[0]) { cfg.model = args[0]; return { handled: true, output: 'model: ' + cfg.model }; }
-    let models;
-    const cacheKey = (cfg.provider || '') + '|' + cfg.baseURL;
-    if (ctx.modelCache && ctx.modelCache.key === cacheKey) models = ctx.modelCache.list;
-    else {
-      // Daftar tersimpan di config provider (hasil fetch sebelumnya) dipakai
-      // duluan supaya picker instan; belum ada -> fetch lalu simpan.
-      const saved = (loadStore().providers[cfg.provider] || {}).models;
-      if (Array.isArray(saved) && saved.length) models = saved;
-      else { models = await listModels(cfg); if (models.length) saveProviderModels(cfg.provider, models); }
-      ctx.modelCache = { key: cacheKey, list: models };
-    }
+  if (cmd === 'model' && args[0]) {
+    return { handled: true, output: await setModelArg(ctx, args.join(' ')) };
+  }
+  if (cmd === 'model' || cmd === 'models') {
+    // TTY mode simpel + dashboard mengintersep ini jadi menu panah/filter
+    // (handleLine/replTui). Jalur ini pipa/non-TTY: daftar bernomor
+    // ringkas + picker state, jadi ketik nomor memilih — bukan chat.
+    const models = await loadModelList(ctx);
     if (!models.length) return { handled: true, output: '(provider tidak mengembalikan model)' };
     const { text, flat } = modelPickerText(models, cfg.model);
     ctx.picker = { type: 'model', items: [...flat, FETCH_SENTINEL] };
     return { handled: true, output: text + `\n  ${flat.length + 1}. ${FETCH_SENTINEL}` };
-  }
-  if (cmd === 'models') {
-    const models = await listModels(cfg);
-    const head = C.dim(`${models.length} model · provider ${cfg.provider || '-'}:`);
-    return { handled: true, output: head + (models.length ? '\n' + models.join('\n') : '') };
   }
   if (cmd === 'skills' || (cmd === 'skill' && !args[0])) {
     // REPL linear TTY mengintersep ini jadi menu panah (lihat handleLine);
@@ -1353,6 +1482,49 @@ async function repl(cfg, flags, cwd) {
     // adalah pesan biasa, bukan perintah (v0.24.0).
     if (multiline) ctx.picker = null;
     if (!multiline && input.startsWith('/')) {
+      // /model, /models, /provider di TTY = menu panah/filter (v0.24.7).
+      // Dulu /models hanya mencetak daftar polos tanpa prompt, jadi angka
+      // pilihan user bocor jadi pesan chat. Sekarang PromptSession
+      // memegang stdin raw (readline pause + bracketed paste mati, pola
+      // /skills/ask_user): semua tombol milik menu sampai Enter/Esc.
+      if ((input === '/model' || input === '/models' || input === '/provider') && interactiveEnabled()) {
+        const isProvider = input === '/provider';
+        if (!isProvider && !knownModels(ctx).length) {
+          const msg = 'Mengambil daftar model dari provider…';
+          if (boxOn()) printBox('models', msg); else console.log(C.dim(msg));
+        }
+        setMenuInput(true);
+        rl.pause();
+        const session = new PromptSession({ frame: promptFrame(isProvider ? 'provider' : 'models') });
+        const pick = async (opts) => {
+          try {
+            const value = isProvider
+              ? await session.selectList({ ...opts, items: opts.items.map(it => ({ ...it, label: (it.active ? '• ' : '') + it.label })) })
+              : await session.filterSelect(opts);
+            return { value, summarized: true };
+          } catch (e) {
+            if (e instanceof CancelError) return { cancelled: true, summarized: true };
+            throw e;
+          }
+        };
+        try {
+          const result = isProvider
+            ? await chooseProviderInteractive(ctx, pick)
+            : await chooseModelInteractive(ctx, pick, { onRefresh: () => console.log(C.dim('Mengambil daftar model dari provider…')) });
+          if (result.output && !result.summarized) {
+            if (boxOn()) printBox(isProvider ? 'provider' : 'models', result.output);
+            else console.log(result.output);
+          }
+        } catch (e) { console.error(C.red('✗ ' + e.message)); }
+        finally {
+          session.close();
+          setMenuInput(false);
+          rl.resume();
+          if (process.stdin.resume) process.stdin.resume();
+        }
+        syncBar();
+        return showPrompt();
+      }
       // /skills di TTY = menu panah (v0.18.0): readline di-pause selama
       // PromptSession memegang stdin raw, lalu dilanjutkan lagi.
       if ((input === '/skills' || input === '/skill') && interactiveEnabled()) {
@@ -1481,6 +1653,19 @@ async function replTui(cfg, flags, cwd) {
       }
       if (multiline) ctx.picker = null;
       if (!multiline && input.startsWith('/')) {
+        // Dashboard: picker model/provider di panel EKSEKUSI (v0.24.7),
+        // tombol dimiliki picker — tidak bocor jadi pesan chat.
+        if (input === '/model' || input === '/models' || input === '/provider') {
+          const isProvider = input === '/provider';
+          try {
+            const pick = (opts) => tui.waitFilterPicker(opts);
+            const result = isProvider
+              ? await chooseProviderInteractive(ctx, pick)
+              : await chooseModelInteractive(ctx, pick, { onRefresh: () => tui.addChat('system', 'Mengambil daftar model dari provider…') });
+            if (result.output) tui.addChat('system', result.output);
+          } catch (e) { tui.addChat('system', 'Error: ' + e.message); }
+          return;
+        }
         try {
           const r = await processSlash(input, ctx);
           if (r.exit) return 'exit';

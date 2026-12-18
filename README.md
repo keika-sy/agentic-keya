@@ -3,7 +3,7 @@
 **Coding agent untuk terminal — ringan, rapi, dan betah di HP.**
 
 [![npm](https://img.shields.io/npm/v/agentic-keya)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.24.6-blue)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.24.7-blue)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green)](LICENSE)
 [![Node.js ≥ 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-orange)](package.json)
@@ -46,7 +46,7 @@ tepi layar:
                         █▀▄ ██▄  █  █▀█
                         ▀ ▀ ▀▀▀  ▀  ▀ ▀
                         ━━━━━━━━━━━━━━━
-                      Agentic Keya v0.24.6
+                      Agentic Keya v0.24.7
      ╭─────── nama-model · provider · mode=ask · ~ ───────╮
      │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │
      ╰────────────────────────────────────────────────────╯
@@ -287,9 +287,9 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | Perintah | Fungsi |
 |---|---|
 | `/help` | Bantuan |
-| `/provider [nama]` | Pilih / ganti provider aktif |
-| `/model [nama]` | Pilih / override model |
-| `/models` | Daftar model provider aktif |
+| `/provider [nama]` | Pilih provider (menu panah; pipa: picker bernomor) / ganti provider aktif |
+| `/model [nama]` | Pilih model (menu panah + filter ketik) / ganti model (nama asing ditolak + saran) |
+| `/models` | Alias `/model`: buka picker model (pipa: daftar ringkas bernomor) |
 | `/skills` | Menu skill terpasang (panah ↑↓, Enter = muat) |
 | `/skill [nama]` | Muat skill manual untuk giliran berikut |
 | `/theme [nama]` | Tema: `default` / `matrix` / `mono` / `sunset` |
@@ -605,6 +605,13 @@ Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 ## Sorotan riwayat versi
 
+- **v0.24.7** — bug picker model diperbaiki: `/model` dan `/models`
+  di TTY membuka menu panah dengan filter ketik (daftar panjang tampil
+  berjendela maks 12 + indikator posisi, model aktif ditandai `•`),
+  `/provider` ikut menu panah; tombol menu tidak lagi bocor jadi pesan
+  chat. Pipa: daftar bernomor ringkas terpotong + ketik nomor memilih.
+  `/model <nama>` asing ditolak dengan saran bila daftar model bisa
+  dicek. Dashboard: picker di panel EKSEKUSI.
 - **v0.24.6** — banner startup dipusatkan: blok logo KEYA + garis
   gradasi + baris versi kini di tengah selebar kotak giliran,
   sejajar kotak header di bawahnya; animasi logo berjalan di posisi
