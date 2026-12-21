@@ -129,7 +129,7 @@ test('textInput mask: karakter asli tidak pernah tampil, ringkasan ***', async (
   const txt = output.text();
   assert.ok(!txt.includes('rahasia'), 'apiKey tidak bocor ke layar');
   assert.ok(txt.includes('•••'), 'mask tampil');
-  assert.ok(txt.includes('*** (ter-set)'), 'ringkasan ter-mask');
+  assert.ok(txt.includes('*** (terisi)'), 'ringkasan ter-mask');
   session.close();
 });
 

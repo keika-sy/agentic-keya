@@ -14,7 +14,7 @@ flowchart LR
     T --> FS["Folder project<br/>(terkunci guardPath)"]
     S["Item prompt project<br/>skills · commands · rules · subagent"] -.->|"bawaan langsung aktif<br/>(mode ketat: izin per hash)"| A
     A --> SA["Hooks"]
-    A --> M["Server MCP<br/>(stdio)"]
+    A --> M["Server MCP<br/>(stdio / streamable HTTP)"]
     TR{"Izin trust eksekusi<br/>per hash isi<br/>lib/trust.js"} -->|"wajib sebelum jalan/di-start"| SA
     TR -->|"wajib sebelum jalan/di-start"| M
     A --> SES["Sesi + cost<br/>~/.keya/"]
@@ -41,7 +41,7 @@ lib/cli-provider.js    Subcommand provider + skill
 lib/cli-session.js     Sesi, riwayat input, completer, resume
 lib/cli-model.js       Provider/model/tema sesi + picker model
 lib/cli-slash.js       Slash command + /trust + /goal + /review
-lib/cli-run.js         Mode sekali jalan (keya run)
+lib/cli-run.js         Mode sekali jalan (keya run, --json, prompt stdin)
 lib/cli-repl.js        REPL linear simpel
 lib/cli-dashboard.js   Wiring dashboard TUI opt-in
 lib/agent.js           Orkestrasi giliran: loop tool-calling, delegasi, compact
@@ -70,10 +70,11 @@ lib/commands.js        Custom commands .keya/commands (template + placeholder)
 lib/rules.js           Rules selalu-aktif + path-scoped (glob, suntik sekali/sesi)
 lib/agents.js          Definisi subagent .keya/agents (frontmatter + allowlist)
 lib/hooks.js           Hooks .keya/hooks.json (event, matcher, blokir PreToolUse)
-lib/sessions.js        Format sesi v2 + snapshot per giliran (/rewind, /branch)
+lib/sessions.js        Format sesi v2 + snapshot per giliran (/rewind, /branch) + cari/ekspor sesi
 lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/tokens)
 lib/review.js          /review read-only git diff (target cross-model, potong diff)
-lib/mcp.js             MCP client stdio (.keya/mcp.json, trust, gate, timeout)
+lib/mcp.js             MCP client stdio + streamable HTTP (.keya/mcp.json, trust, gate, timeout)
+lib/update-check.js    Pemberitahuan versi baru (cek npm sekali sehari, cache, bisa dimatikan)
 lib/worktree.js        Git worktree .keya/worktrees + branch keya/<nama>
 lib/trust.js           Trust project dua lapis (prompt bawaan aktif, eksekusi izin per hash) + instruksi AGENTS.md/KEYA.md
 lib/checkpoint.js      Snapshot checkpoint ~/.keya/checkpoints + rollback + retensi

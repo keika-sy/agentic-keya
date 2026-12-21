@@ -91,7 +91,7 @@ function bodyOf(req, cb) {
 }
 
 // ---------- definisi agent ----------
-test('agents: parsing frontmatter, project menang, tools list, trust, format', () => {
+test('agents: parsing frontmatter, project belum dipercaya tidak menimpa global, tools list, trust, format', () => {
   const { discoverAgents, findAgent, formatAgents } = require('../lib/agents');
   const home = tmp('keya-v027-home-');
   const proj = tmp('keya-v027-proj-');
@@ -105,16 +105,21 @@ test('agents: parsing frontmatter, project menang, tools list, trust, format', (
   const r = discoverAgents({ cwd: proj, home });
   const rev = findAgent(r, 'REVIEWER');
   assert.ok(rev, 'reviewer ditemukan (case-insensitive)');
-  assert.strictEqual(rev.source, 'project', 'project menang atas global');
-  assert.strictEqual(rev.description, 'Review project');
-  assert.strictEqual(rev.provider, 'dua');
-  assert.deepStrictEqual(rev.tools, ['read_file', 'bash']);
-  assert.match(rev.body, /reviewer project/);
-  assert.strictEqual(rev.trusted, false, 'agent project belum dipercaya');
+  // v0.32.1: versi project yang belum dipercaya TIDAK menimpa global
+  // (mode ketat di test ini) — global tetap yang dipakai findAgent,
+  // versi project tetap terdaftar untuk di-/trust.
+  assert.strictEqual(rev.source, 'global', 'global tetap aktif selama project belum dipercaya');
+  assert.strictEqual(rev.description, 'Review global');
+  const revProject = r.agents.find(a => a.name === 'reviewer' && a.source === 'project');
+  assert.ok(revProject, 'versi project tetap terdaftar');
+  assert.strictEqual(revProject.provider, 'dua');
+  assert.deepStrictEqual(revProject.tools, ['read_file', 'bash']);
+  assert.match(revProject.body, /reviewer project/);
+  assert.strictEqual(revProject.trusted, false, 'agent project belum dipercaya');
   const penulis = findAgent(r, 'penulis');
   assert.ok(penulis && penulis.source === 'global' && penulis.trusted, 'name frontmatter + global tanpa trust');
   assert.strictEqual(findAgent(r, 'tanpa-tools').tools, null, 'tanpa tools = null (default aman)');
-  assert.ok(r.overridden.some(o => o.name === 'reviewer' && o.source === 'global'));
+  assert.ok(r.overridden.some(o => o.name === 'reviewer' && o.source === 'project'));
   const txt = formatAgents(r);
   assert.match(txt, /reviewer \[project\]/);
   assert.match(txt, /belum dipercaya.*\/trust agents\/reviewer/s);

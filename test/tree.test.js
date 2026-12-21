@@ -43,7 +43,7 @@ test('tree: blok kosong -> tidak ada baris', () => {
 test('diffStat: hitung +/- persis, konten sama -> 0/0', () => {
   assert.deepStrictEqual(diffStat('a\nb\nc', 'a\nx\nc\nd'), { add: 2, del: 1 });
   assert.deepStrictEqual(diffStat('sama\npersis', 'sama\npersis'), { add: 0, del: 0 });
-  assert.deepStrictEqual(diffStat('', 'satu'), { add: 1, del: 1 }); // '' = 1 baris kosong terganti
+  assert.deepStrictEqual(diffStat('', 'satu'), { add: 1, del: 0 }); // '' = 0 baris (v0.32.1, tanpa baris hantu)
 });
 
 test('bashExit: baca penanda [exit] di akhir output', () => {

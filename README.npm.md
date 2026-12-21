@@ -55,7 +55,9 @@ Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya penuh.
 - Checkpoint + `/rollback`, `/rewind`, `/branch`, `/undo`, `/goal`,
   `/review`.
 - Bisa diperluas: skills, custom commands, rules, subagent, hooks,
-  server MCP.
+  server MCP (stdio + streamable HTTP).
+- `multi_edit` atomik, tool `todo`, diagnostik sintaks sesudah edit,
+  headless `keya run --json` + prompt stdin, cari/ekspor sesi.
 - `/cost` per model+provider, `/context`, dan `/doctor` cek kesehatan
   config/provider/skills/agent/hook/MCP/Node/git/folder project
   (tidak mengubah file; menghubungi provider).

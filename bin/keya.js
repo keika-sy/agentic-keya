@@ -62,8 +62,16 @@ async function main(argv) {
     return;
   }
   if (rest[0] === 'run') {
-    const prompt = rest.slice(1).join(' ');
-    if (!prompt) { console.error('✗ Pakai: keya run "<prompt>"'); process.exitCode = 1; return; }
+    // keya run [--json] "<prompt>" | keya run --json - (prompt stdin)
+    // | echo prompt | keya run --json (tanpa prompt + stdin pipa).
+    const runArgs = rest.slice(1);
+    if (runArgs[0] === '--json') { flags.json = true; runArgs.shift(); }
+    const prompt = runArgs.join(' ');
+    if (!prompt && process.stdin.isTTY) {
+      console.error('✗ Pakai: keya run [--json] "<prompt>" — atau pipa prompt lewat stdin: echo "..." | keya run --json');
+      process.exitCode = 1;
+      return;
+    }
     return cmdRun(prompt, cfg, flags, cwd);
   }
   if (rest.length) { console.error('✗ Perintah tidak dikenal. Lihat keya --help'); process.exitCode = 1; return; }

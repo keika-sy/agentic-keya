@@ -98,7 +98,8 @@ test('36/55: grep katastrofik ditolak, .gitignore dihormati, walk berbatas', asy
 test('54: skema tool ringkas + cache discovery skill per stat', () => {
   const { TOOL_DEFS } = require('../lib/tools');
   const size = JSON.stringify(TOOL_DEFS).length;
-  assert.ok(size < 7600, 'skema JSON ringkas: ' + size + ' (dulu 8567)');
+  // v0.32.1: 18 tool (todo + multi_edit baru) — anggaran naik sepadan, per tool lebih ramping dari era 16 tool.
+  assert.ok(size < 8300, 'skema JSON ringkas: ' + size + ' (dulu 8567 untuk 16 tool)');
   const skills = require('../lib/skills');
   const home = tmp('keya-perf-home-');
   const g = path.join(home, 'skills');

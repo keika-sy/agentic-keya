@@ -2,6 +2,41 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.32.1** — temuan rendah sisa + fitur masuk akal. Bug kecil
+  diperbaiki: `read_file` tidak lagi menghitung baris hantu sesudah
+  newline akhir (file kosong = 0 baris); `@file` menerima nama
+  berspasi lewat kutip (`@"nama file.txt"`) dan unicode, tanda baca
+  kalimat di ekor token tidak ikut jadi path; parser input
+  multi-baris linear (indeks berjalan, bukan slice per karakter);
+  picker menggambar ulang saat terminal di-resize (SIGWINCH);
+  `/expand` + mini-diff + hitungan diff mencap ops sejak pengumpulan
+  (file raksasa tidak membangun array diff penuh); agent/server MCP
+  project yang belum dipercaya tidak lagi menimpa versi global
+  senama (global tetap aktif, versi project tetap bisa di-`/trust`,
+  sesudah dipercaya ia menang); restore backup config memvalidasi
+  isi secara dalam sebelum konfirmasi, menulis atomik, dan
+  mempertahankan semua field; timer `/doctor` dibersihkan (proses
+  tidak lagi tertahan sesudah selesai); project di root `/` tidak
+  lagi menolak path anaknya sendiri. Ejaan/kotak diseragamkan
+  (`terisi`, bukan `ter-set`; `bawaan` di deskripsi tool; sudut
+  dashboard melengkung seperti kotak mode simpel). Fitur baru:
+  `/sessions cari <kata>` mencari sesi tersimpan dari isinya dan
+  `/sessions ekspor [md|json] [path]` mengekspor sesi aktif;
+  parameter per provider `temperature`/`maxTokens`/`topP` dari
+  config diteruskan ke provider (nilai rusak tidak diteruskan,
+  dilaporkan `/doctor`); pemberitahuan versi baru opsional di REPL
+  (cek npm maks sekali sehari di latar, `updateCheck:false` /
+  `KEYA_UPDATE_CHECK=0` mematikan); MCP client streamable HTTP
+  (`{url, headers}` di mcp.json, respons JSON/SSE, session id,
+  redirect ditolak, trust per hash sama seperti stdio); headless
+  `keya run --json` (satu objek JSON hasil di stdout) + prompt dari
+  stdin (`keya run -` / pipa); tool `todo` (daftar tugas giliran
+  tampil di tree), `multi_edit` atomik beberapa file dengan satu
+  izin diff gabungan (gagal = tidak ada file berubah, undo/checkpoint
+  per file), dan diagnostik sintaks JS/JSON sesudah write/edit/
+  multi_edit. Yang belum: lihat roadmap (OAuth MCP, todo persisten
+  antar sesi, ekspor sesi tersimpan bukan hanya aktif, UI parameter
+  provider di wizard).
 - **v0.32.0** — refactor + performa. `bin/keya.js` (3.423 baris)
   jadi pintu masuk tipis 73 baris: logika CLI pindah ke modul
   berlapis `lib/cli-help|project|provider|session|model|slash|run|

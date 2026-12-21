@@ -70,12 +70,20 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 
 ### Agent & tool
 
-- Tool bawaan: `read_file`, `write_file`, `edit_file`, `list_dir`, `glob`,
-  `grep_search`, `bash`, `git_status`, `git_diff`, `list_skills`,
-  `load_skill`, `install_skill`, `web_search`, `web_fetch`,
-  `spawn_agent`, `ask_user` — semua path file dikunci ke direktori
-  project, sadar symlink. Tool server MCP (`mcp__<server>__<tool>`)
-  ditambahkan dinamis bila server MCP terkonfigurasi + dipercaya.
+- Tool bawaan: `read_file`, `write_file`, `edit_file`, `multi_edit`,
+  `todo`, `list_dir`, `glob`, `grep_search`, `bash`, `git_status`,
+  `git_diff`, `list_skills`, `load_skill`, `install_skill`,
+  `web_search`, `web_fetch`, `spawn_agent`, `ask_user` — semua path
+  file dikunci ke direktori project, sadar symlink. Tool server MCP
+  (`mcp__<server>__<tool>`) ditambahkan dinamis bila server MCP
+  terkonfigurasi + dipercaya.
+- **`multi_edit`** mengubah beberapa file atomik dengan satu izin
+  (diff gabungan tampil di prompt): semua edit divalidasi dulu, satu
+  gagal = tidak ada file yang berubah. **`todo`** mencatat daftar
+  tugas giliran (pending/in_progress/done) yang tampil di tree
+  eksekusi. Sesudah `write_file`/`edit_file`/`multi_edit`, file
+  JS/JSON yang diubah dicek sintaksnya dan hasilnya disebut ringkas
+  di hasil tool (modul ESM dilaporkan dilewati, bukan alarm palsu).
 - **Batas langkah yang manusiawi** — default 50 langkah tool per giliran
   (`/steps`, `KEYA_MAX_STEPS`); saat mentok di REPL kamu ditanya mau
   lanjut. Berhenti tidak diam: efek tool terakhir dilaporkan, lalu satu
@@ -86,8 +94,10 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 - **Lampiran `@file`** — token `@path` di prompt menyisipkan isi file
   (maks 32KB per file, maks 10 lampiran dan total teks 128KB per
   prompt; kelebihan ditolak dengan catatan jujur) sebagai konteks.
-  File rahasia (`.env`, kunci, kredensial) tidak dilampirkan —
-  `.env.example` tetap bebas.
+  Nama berspasi pakai kutip (`@"nama file.txt"`), nama unicode boleh,
+  tanda baca kalimat di ekor token tidak ikut jadi path. File rahasia
+  (`.env`, kunci, kredensial) tidak dilampirkan — `.env.example`
+  tetap bebas.
   **Gambar** `@layar.png` (jpg/png/webp/gif,
   maks 5MB per gambar dan total 10MB per prompt, harus di dalam
   project) dilampirkan untuk model vision
@@ -177,6 +187,10 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 
 - **Provider apa pun yang OpenAI-compatible** — alamat endpoint (`baseURL`),
   API key, dan model kamu yang menentukan; tidak ada preset bawaan.
+  Parameter generasi per provider bisa diatur di config:
+  `temperature` (0–2), `maxTokens`, `topP` (0–1) diteruskan ke
+  provider; nilai di luar rentang tidak diteruskan dan dilaporkan
+  `/doctor`. Tanpa parameter itu, bawaan provider yang berlaku.
 - **Menu provider interaktif** — `keya provider` membuka menu panah <kbd>↑</kbd><kbd>↓</kbd>:
   daftar, tambah, pakai, ganti model, hapus, ganti nama, ganti API key,
   tes koneksi (latensi + jumlah model), segarkan daftar model, cari model
@@ -193,6 +207,19 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   lain ikut memindah; nama sama di beberapa provider ditolak sebagai
   ambigu, bentuk `/model <provider>/<model>` diterima bila tidak
   bentrok dengan nama model ber-slash. `/provider` tetap ada.
+
+### Sekali jalan & headless
+
+- `keya run "<prompt>"` menjalankan satu giliran non-interaktif
+  (tulis/bash butuh `--yolo`). Prompt bisa dari stdin:
+  `echo "..." | keya run` atau `keya run -`.
+- `keya run --json "<prompt>"` mencetak **satu objek JSON** hasil di
+  stdout (`ok`, `response`, `provider`, `model`, `tools`, `todos`,
+  `usage`, `tokens`, `sessionFile`; gagal: `ok:false` + `error`) —
+  catatan lain pergi ke stderr, jadi aman dipipa ke `jq`/skrip.
+- Pemberitahuan versi baru di REPL: cek registry npm maks sekali
+  sehari di latar, satu baris, tidak menghalangi; matikan dengan
+  `updateCheck: false` di config atau `KEYA_UPDATE_CHECK=0`.
 
 ### Sesi
 
@@ -218,6 +245,10 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   `contextWindows` per model), persen terhadap window + peringatan
   kisaran 40%/60% ikut tampil; tanpa itu persen tidak dikarang.
 - Sesi tersimpan otomatis, `/resume` memilih sesi lama dari picker.
+  `/sessions cari <kata>` (atau `/sessions <kata>`) menyaring sesi
+  tersimpan dari isinya; `/sessions ekspor [md|json] [path]`
+  mengekspor sesi aktif ke file project (markdown terbaca atau JSON
+  terstruktur, tanpa system prompt dan base64 gambar).
   File sesi menyimpan snapshot riwayat per giliran: `/rewind [n]`
   mundur n giliran percakapan, `/branch [nama]` mem-fork sesi jadi
   sesi baru tanpa mengubah asal (lihat
@@ -604,10 +635,14 @@ mode `plan` tetap boleh menjalankan review.
 
 ### Server MCP (`.keya/mcp.json` + `~/.keya/mcp.json`)
 
-Keya bisa memakai tool dari server eksternal lewat protokol MCP
-(stdio, JSON-RPC 2.0 newline-delimited). Config project di
-`.keya/mcp.json`, global di `~/.keya/mcp.json` (project menang bila
-nama sama — versi project wajib izin per hash, kelola di `/trust`):
+Keya bisa memakai tool dari server eksternal lewat protokol MCP:
+stdio (JSON-RPC 2.0 newline-delimited) atau streamable HTTP
+(`{ "url": "https://...", "headers": {...} }`, respons JSON/SSE,
+session id diteruskan, redirect ditolak supaya header tidak bocor
+ke host lain). Config project di `.keya/mcp.json`, global di
+`~/.keya/mcp.json` (project menang bila nama sama sesudah
+dipercaya — selama belum dipercaya versi global senama tetap aktif;
+izin per hash dikelola di `/trust`):
 
 ```json
 {

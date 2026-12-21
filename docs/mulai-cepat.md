@@ -155,6 +155,8 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/notify [on\|off]` | Notifikasi Termux sesudah giliran |
 | `/save` | Simpan sesi |
 | `/resume` · `/sessions` | Pilih & muat sesi tersimpan |
+| `/sessions cari <kata>` | Cari sesi tersimpan dari isinya |
+| `/sessions ekspor [md\|json] [path]` | Ekspor sesi aktif ke file project (markdown/json) |
 | `/rewind [n] [--files]` | Mundur n giliran percakapan (default 1); `--files` sekalian rollback file ke checkpoint bersesuaian |
 | `/branch [nama]` | Fork sesi jadi sesi baru (asal utuh), lanjut di branch |
 | `/goal <kondisi> [--check "<perintah>"] [--max N]` | Loop sampai `GOAL_DONE` + check kode keluar 0 (bawaan maks 10 iterasi) |
@@ -199,7 +201,7 @@ Semua state lokal ada di `~/.keya/`:
 | `~/.keya/hooks.json` | Hooks global (SessionStart/PreToolUse/PostToolUse/Stop) |
 | `.keya/hooks.json` | Hooks project (wajib izin per hash sebelum jalan, kelola di `/trust`) |
 | `~/.keya/trust.json` | Catatan trust per item: hash yang diizinkan (mode ketat) dan item yang dimatikan (mode `0600`) |
-| `~/.keya/mcp.json` | Server MCP global (`{servers:{nama:{command,args,env,timeout}}}`) |
+| `~/.keya/mcp.json` | Server MCP global (`{servers:{nama:{command,args,env,timeout}}}` stdio, atau `{url,headers,timeout}` streamable HTTP) |
 | `.keya/mcp.json` | Server MCP project (wajib izin per hash sebelum di-start, kelola di `/trust`) |
 | `.keya/worktrees/` | Git worktree Keya (`/worktree`, isolasi subagent) |
 | `AGENTS.md` / `KEYA.md` | Instruksi project di root (bawaan dimuat, kelola di `/trust`) |
@@ -248,6 +250,7 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 | `retryMax` | Retry provider transien 408/425/429/5xx/jaringan (0–5, bawaan 3; env `KEYA_RETRY_MAX` menang) |
 | `retryBaseMs` | Jeda dasar backoff retry dalam ms (0–30000, bawaan 500; env `KEYA_RETRY_BASE_MS` menang) |
 | `envAllow` | Nama env tambahan yang boleh diteruskan ke proses anak walau berpola rahasia: array nama atau string pisah koma; digabung dengan `KEYA_ENV_ALLOW` |
+| `updateCheck` | Boolean pemberitahuan versi baru di REPL (bawaan nyala, cek npm maks sekali sehari; `false` mematikan; env `KEYA_UPDATE_CHECK` menang) |
 
 Kunci per provider di dalam `providers.<nama>`:
 
@@ -259,6 +262,9 @@ Kunci per provider di dalam `providers.<nama>`:
 | `models` | Cache daftar model hasil ambil dari provider (ditulis keya saat segarkan daftar; picker membacanya tanpa menembak jaringan) |
 | `contextWindow` | Ukuran context window model dalam tokens, untuk persen + peringatan di `/context` |
 | `contextWindows` | Peta nama model → `contextWindow`, menang atas `contextWindow` untuk model itu |
+| `temperature` | Parameter generasi provider (0–2), diteruskan ke `chat/completions` |
+| `maxTokens` | Batas tokens jawaban provider (1–1000000; alias `max_tokens` diterima) |
+| `topP` | Parameter generasi provider (0–1; alias `top_p` diterima) |
 
 Tidak diisi = window tidak diketahui, persen tidak dikarang.
 Config lama tanpa kunci-kunci ini tetap valid apa adanya, dan kunci
@@ -295,6 +301,7 @@ dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_RETRY_MAX` | Retry otomatis kegagalan provider transien 408/425/429/5xx/jaringan (default 3, maks 5; `Retry-After` dihormati; 4xx permanen tidak di-retry) |
 | `KEYA_RETRY_BASE_MS` | Jeda dasar backoff retry provider (default 500 ms) |
 | `KEYA_ENV_ALLOW` | Nama env tambahan yang boleh diteruskan ke proses anak (bash/job/hook/goal), pisah koma — lihat catatan env rahasia di bawah |
+| `KEYA_UPDATE_CHECK=0\|1` | `0` = matikan pemberitahuan versi baru di REPL |
 
 Env boolean (`KEYA_YOLO`, `KEYA_DASHBOARD`, `KEYA_SIMPLE`,
 `KEYA_NO_ANIM`, `KEYA_NO_BOX`, `KEYA_NO_BAR`, dan yang bertanda
