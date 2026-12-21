@@ -60,10 +60,12 @@ Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya penuh.
 ## Keamanan
 
 Setiap aksi yang mengubah sesuatu melewati gate izin sesuai mode.
-File project pihak ketiga (skills, commands, rules, subagent, hooks,
-instruksi, konfigurasi MCP) secara bawaan langsung dipercaya dan
-aktif. Kelola lewat `/trust`: matikan per item/semua, atau nyalakan
-mode ketat yang mewajibkan izin per hash. Detailnya
+File project pihak ketiga dibagi dua lapis: item prompt (skills,
+commands, rules, subagent, instruksi) secara bawaan langsung aktif;
+item eksekusi (hooks, server MCP project) selalu wajib izin sekali
+per hash isi sebelum jalan/di-start. Kelola lewat `/trust`: matikan
+per item/semua, atau nyalakan mode ketat yang mewajibkan izin per
+hash juga untuk item prompt. Detailnya
 di [docs/keamanan.md](https://github.com/keika-sy/agentic-keya/blob/main/docs/keamanan.md).
 
 ## Dokumentasi

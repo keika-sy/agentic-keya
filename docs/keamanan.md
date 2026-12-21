@@ -33,27 +33,32 @@ Model izin dan batas keamanan Agentic Keya. Kembali ke [README](../README.md).
   Config yang JSON-nya valid tapi bukan objek (atau `providers` rusak)
   ditolak dengan pesan jelas dan tidak pernah ditimpa; field tak dikenal
   (mis. dari versi lebih baru) dipertahankan saat simpan.
-- **Trust project** — command/rule/agent/hook/skill/server MCP di
-  `.keya/` project plus `AGENTS.md`/`KEYA.md` adalah prompt/kode pihak
-  ketiga. Secara bawaan mereka **langsung dipercaya dan aktif**
-  (pilihan pemilik supaya awalan startup bersih) — artinya membuka
-  repo asing sama dengan menjalankan instruksi/hook/MCP-nya, jadi
-  jangan buka repo yang tidak kamu kenal di foldernya. Pengelolaan
-  ada di `/trust`: daftar + status, matikan per item/semua
-  (`/trust matikan <jenis>/<nama>`), nyalakan lagi, atau mode ketat
-  (`/trust ketat`, config `trustProject: false`, env
-  `KEYA_TRUST_PROJECT=0`) yang mewajibkan izin eksplisit per hash isi
-  di `~/.keya/trust.json` sebelum aktif; isi berubah = tanya lagi,
-  pipa/non-interaktif menolak yang belum dipercaya. Item yang
-  dimatikan tidak aktif di mode mana pun. Symlink keluar folder
-  selalu ditolak. Mode `plan` tetap read-only apa pun isi
+- **Trust project dua lapis** — command/rule/agent/skill di `.keya/`
+  project plus `AGENTS.md`/`KEYA.md` adalah prompt pihak ketiga:
+  secara bawaan **langsung aktif** (pilihan pemilik supaya awalan
+  startup bersih), jadi instruksi repo asing ikut membentuk perilaku
+  model — tetap jangan asal buka repo yang tidak kamu kenal. Hooks
+  dan server MCP project adalah kode pihak ketiga yang benar-benar
+  dijalankan: mereka **selalu wajib izin eksplisit sekali per hash
+  isi** sebelum jalan/di-start, di mode bawaan maupun ketat; prompt
+  ringkas satu baris muncul saat pertama dipakai, isi berubah =
+  tanya lagi, pipa/non-interaktif tidak menjalankannya sama sekali.
+  Pengelolaan keduanya ada di `/trust`: daftar + status, matikan per
+  item/semua (`/trust matikan <jenis>/<nama>`), nyalakan lagi, atau
+  mode ketat (`/trust ketat`, config `trustProject: false`, env
+  `KEYA_TRUST_PROJECT=0`) yang mewajibkan izin per hash juga untuk
+  item prompt. Catatan izin di `~/.keya/trust.json` (mode `0600`).
+  Item yang dimatikan tidak aktif di mode mana pun. Symlink keluar
+  folder selalu ditolak. Mode `plan` benar-benar read-only: hook
+  tidak dieksekusi dan server MCP tidak di-start, apa pun isi
   command/rule/agent-nya, dan diwarisi subagent.
 - **Subagent terbatas** — tool anak dibatasi allowlist definisi (tanpa
   definisi = read-only), `spawn_agent` dicabut dari anak (kedalaman
   maks 1), gate izin induk berlaku untuk anak.
 - **MCP diperlakukan berbahaya** — tool server eksternal lewat gate
-  izin tool tulis dan ditolak di mode `plan`; server project yang
-  dimatikan (atau belum dipercaya di mode ketat) tidak di-start;
+  izin tool tulis dan ditolak di mode `plan` (servernya pun tidak
+  di-start di plan); server project yang belum diizinkan per hash
+  atau dimatikan tidak di-start;
   environment server hanya
   variabel dasar + `env` eksplisit config, tanpa API key provider.
 - **Worktree terisolasi** — subagent `isolation: "worktree"` bekerja

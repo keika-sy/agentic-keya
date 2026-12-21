@@ -15,8 +15,10 @@ selesai.
   ditentukan pengguna sendiri lewat wizard.
 - Zero dependencies dipertahankan: hanya Node.js builtins dan
   `fetch` bawaan, supaya install di HP tetap ringan.
-- File project pihak ketiga (command, rule, agent, hook, skill,
-  instruksi, server MCP) bawaan langsung aktif; mode ketat wajib dipercaya per hash tersedia di `/trust ketat`.
+- File project pihak ketiga dua lapis: item prompt (command, rule,
+  agent, skill, instruksi) bawaan langsung aktif; hook/server MCP
+  (eksekusi) wajib izin per hash. Mode ketat untuk semua item
+  tersedia di `/trust ketat`.
 - Klik mouse untuk membuka diff tidak dibuat: di Termux itu merusak
   seleksi teks dan scroll sentuh. Penggantinya `/expand`.
 - Harga uang tidak ditampilkan di `/cost` karena tarif tiap

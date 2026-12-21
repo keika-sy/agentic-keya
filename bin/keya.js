@@ -37,6 +37,8 @@ const reviewLib = require('../lib/review');
 const mcpLib = require('../lib/mcp');
 const worktreeLib = require('../lib/worktree');
 const highlightLib = require('../lib/highlight');
+const { sanitizeTerminalText } = require('../lib/frontmatter');
+const { baseURLWarning } = require('../lib/config');
 const { InputTransformer, NL } = require('../lib/multiline');
 const { PassThrough } = require('stream');
 
@@ -225,11 +227,16 @@ function untrustedProjectItems(cwd) {
 // /trust. Dinding nama di bawah banner bikin awalan terlihat berantakan,
 // apalagi di HP. Satu-dua item masih enak disebut namanya.
 function untrustedNotice(cwd) {
-  // Bawaan trust ON (v0.29.11): awalan bersih, tanpa baris peringatan
-  // sama sekali. Pengelolaan trust ada di /trust. Baris ringkas hanya
-  // tampil di mode ketat.
-  if (trustLib.trustProjectEnabled()) return null;
+  // Trust eksekusi (v0.30.1): hook/MCP project yang belum diizinkan
+  // selalu disebut satu baris ringkas (tidak jalan/di-start sebelum
+  // izin) — startup tetap rapih, tanpa daftar nama. Item prompt hanya
+  // disebut di mode ketat; bawaan mereka langsung aktif.
   const items = untrustedProjectItems(cwd);
+  const execItems = items.filter(({ kind }) => kind === 'hooks' || kind === 'mcp');
+  if (trustLib.trustProjectEnabled()) {
+    if (!execItems.length) return null;
+    return `⚠ ${execItems.length} item eksekusi project (hook/MCP) belum diizinkan — tidak jalan sebelum izin · /trust untuk melihat`;
+  }
   if (!items.length) return null;
   const names = items.length <= 2
     ? ` (${items.map(({ kind, item }) => `${kind}/${item.name}`).join(', ')})`
@@ -988,6 +995,8 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   }
   const notice = untrustedNotice(cwd);
   if (notice) console.error(notice);
+  const urlWarn = baseURLWarning(cfg.baseURL);
+  if (urlWarn) console.error(urlWarn);
   const { text, notes, images } = expandAtFiles(promptText, cwd);
   for (const n of notes) console.log('⚠ @file: ' + n);
   // Mode kotak (TTY): prompt tampil sebagai kotak "You" sebelum kotak keya.
@@ -1523,10 +1532,11 @@ function rollbackAskText(plan) {
     + '\nKeadaan sekarang di-snapshot dulu sebagai pengaman sebelum rollback jalan.';
 }
 
-// /trust = pengaturan trust project. Bawaan (v0.29.11): item project
-// langsung dipercaya/aktif, awalan startup bersih. Di sini daftar +
-// statusnya, bisa dimatikan per item/semua, dan mode ketat dinyalakan
-// bagi yang mau perilaku lama (wajib izin per hash isi).
+// /trust = pengaturan trust project, dua lapis (v0.30.1): item prompt
+// (command/rule/skill/agent/instruksi) bawaan langsung aktif; item
+// eksekusi (hook/MCP) selalu wajib izin per hash isi. Di sini daftar +
+// status keduanya, bisa dimatikan per item/semua, dan mode ketat
+// membuat item prompt juga wajib izin per hash.
 //   /trust                      daftar + status + cara mengubah
 //   /trust <jenis>/<nama>       nyalakan/izinkan satu item
 //   /trust semua                nyalakan/izinkan semua
@@ -1538,9 +1548,10 @@ function processTrust(args, cwd, ctx) {
   const argv = Array.isArray(args) ? args : (args ? [args] : []);
   const all = projectTrustItems(cwd);
   const strict = !trustLib.trustProjectEnabled();
-  const statusOf = ({ item }) => trustLib.isDenied(item.trustPath || item.path)
+  const statusOf = ({ kind, item }) => trustLib.isDenied(item.trustPath || item.path)
     ? 'dimatikan'
-    : (item.trusted ? 'aktif' : 'belum dipercaya');
+    : (item.trusted ? 'aktif'
+      : (kind === 'hooks' || kind === 'mcp') ? 'belum diizinkan (eksekusi)' : 'belum dipercaya');
   const labels = {
     commands: 'Command', rules: 'Rule', agents: 'Agent', hooks: 'Hook',
     skills: 'Skill', instruksi: 'Instruksi', mcp: 'Server MCP',
@@ -1578,14 +1589,14 @@ function processTrust(args, cwd, ctx) {
       ? ` Catatan: env KEYA_TRUST_PROJECT=${env} sesi ini tetap menang.`
       : '';
     return on
-      ? `[trust] mode bawaan: item project langsung dipercaya/aktif (${note}).${envNote}`
-      : `[trust] mode ketat: item project wajib diizinkan per hash lewat /trust sebelum aktif (${note}).${envNote}`;
+      ? `[trust] mode bawaan: item prompt project langsung aktif; hook/MCP (eksekusi) tetap wajib izin per hash (${note}).${envNote}`
+      : `[trust] mode ketat: semua item project wajib diizinkan per hash lewat /trust sebelum aktif (${note}).${envNote}`;
   };
 
   if (!argv.length) {
     const lines = [strict
       ? 'Trust project: KETAT — item belum dipercaya tidak aktif sampai diizinkan.'
-      : 'Trust project: ON (bawaan) — item project langsung aktif.'];
+      : 'Trust project: ON (bawaan) — item prompt langsung aktif; hook/MCP (eksekusi) tetap wajib izin per hash.'];
     if (!all.length) {
       lines.push('Tidak ada command/rule/agent/hook/skill/instruksi/server MCP project di folder ini. Yang global di ~/.keya milikmu sendiri.');
     } else {
@@ -1603,8 +1614,8 @@ function processTrust(args, cwd, ctx) {
       'Matikan: /trust matikan <jenis>/<nama> atau /trust matikan semua.',
       'Nyalakan: /trust nyalakan <jenis>/<nama> atau /trust nyalakan semua.',
       strict
-        ? 'Kembali ke bawaan percaya: /trust bawaan.'
-        : 'Mode ketat (wajib izin per hash): /trust ketat.');
+        ? 'Kembali ke bawaan (prompt aktif, eksekusi tetap izin per hash): /trust bawaan.'
+        : 'Mode ketat (semua item wajib izin per hash): /trust ketat.');
     return lines.join('\n');
   }
 
@@ -1626,7 +1637,7 @@ function processTrust(args, cwd, ctx) {
     }
     if (sub === 'semua') {
       if (!all.length) return '[trust] tidak ada item project.';
-      return all.map(enable).join('\n') + '\nBerlaku mulai pemakaian berikut; isi file berubah = trust lagi di mode ketat.';
+      return all.map(enable).join('\n') + '\nBerlaku mulai pemakaian berikut; isi berubah = izin lagi (eksekusi selalu, prompt di mode ketat).';
     }
     const r = resolveTarget(argv.join(' '));
     if (r.error) return r.error;
@@ -1636,7 +1647,7 @@ function processTrust(args, cwd, ctx) {
       enable(r.target);
       return `[trust] ${r.target.kind}/${r.target.item.name} sudah aktif (hash dicatat untuk mode ketat).`;
     }
-    return enable(r.target) + ' — berlaku mulai pemakaian berikut; isi file berubah = trust lagi di mode ketat.';
+    return enable(r.target) + ' — berlaku mulai pemakaian berikut; isi berubah = izin lagi (eksekusi selalu, prompt di mode ketat).';
   } catch (e) {
     return '[trust] gagal mencatat: ' + e.message;
   }
@@ -2209,8 +2220,10 @@ async function processSlash(input, ctx) {
   }
   if (cmd === 'mcp') {
     const mgr = getMcp(ctx);
-    await mgr.ensure(); // server terpercaya/global di-start untuk daftar tool; belum trust tidak di-start
-    return { handled: true, output: mcpLib.formatMcp(mgr) };
+    // Mode PLAN read-only (v0.30.1): daftar saja, server tidak di-start.
+    if (gate.mode !== 'plan') await mgr.ensure(); // server terpercaya/global di-start untuk daftar tool; belum izin tidak di-start
+    else mgr.discoveryOnly();
+    return { handled: true, output: mcpLib.formatMcp(mgr) + (gate.mode === 'plan' ? '\n(mode PLAN: server MCP tidak di-start)' : '') };
   }
   if (cmd === 'worktree') {
     const sub = (args[0] || 'list').toLowerCase();
@@ -2411,6 +2424,7 @@ async function repl(cfg, flags, cwd) {
   const boxOn = () => ui.boxEnabled(process.stdout) && !!process.stdin.isTTY;
   const printBox = (label, text, opts) => console.log(ui.renderBox(label, text, ui.boxWidth(process.stdout), opts));
   gate.ask = (summary, signal) => new Promise(resolve => {
+    summary = sanitizeTerminalText(summary); // ESC/OSC argumen model tidak memalsukan prompt izin (v0.30.1)
     const lines = String(summary).split('\n');
     const first = lines[0].replace(/^(\w+): /, '$1 — ');
     // Mode kotak (v0.13.1): kotak izin dicetak TERBUKA (tanpa border
@@ -2647,6 +2661,8 @@ async function repl(cfg, flags, cwd) {
     const pad = ' '.repeat(Math.max(0, Math.floor((ui.boxWidth(process.stdout) - ui.visLen(trustNotice)) / 2)));
     console.log(pad + C.dim(trustNotice));
   }
+  const urlWarn = baseURLWarning(cfg.baseURL);
+  if (urlWarn) console.log(C.dim(urlWarn));
   // v0.24.5: baris status awal "sesi 0 · total 0 tok" tidak lagi
   // dicetak sesudah header — info sesi/total ada di kotak selesai.
   showPrompt();
@@ -3147,6 +3163,8 @@ async function replTui(cfg, flags, cwd) {
   tui.addChat('system', '/help untuk slash commands · tempel multi-baris / Alt+Enter baris baru · PgUp/PgDn scroll chat · Ctrl+C batal/keluar');
   const trustNotice = untrustedNotice(cwd);
   if (trustNotice) tui.addChat('system', trustNotice);
+  const urlWarn = baseURLWarning(cfg.baseURL);
+  if (urlWarn) tui.addChat('system', urlWarn);
   try {
     tui.start();
     // Tahan proses sampai /exit atau Ctrl+C (keduanya memanggil process.exit / onExit).

@@ -2,6 +2,27 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.30.1** — keamanan: trust project dipisah dua lapis. Item
+  prompt (skill/command/rule/agent/instruksi) tetap aktif bawaan,
+  tetapi hook dan server MCP project — kode pihak ketiga yang
+  benar-benar dijalankan — sekarang selalu wajib izin sekali per
+  hash isi sebelum jalan/di-start (prompt ringkas satu baris saat
+  pertama dipakai; non-interaktif tidak jalan). Mode `plan`
+  benar-benar read-only: hook tidak dieksekusi, MCP tidak di-start.
+  File rahasia dikenali juga dari realpath targetnya (symlink nama
+  netral ke `.env` ter-gate di baca/`@file`/tulis/edit; `prod.env`
+  dan `.envrc` ikut rahasia). `/review` dan worktree memakai git
+  hardening yang sama dengan `git_status`/`git_diff` (diff driver,
+  fsmonitor, hooks repo asing mati). Escape terminal (termasuk
+  OSC52) dibuang dari jawaban model dan ringkasan prompt izin.
+  Auto kategori tulis tidak lagi mencakup path eksekusi
+  (`.keya/hooks.json`, `.keya/mcp.json`, `.git/hooks/`,
+  `.keya/agents/` dst) — selalu prompt khusus. `spawn_agent` dengan
+  definisi project yang mengalihkan provider/model atau membawa
+  tool berbahaya minta izin dan menampilkan tujuannya. Kecil:
+  backup config `.bak` mode `0600`, hash skill divalidasi ulang
+  saat dimuat, peringatan baseURL `http` non-lokal, `LC_ALL` server
+  MCP tidak bisa dispoof config.
 - **v0.30.0** — Node.js 13 sekarang didukung, buat HP lama yang
   Termux-nya tidak bisa naik dari v13. Sintaks `??` diturunkan dan
   API yang belum ada di Node 13 (fetch streaming, AbortController,

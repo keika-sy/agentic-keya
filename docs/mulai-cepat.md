@@ -138,7 +138,7 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | `/rules` | Daftar rules + status aktif |
 | `/agents` | Daftar subagent + status trust |
 | `/hooks` | Daftar hook + status trust |
-| `/trust [matikan\|nyalakan\|ketat\|bawaan\|semua\|<jenis>/<nama>]` | Pengaturan trust project: bawaan langsung aktif; tanpa argumen daftar + status, matikan/nyalakan per item atau semua, `ketat` = wajib izin per hash, `bawaan` = kembali percaya |
+| `/trust [matikan\|nyalakan\|ketat\|bawaan\|semua\|<jenis>/<nama>]` | Pengaturan trust project dua lapis: prompt bawaan aktif, hook/MCP wajib izin per hash; tanpa argumen daftar + status, matikan/nyalakan per item atau semua, `ketat` = semua item wajib izin per hash, `bawaan` = kembali ke dua lapis |
 | `/<nama> [argumen]` | Custom command dari `.keya/commands/<nama>.md` |
 | `/bg <perintah>` | Jalankan perintah bash di background |
 | `/jobs` · `/job <id>` · `/job stop <id>` | Daftar / output / hentikan tugas background |
@@ -192,10 +192,10 @@ Semua state lokal ada di `~/.keya/`:
 | `~/.keya/agents/` | Definisi subagent global (`<nama>.md`) |
 | `.keya/agents/` | Definisi subagent project (menang atas global; bawaan aktif, kelola di `/trust`) |
 | `~/.keya/hooks.json` | Hooks global (SessionStart/PreToolUse/PostToolUse/Stop) |
-| `.keya/hooks.json` | Hooks project (bawaan aktif, kelola di `/trust`) |
+| `.keya/hooks.json` | Hooks project (wajib izin per hash sebelum jalan, kelola di `/trust`) |
 | `~/.keya/trust.json` | Catatan trust per item: hash yang diizinkan (mode ketat) dan item yang dimatikan (mode `0600`) |
 | `~/.keya/mcp.json` | Server MCP global (`{servers:{nama:{command,args,env,timeout}}}`) |
-| `.keya/mcp.json` | Server MCP project (bawaan aktif, kelola di `/trust`) |
+| `.keya/mcp.json` | Server MCP project (wajib izin per hash sebelum di-start, kelola di `/trust`) |
 | `.keya/worktrees/` | Git worktree Keya (`/worktree`, isolasi subagent) |
 | `AGENTS.md` / `KEYA.md` | Instruksi project di root (bawaan dimuat, kelola di `/trust`) |
 | `~/.keya/config.json.bak` | Backup config lama saat migrasi format |
@@ -221,7 +221,7 @@ Contoh `config.json`:
 Kunci opsional: `theme`, `notify` (boolean), `maxSteps` (1–500),
 `stripReasoning` (boolean), `markdown` (boolean), `syntaxHighlight`
 (boolean), `treeDiff` (boolean), `treeDiffLines` (0–100, default 10;
-0 = mini-diff mati), `checkpointAuto` (boolean, default nyala), `trustProject` (boolean, default nyala = item project langsung aktif; `false` = mode ketat wajib `/trust` per hash). Per
+0 = mini-diff mati), `checkpointAuto` (boolean, default nyala), `trustProject` (boolean, default nyala = item prompt project langsung aktif, hook/MCP tetap wajib izin per hash; `false` = mode ketat semua item wajib `/trust` per hash). Per
 provider boleh ada `contextWindow` (angka tokens) dan/atau
 `contextWindows` (peta nama model → angka) untuk persen + peringatan
 di `/context`; tidak diisi = window tidak diketahui. Config lama
@@ -249,7 +249,7 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_WEB_SEARCH=0\|1` | `0` = matikan tool `web_search`/`web_fetch` |
 | `KEYA_NOTIFY=0\|1` | Paksa notifikasi Termux sesi ini |
 | `KEYA_CHECKPOINT_AUTO=0\|1` | `0` = matikan checkpoint otomatis giliran edit besar |
-| `KEYA_TRUST_PROJECT=0\|1` | Bawaan `1`: item project langsung dipercaya/aktif; `0` = mode ketat wajib `/trust` per hash |
+| `KEYA_TRUST_PROJECT=0\|1` | Bawaan `1`: item prompt project langsung aktif (hook/MCP tetap izin per hash); `0` = mode ketat semua item wajib `/trust` per hash |
 | `KEYA_CONTEXT_WINDOW` | Override context window untuk `/context` (angka tokens) |
 | `KEYA_GOAL_TOKEN_BUDGET` | Budget tokens loop `/goal` (default 200000) |
 | `KEYA_IDLE_TIMEOUT_MS` | Timeout diam provider (default 60000) |

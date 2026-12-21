@@ -165,7 +165,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   `~/.keya/mcp.json` (stdio, JSON-RPC) terekspos ke model sebagai tool
   `mcp__<server>__<tool>` dengan skema dari servernya; lewat gate izin
   yang sama seperti tool tulis dan **ditolak di mode plan**. Server
-  project bawaan aktif, bisa dimatikan di `/trust`. Daftar: `/mcp`
+  project wajib izin sekali per hash config sebelum di-start. Daftar: `/mcp`
   (lihat [MCP & worktree](#mcp--worktree)).
 - **Worktree** — `/worktree new <nama>` membuat git worktree di
   `.keya/worktrees/<nama>` (branch `keya/<nama>`); `spawn_agent`
@@ -385,26 +385,30 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
 
 > File di `.keya/` milik project — plus `AGENTS.md`/`KEYA.md` di root
 > project — adalah prompt/kode pihak ketiga: repo asing bisa
-> menyelipkannya. Secara **bawaan mereka langsung dipercaya dan
-> aktif** (pilihan pemilik: awalan startup bersih, pengelolaan di
-> pengaturan). Artinya membuka repo asing di foldernya sama dengan
-> menjalankan instruksi/hook/server MCP-nya — jangan buka repo yang
-> tidak kamu kenal, atau nyalakan mode ketat di bawah.
+> menyelipkannya. Trust-nya dua lapis: item **prompt** (command,
+> rule, agent, skill, instruksi) secara **bawaan langsung aktif**
+> (pilihan pemilik: awalan startup bersih), sedangkan item
+> **eksekusi** (hook, server MCP) **selalu wajib izin sekali per
+> hash isi** sebelum jalan/di-start — prompt ringkas satu baris saat
+> pertama dipakai, non-interaktif tidak menjalankannya. Instruksi
+> repo asing tetap ikut membentuk perilaku model, jadi jangan buka
+> repo yang tidak kamu kenal, atau nyalakan mode ketat di bawah.
 
 - `/trust` tanpa argumen = pengaturan: daftar semua item project
   berkelompok per jenis + statusnya (`aktif` / `dimatikan` /
-  `belum dipercaya` di mode ketat) + cara mengubahnya. Startup tidak
-  menampilkan baris peringatan trust sama sekali di mode bawaan.
+  `belum diizinkan (eksekusi)` / `belum dipercaya` di mode ketat) +
+  cara mengubahnya. Startup hanya menampilkan satu baris ringkas
+  bila ada item eksekusi yang belum diizinkan (atau item apa pun di
+  mode ketat).
 - Matikan per item atau semua: `/trust matikan <jenis>/<nama>`,
   `/trust matikan semua`. Item yang dimatikan tidak aktif di mode
   mana pun sampai `/trust nyalakan <jenis>/<nama>` / `nyalakan semua`.
 - **Mode ketat** (`/trust ketat`, config `trustProject: false`, atau
-  env `KEYA_TRUST_PROJECT=0`) mengembalikan perilaku lama: item
-  project tidak aktif sebelum diizinkan eksplisit per **hash isi
-  file** di `~/.keya/trust.json` (mode `0600`); isi berubah = tanya
-  lagi, startup menampilkan satu baris ringkas, pipa/non-interaktif
-  menolak yang belum dipercaya, hook belum dipercaya tidak jalan,
-  server MCP belum dipercaya tidak di-start. Kembali ke bawaan:
+  env `KEYA_TRUST_PROJECT=0`): item prompt pun tidak aktif sebelum
+  diizinkan eksplisit per **hash isi file** di `~/.keya/trust.json`
+  (mode `0600`); isi berubah = tanya lagi, startup menampilkan satu
+  baris ringkas, pipa/non-interaktif menolak yang belum dipercaya.
+  Hook/MCP wajib izin per hash di mode mana pun. Kembali ke bawaan:
   `/trust bawaan`. Untuk server MCP hash-nya per entri server.
 - Izin per nama tetap bisa: `/trust <nama>`, `/trust commands/<nama>`,
   `/trust rules/<nama>`, `/trust agents/<nama>`, `/trust hooks`,
@@ -459,8 +463,11 @@ jadi konteks induk tetap ramping.
   maks 1**, ditegakkan di daftar tool dan saat eksekusi, allowlist pun
   tidak bisa mengembalikannya). Gate izin + mode sesi **diwarisi**:
   mode `plan` induk = anak read-only, mode `ask` = tool tulis anak
-  tetap minta izin (berlabel `[subagent <nama>]`). Agent project wajib
-  bawaan aktif (dimatikan/belum dipercaya di mode ketat ditolak); global tanpa trust.
+  tetap minta izin (berlabel `[subagent <nama>]`). Agent project
+  bawaan aktif sebagai prompt (dimatikan/belum dipercaya di mode
+  ketat ditolak), tetapi definisi project yang mengalihkan
+  provider/model atau membawa tool berbahaya wajib izin sekali per
+  hash saat spawn, dengan tujuan ditampilkan. Global tanpa trust.
 - **Biaya** — tokens anak masuk `/cost` sebagai baris terpisah berlabel
   `subagent:<nama>`, persisten per sesi seperti baris induk.
 
@@ -504,10 +511,13 @@ keduanya jalan, global dulu lalu project:
   diteruskan ke hook, termasuk lewat environment.
 - **`timeout`** — detik, default 10, maks 60. Perintah jalan via
   `/bin/sh -c` di folder project.
-- **Trust** — `hooks.json` project adalah kode pihak ketiga: tidak
-  jalan secara bawaan (dimatikan/belum dipercaya di mode ketat tidak jalan); global milikmu sendiri
-  langsung jalan. Daftar + status: `/hooks`; `/doctor` juga
-  menampilkan hook/agent terpasang + status trust-nya.
+- **Trust eksekusi** — `hooks.json` project adalah kode pihak
+  ketiga: wajib izin sekali per hash isi sebelum jalan, di mode
+  bawaan maupun ketat (prompt ringkas saat pertama dipakai;
+  non-interaktif dan mode `plan` tidak menjalankannya). Global
+  milikmu sendiri langsung jalan, kecuali di mode `plan`. Daftar +
+  status: `/hooks`; `/doctor` juga menampilkan hook/agent terpasang
+  + status trust-nya.
 
 ## Rewind, branch, goal & review
 
@@ -582,7 +592,7 @@ mode `plan` tetap boleh menjalankan review.
 Keya bisa memakai tool dari server eksternal lewat protokol MCP
 (stdio, JSON-RPC 2.0 newline-delimited). Config project di
 `.keya/mcp.json`, global di `~/.keya/mcp.json` (project menang bila
-nama sama — versi project bawaan aktif, kelola di `/trust`):
+nama sama — versi project wajib izin per hash, kelola di `/trust`):
 
 ```json
 {
@@ -611,9 +621,11 @@ nama sama — versi project bawaan aktif, kelola di `/trust`):
   semua tool MCP** — server eksternal tidak bisa dibuktikan
   read-only, jadi diperlakukan berbahaya secara default — dan
   `run` non-interaktif menolak tanpa `--yolo`.
-- **Trust**: server project adalah perintah pihak ketiga; tidak
-  di-start secara bawaan (dimatikan/belum dipercaya di mode ketat tidak di-start; hash per entri config,
-  config berubah = trust lagi). Global milikmu sendiri, tanpa trust.
+- **Trust eksekusi**: server project adalah perintah pihak ketiga;
+  wajib izin sekali per hash entri config sebelum di-start, di mode
+  bawaan maupun ketat (config berubah = izin lagi; yang dimatikan
+  tidak di-start). Global milikmu sendiri, tanpa trust. Di mode
+  `plan` server tidak di-start sama sekali.
 - **Env anak bersih**: hanya variabel dasar (`PATH`, `HOME`, `LANG`,
   `TERM`, `TMPDIR`, `USER`, `SHELL`) + `env` eksplisit config.
   API key provider tidak pernah bocor ke server MCP.
