@@ -9,7 +9,7 @@
 # Agentic Keya
 
 [![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.30.1-blue?style=flat-square)](package.json)
+[![Versi](https://img.shields.io/badge/versi-0.31.0-blue?style=flat-square)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
 [![CI](https://github.com/keika-sy/agentic-keya/actions/workflows/main.yml/badge.svg)](https://github.com/keika-sy/agentic-keya/actions/workflows/main.yml)
 
@@ -112,7 +112,7 @@ Mode izinnya tiga: `ask` minta izin tiap aksi yang mengubah sesuatu
 Sekali jalan tanpa REPL juga bisa:
 
 ```sh
-keya run "tambah fungsi halo di app.js dan tes" --yolo
+keya --yolo run "tambah fungsi halo di app.js dan tes"
 ```
 
 Hati-hati dengan `--yolo`: semua gate izin dilewati dan shell-nya
@@ -184,7 +184,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.30.1, suite test 461 hijau. Keya dipakai harian di Termux dan
+Versi 0.31.0, suite test 481 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk

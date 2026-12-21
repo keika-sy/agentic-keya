@@ -5,7 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const { StringDecoder } = require('string_decoder');
-const { loadConfig, loadStore, saveStore, persistActiveProvider, persistProviderSelection, publicConfig, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps, resolveContextWindow, applyEnvOverrides } = require('../lib/config');
+const { loadConfig, loadStore, saveStore, persistActiveProvider, persistProviderSelection, publicConfig, providerNameError, KEYA_DIR, SESSIONS_DIR, normalizeMaxSteps, resolveContextWindow, applyEnvOverrides } = require('../lib/config');
+const hasOwn = (obj, key) => !!obj && Object.prototype.hasOwnProperty.call(obj, key);
 const { systemPrompt, runTurn, runDelegatedTurn, spawnSubagent, listModels, fetchModels, splitForCompact, buildCompacted, historyStats, summarizeHistory, LinearRenderer, expandDiffText } = require('../lib/agent');
 const { runBash, toolDefsFor } = require('../lib/tools');
 const { expandAtFiles, userContent, imageMarker } = require('../lib/atfile');
@@ -74,7 +75,7 @@ Opsi:
   --model <nama>              Override model sesi ini
 
 Config: ~/.keya/config.json (format v2: providers + activeProvider; config lama flat dimigrasi otomatis, backup .bak)
-Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BOX=1 (matikan tampilan kotak per giliran, kembali ke label You ❯ / keya ❯) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000) / KEYA_STREAM_TIMEOUT_MS (timeout absolut satu respons streaming provider, default 900000) / KEYA_MAX_STEPS (batas langkah tool per giliran, default 50, maks 500; mentok di REPL ditanya lanjut, berhenti = efek tool terakhir dilaporkan + satu langkah penutup tanpa tool) / KEYA_DIFF=side|stack (paksa diff izin berdampingan kiri-merah kanan-hijau atau bertumpuk; default auto: side bila terminal >= 100 kolom) / KEYA_STRIP_REASONING=0|1 (0 = jangan saring blok <think> yang bocor ke jawaban) / KEYA_MARKDOWN=0|1 (0 = matikan render markdown penuh, kembali tampilan lama; pipa selalu markdown mentah) / KEYA_SYNTAX=0|1 (0 = matikan syntax highlighting blok kode + diff) / KEYA_TREE_DIFF=0|1 (0 = matikan mini-diff isi baris berubah di tree eksekusi; pipa selalu hitungan saja) / KEYA_WEB_SEARCH=0|1 (0 = matikan tool web_search/web_fetch) / KEYA_CHECKPOINT_AUTO=0|1 (0 = matikan checkpoint otomatis giliran edit besar) / KEYA_TRUST_PROJECT=0|1 (bawaan 1: item project langsung dipercaya/aktif; 0 = mode ketat, wajib /trust per hash) / KEYA_CONTEXT_WINDOW (override context window /context, angka tokens) / KEYA_GOAL_TOKEN_BUDGET (budget tokens loop /goal, default 200000). Env boolean hanya menerima persis 0 atau 1 — nilai lain diabaikan
+Env override: KEYA_PROVIDER / KEYA_BASE_URL / KEYA_API_KEY / KEYA_MODEL / KEYA_THEME / KEYA_YOLO=1 / KEYA_SIMPLE=1 / KEYA_DASHBOARD=1 / KEYA_NO_ANIM=1 (matikan animasi startup/spinner) / KEYA_NO_BOX=1 (matikan tampilan kotak per giliran, kembali ke label You ❯ / keya ❯) / KEYA_NO_BAR=1 (matikan status bar/line, kembali ke footer per-giliran) / KEYA_BAR=sticky|line (paksa mode status: sticky = bar nempel bawah layar, line = baris status mengalir; default otomatis — line di Termux, sticky di terminal lain) / KEYA_NOTIFY=0|1 (paksa notifikasi Termux sesi ini) / KEYA_IDLE_TIMEOUT_MS (timeout diam provider, default 60000) / KEYA_STREAM_TIMEOUT_MS (timeout absolut satu respons streaming provider, default 900000) / KEYA_MAX_STEPS (batas langkah tool per giliran, default 50, maks 500; mentok di REPL ditanya lanjut, berhenti = efek tool terakhir dilaporkan + satu langkah penutup tanpa tool) / KEYA_DIFF=side|stack (paksa diff izin berdampingan kiri-merah kanan-hijau atau bertumpuk; default auto: side bila terminal >= 100 kolom) / KEYA_STRIP_REASONING=0|1 (0 = jangan saring blok <think> yang bocor ke jawaban) / KEYA_MARKDOWN=0|1 (0 = matikan render markdown penuh, kembali tampilan lama; pipa selalu markdown mentah) / KEYA_SYNTAX=0|1 (0 = matikan syntax highlighting blok kode + diff) / KEYA_TREE_DIFF=0|1 (0 = matikan mini-diff isi baris berubah di tree eksekusi; pipa selalu hitungan saja) / KEYA_WEB_SEARCH=0|1 (0 = matikan tool web_search/web_fetch) / KEYA_CHECKPOINT_AUTO=0|1 (0 = matikan checkpoint otomatis giliran edit besar) / KEYA_TRUST_PROJECT=0|1 (bawaan 1: item project langsung dipercaya/aktif; 0 = mode ketat, wajib /trust per hash) / KEYA_CONTEXT_WINDOW (override context window /context, angka tokens) / KEYA_GOAL_TOKEN_BUDGET (budget tokens loop /goal, default 200000) / KEYA_RETRY_MAX (retry provider transien 408/425/429/5xx/jaringan, default 3 maks 5, Retry-After dihormati) / KEYA_RETRY_BASE_MS (jeda dasar backoff retry, default 500) / KEYA_ENV_ALLOW (nama env tambahan yang boleh ke proses anak, pisah koma; env berpola rahasia disaring dari bash/job/hook/goal). Env boolean hanya menerima persis 0 atau 1 — nilai lain diabaikan
 REPL default: tampilan simpel linear. Dashboard TUI (MONITORING kiri, EKSEKUSI kanan, CHAT bawah) opt-in via --dashboard / KEYA_DASHBOARD=1. Di dashboard: PgUp/PgDn scroll chat, ↑/↓ riwayat, Ctrl+L redraw.
 Prompt mendukung @file: token @path menyisipkan isi file (maks 32KB) sebagai konteks; @gambar.jpg/png/webp/gif (maks 5MB, di dalam project) melampirkan gambar untuk model vision.
 Riwayat input REPL persisten di ~/.keya/history (panah ↑/↓), Tab melengkapi slash command.
@@ -422,7 +423,7 @@ async function cmdProvider(args) {
     if (interactiveEnabled()) {
       ui.setTheme(store.theme);
       try {
-        await providerMenu({ store, fetchModels, reloadStore: loadStore });
+        await providerMenu({ store, fetchModels, reloadStore: () => loadStore(false) });
       } catch (e) {
         if (e instanceof CancelError) { console.log('Dibatalkan.'); process.exitCode = e.ctrlC ? 130 : 1; return; }
         throw e;
@@ -444,7 +445,7 @@ async function cmdProvider(args) {
         throw e;
       }
     }
-    if (!name || !store.providers[name]) { console.error('✗ Provider tidak ditemukan: ' + (name || '')); process.exitCode = 1; return; }
+    if (!name || !hasOwn(store.providers, name)) { console.error('✗ Provider tidak ditemukan: ' + (name || '')); process.exitCode = 1; return; }
     store.activeProvider = name;
     saveStore(store);
     return console.log('Provider aktif: ' + name);
@@ -477,7 +478,7 @@ async function cmdProvider(args) {
         throw e;
       }
     }
-    if (!name || !store.providers[name]) { console.error('✗ Provider tidak ditemukan: ' + (name || '')); process.exitCode = 1; return; }
+    if (!name || !hasOwn(store.providers, name)) { console.error('✗ Provider tidak ditemukan: ' + (name || '')); process.exitCode = 1; return; }
     if (name === store.activeProvider && !force) { console.error(`✗ Provider "${name}" sedang aktif — pakai --force untuk menghapus.`); process.exitCode = 1; return; }
     delete store.providers[name];
     if (store.activeProvider === name) store.activeProvider = Object.keys(store.providers)[0] || null;
@@ -488,8 +489,10 @@ async function cmdProvider(args) {
     const oldName = args[1];
     const newName = args[2];
     if (!oldName || !newName) { console.error('✗ Pakai: keya provider rename <lama> <baru>'); process.exitCode = 1; return; }
-    if (!store.providers[oldName]) { console.error('✗ Provider tidak ditemukan: ' + oldName); process.exitCode = 1; return; }
-    if (store.providers[newName]) { console.error('✗ Nama provider sudah dipakai: ' + newName); process.exitCode = 1; return; }
+    if (!hasOwn(store.providers, oldName)) { console.error('✗ Provider tidak ditemukan: ' + oldName); process.exitCode = 1; return; }
+    const nameErr = providerNameError(newName);
+    if (nameErr) { console.error('✗ ' + nameErr); process.exitCode = 1; return; }
+    if (hasOwn(store.providers, newName)) { console.error('✗ Nama provider sudah dipakai: ' + newName); process.exitCode = 1; return; }
     const rebuilt = {};
     for (const [k, v] of Object.entries(store.providers)) rebuilt[k === oldName ? newName : k] = v;
     store.providers = rebuilt;
@@ -559,6 +562,8 @@ async function cmdProvider(args) {
       } finally { asker.close(); }
     }
     if (!name || !baseURL || !model) { console.error('✗ name, baseURL, dan model wajib diisi.'); process.exitCode = 1; return; }
+    const addNameErr = providerNameError(name);
+    if (addNameErr) { console.error('✗ ' + addNameErr); process.exitCode = 1; return; }
     const baseURLError = validateBaseURL(baseURL);
     if (baseURLError) { console.error('✗ ' + baseURLError); process.exitCode = 1; return; }
     apiKey = apiKey || '';
@@ -582,7 +587,7 @@ async function cmdSkill(args) {
   const cwd = process.cwd();
   const force = args.includes('--force');
   const positional = args.slice(1).filter(a => a !== '--force');
-  try { ui.setTheme(loadStore().theme); } catch {}
+  try { ui.setTheme(loadStore(false).theme); } catch {}
   if (!sub || sub === 'list') {
     console.log(skillsLib.formatSkillList(skillsLib.discoverSkills({ cwd })));
     if (!sub) console.log('\nSubcommand: keya skill list | show <nama> | add <folder|url-git> [--force] | remove <nama> [--force]');
@@ -608,7 +613,7 @@ async function cmdSkill(args) {
     const { body } = skillsLib.loadSkillBody(skill);
     console.log(`[skill: ${skill.name} (${skill.source})${skill.description ? ' — ' + skill.description : ''}]`);
     let syntax = true;
-    try { syntax = loadStore().syntaxHighlight !== false; } catch {}
+    try { syntax = loadStore(false).syntaxHighlight !== false; } catch {}
     console.log(highlightLib.highlightBlock(body, 'markdown', {
       theme: ui.getTheme(), color: ui.enabled, enabled: syntax,
     }));
@@ -673,16 +678,21 @@ async function cmdSkill(args) {
 
 function parseFlags(argv) {
   const flags = { yolo: process.env.KEYA_YOLO === '1', plan: false, model: null, simple: process.env.KEYA_SIMPLE === '1', dashboard: process.env.KEYA_DASHBOARD === '1' };
-  const rest = [];
-  for (let i = 0; i < argv.length; i++) {
+  // Flag hanya sebelum perintah/prompt (temuan 12): parsing berhenti
+  // di token non-flag pertama ("run", "config", ...). Sesudah itu
+  // semuanya utuh milik perintah/prompt — `keya run halo --yolo`
+  // adalah prompt "halo --yolo", bukan mode yolo. Flag sah:
+  // keya --yolo --model x run "..." / keya --plan (REPL).
+  let i = 0;
+  for (; i < argv.length; i++) {
     if (argv[i] === '--yolo') flags.yolo = true;
     else if (argv[i] === '--plan') flags.plan = true;
     else if (argv[i] === '--dashboard') flags.dashboard = true;
     else if (argv[i] === '--simple') flags.simple = true;
     else if (argv[i] === '--model') flags.model = argv[++i];
-    else rest.push(argv[i]);
+    else break;
   }
-  return { flags, rest };
+  return { flags, rest: argv.slice(i) };
 }
 
 // File pribadi sesi/history (temuan 25): folder 0700, file 0600, tulis
@@ -775,14 +785,22 @@ function listSessions() {
   for (const f of files.slice(0, 15)) {
     const full = path.join(SESSIONS_DIR, f);
     let parsed = null;
-    try { parsed = sessionsLib.parseSessionData(JSON.parse(fs.readFileSync(full, 'utf8'))); } catch { continue; }
-    if (!parsed) continue;
+    try { parsed = sessionsLib.parseSessionData(JSON.parse(fs.readFileSync(full, 'utf8'))); } catch {}
+    if (!parsed) {
+      // Sesi rusak ditandai di picker, tidak meruntuhkan daftar (temuan 38).
+      out.push({
+        file: f, path: full, count: 0, broken: true,
+        snippet: '(sesi rusak — tidak bisa dimuat)',
+        date: f.replace(/\.json$/, '').replace('T', ' ').slice(0, 19),
+      });
+      continue;
+    }
     const msgs = parsed.messages;
-    const firstUser = msgs.find(m => m.role === 'user' && typeof m.content === 'string');
+    const firstUser = msgs.find(m => m && m.role === 'user' && typeof m.content === 'string');
     out.push({
       file: f,
       path: full,
-      count: msgs.filter(m => m.role !== 'system').length,
+      count: msgs.filter(m => m && m.role !== 'system').length,
       snippet: (parsed.branch ? `[branch ${parsed.branch.name}] ` : '') +
         (firstUser ? firstUser.content.replace(/\s+/g, ' ').slice(0, 50) : '(tanpa pesan user)'),
       date: f.replace(/\.json$/, '').replace('T', ' ').slice(0, 19),
@@ -849,12 +867,12 @@ function makeCompleter(ctx) {
     const partial = line.slice(sp + 1);
     let pool = [];
     try {
-      if (cmd === '/provider') pool = Object.keys(loadStore().providers);
+      if (cmd === '/provider') pool = Object.keys(loadStore(false).providers);
       else if (cmd === '/model') {
         // Lintas provider: nama model semua provider + bentuk
         // provider/model, dari cache config saja (tidak menembak jaringan).
         pool = [];
-        for (const [pname, p] of Object.entries(loadStore().providers)) {
+        for (const [pname, p] of Object.entries(loadStore(false).providers)) {
           const models = [...new Set([...(Array.isArray(p.models) ? p.models : []), p.model].filter(Boolean).map(String))];
           for (const m of models) pool.push(m, `${pname}/${m}`);
         }
@@ -875,12 +893,13 @@ function makeCompleter(ctx) {
 
 // Status notifikasi efektif sesi ini (env > config > deteksi Termux).
 function notifyOn() {
-  try { return notifyEnabled(loadStore().notify); } catch { return false; }
+  try { return notifyEnabled(loadStore(false).notify); } catch { return false; }
 }
 
 // Muat satu item sesi jadi sesi aktif ctx. Sesi yang dimuat lanjut
 // tersimpan ke file yang sama (ctx.sessionFile diarahkan ke file itu).
 function doResumeSession(ctx, item) {
+  if (item && item.broken) return '[resume] file sesi rusak, tidak bisa dimuat: ' + item.file + ' — sesi lain tetap bisa dipilih.';
   let parsed;
   try { parsed = sessionsLib.parseSessionData(JSON.parse(fs.readFileSync(item.path, 'utf8'))); }
   catch (e) { return '[resume] gagal membaca sesi: ' + e.message; }
@@ -1004,19 +1023,29 @@ async function cmdRun(prompt, cfg, flags, cwd) {
   const messages = [{ role: 'system', content: buildSystemPrompt(cwd, cfg, null) }, { role: 'user', content: userContent(text, images) }];
   const jobs = new JobManager({ onDone: (j) => console.error(`[bg #${j.id} ${j.status}] ${j.command}`) });
   const ctrl = new AbortController();
-  process.on('SIGINT', () => ctrl.abort());
+  // Ctrl+C pertama membatalkan giliran; kedua memaksa keluar 130
+  // (temuan 32) — giliran yang macet di hook/MCP/bash tidak bisa
+  // menahan proses selamanya.
+  process.on('SIGINT', () => {
+    if (ctrl.signal.aborted) {
+      try { jobs.killAllSync(); } catch {}
+      console.error('\n[dipaksa keluar]');
+      process.exit(130);
+    }
+    ctrl.abort();
+  });
   const sessionStats = costLib.newCostStats();
   try {
     const mcp = mcpLib.createMcpManager({ cwd, version: VERSION });
     process.once('exit', () => { try { mcp.closeAllSync(); } catch {} });
-    const sessionOpts = { cwd, gate, signal: ctrl.signal, jobs, ruleInjected: new Set(), sessionStats, sessionId: randomUUID(), hookState: {}, mcp };
+    const sessionOpts = { cwd, gate, signal: ctrl.signal, jobs, ruleInjected: new Set(), sessionStats, sessionId: randomUUID(), hookState: {}, mcp, onBeforeCompact: (msgs) => archiveSession(msgs) };
     if (commandMeta && commandMeta.agent) {
       await runDelegatedTurn(cfg, messages, { ...sessionOpts, agentName: commandMeta.agent, task: text, model: commandMeta.model });
     } else {
       await runTurn(cfg, messages, sessionOpts);
     }
   } catch (e) {
-    if (e.name === 'AbortError') console.error('\n[dibatalkan]');
+    if (e.name === 'AbortError') { console.error('\n[dibatalkan]'); process.exitCode = 130; }
     else { console.error('✗ ' + e.message); process.exitCode = 1; }
   } finally {
     // Sesi + cost tetap disimpan saat abort/error (temuan 37): giliran
@@ -1033,7 +1062,7 @@ async function cmdRun(prompt, cfg, flags, cwd) {
 // berlaku sesi ini saja (pola sama seperti applyModel/switchProvider).
 function persistSetting(key, value) {
   try {
-    const store = loadStore();
+    const store = loadStore(false);
     store[key] = value;
     saveStore(store);
     return 'tersimpan di config';
@@ -1060,8 +1089,8 @@ function applyTheme(name, ctx) {
 // provider aktif sekalian, ditulis satu saveStore. Gagal menulis =
 // peringatan jujur, pilihan tetap berlaku sesi ini, tidak crash.
 function applyModelSelection(ctx, provider, name) {
-  const store = loadStore();
-  const p = store.providers[provider];
+  const store = loadStore(false);
+  const p = hasOwn(store.providers, provider) ? store.providers[provider] : null;
   if (!p) return { saved: false, note: `provider "${provider}" tidak ada di config`, output: `Provider tidak ditemukan: ${provider}` };
   const r = persistProviderSelection(provider, name);
   const { cfg } = ctx;
@@ -1088,8 +1117,8 @@ function applyModel(ctx, name) {
 }
 
 function switchProvider(ctx, name) {
-  const store = loadStore();
-  const p = store.providers[name];
+  const store = loadStore(false);
+  const p = hasOwn(store.providers, name) ? store.providers[name] : null;
   if (!p) return null;
   const r = persistActiveProvider(name);
   const { cfg } = ctx;
@@ -1118,7 +1147,7 @@ function switchProvider(ctx, name) {
 // tampil, plus opsi ambil daftar (refresh per provider di picker).
 // overrides: hasil refresh sesi ini { namaProvider: [model...] }.
 function providerCatalog(ctx, overrides = {}) {
-  const store = loadStore();
+  const store = loadStore(false);
   const names = Object.keys(store.providers);
   names.sort((a, b) => (a === ctx.cfg.provider ? -1 : b === ctx.cfg.provider ? 1 : 0));
   return names.map((name) => {
@@ -1173,16 +1202,16 @@ function modelPickerText(catalog, activeProvider, activeModel, limit = 20) {
 function saveProviderModels(name, models) {
   if (!name || !Array.isArray(models)) return;
   try {
-    const store = loadStore();
-    if (store.providers[name]) { store.providers[name].models = models; saveStore(store); }
+    const store = loadStore(false);
+    if (hasOwn(store.providers, name)) { store.providers[name].models = models; saveStore(store); }
   } catch {}
 }
 
 // Ambil daftar segar SATU provider (refresh picker). Provider aktif
 // memakai cfg efektif (env override ikut); provider lain dari store.
 async function refreshProviderModels(ctx, name) {
-  const store = loadStore();
-  const prov = store.providers[name];
+  const store = loadStore(false);
+  const prov = hasOwn(store.providers, name) ? store.providers[name] : null;
   if (!prov) throw new Error(`provider "${name}" tidak ada di config`);
   const target = name === ctx.cfg.provider
     ? { baseURL: ctx.cfg.baseURL, apiKey: ctx.cfg.apiKey }
@@ -1337,7 +1366,7 @@ async function chooseModelInteractive(ctx, pick, { onRefresh = null } = {}) {
 }
 
 async function chooseProviderInteractive(ctx, pick) {
-  const store = loadStore();
+  const store = loadStore(false);
   const names = Object.keys(store.providers);
   if (!names.length) return { output: '(belum ada provider — keya provider add)' };
   const items = names.map(n => ({
@@ -1671,7 +1700,7 @@ async function executeGoal(ctx, spec, io) {
         io.log(`[goal] check "${spec.check}" butuh izin bash — di mode non-interaktif jalankan dengan --yolo. Goal tidak dijalankan.`);
         return;
       }
-      const ans = await gate.ask(`bash (goal check, dijalankan tiap iterasi): ${spec.check}\n— [a] auto untuk kategori: bash`);
+      const ans = await gate.ask(`bash (goal check, dijalankan tiap iterasi): ${spec.check}\n— [a] auto untuk kategori: bash`, io.getSignal ? io.getSignal() : null);
       if (ans === 'a') enableAutoBash(gate);
       else if (ans !== 'y') { io.log('[goal dibatalkan — check tidak diizinkan]'); return; }
     }
@@ -1730,6 +1759,7 @@ async function executeReview(ctx, spec, io) {
       costLabelOverride: 'review',
       systemOverride: 'Kamu reviewer kode read-only. Kamu tidak melihat percakapan utama dan tidak boleh mengubah file apa pun. Laporkan temuan bernomor dengan tingkat keparahan [TINGGI]/[SEDANG]/[RENDAH] dalam Bahasa Indonesia, urut dari paling parah; bila tidak ada temuan katakan eksplisit.',
       sessionStats: ctx.sessionStats, sessionId: ctx.sessionId, hookState: ctx.hookState,
+      onBeforeCompact: (msgs) => archiveSession(msgs),
       jobs: ctx.jobs, mcp: getMcp(ctx), // allowlist read-only menyaring tool MCP keluar
     });
     const text = `[review · ${target.label}]\n${result.final}`;
@@ -1804,10 +1834,10 @@ async function processSlash(input, ctx) {
   }
   if (cmd === 'provider') {
     if (!args[0]) {
-      const names = Object.keys(loadStore().providers);
+      const names = Object.keys(loadStore(false).providers);
       if (!names.length) return { handled: true, output: '(belum ada provider — keya provider add)' };
       ctx.picker = { type: 'provider', items: names };
-      const store = loadStore();
+      const store = loadStore(false);
       const lines = ['Pilih provider — ketik nomor, nama langsung, atau q untuk batal:'];
       names.forEach((n, i) => lines.push(`  ${i + 1}. ${n === cfg.provider ? '• ' : ''}${n} — ${store.providers[n].model}${n === cfg.provider ? ' · aktif' : ''}`));
       return { handled: true, output: lines.join('\n') };
@@ -1968,7 +1998,7 @@ async function processSlash(input, ctx) {
     // akan ditimpa/dihapus/dibuat ulang. Yolo/pipa tetap jalan, tapi
     // daftar + snapshot pengaman tetap tampil di output.
     if (plan.changes.length && gate.mode === 'ask' && gate.interactive && gate.ask) {
-      const ans = await gate.ask(rollbackAskText(plan));
+      const ans = await gate.ask(rollbackAskText(plan), ctx.slashSignal || null);
       if (ans !== 'y' && ans !== 'a') return { handled: true, output: '[rollback dibatalkan — tidak ada file diubah]' };
     }
     const r = checkpointLib.rollbackCheckpoint(cwd, plan.manifest.id);
@@ -1984,7 +2014,7 @@ async function processSlash(input, ctx) {
     if (!ctx.jobs) return { handled: true, output: '[bg] tugas background tidak tersedia di mode ini.' };
     if (gate.mode === 'ask' && !autoBash(gate)) {
       if (!gate.interactive || !gate.ask) return { handled: true, output: '[bg] butuh izin — di mode non-interaktif jalankan dengan --yolo.' };
-      const ans = await gate.ask('bash (background, batas waktu 60 menit, jalan di belakang sampai selesai/timeout/keya keluar): ' + command + '\n— [a] auto untuk kategori: bash');
+      const ans = await gate.ask('bash (background, batas waktu 60 menit, jalan di belakang sampai selesai/timeout/keya keluar): ' + command + '\n— [a] auto untuk kategori: bash', ctx.slashSignal || null);
       if (ans === 'a') enableAutoBash(gate);
       else if (ans !== 'y') return { handled: true, output: '[bg dibatalkan]' };
     }
@@ -2093,7 +2123,7 @@ async function processSlash(input, ctx) {
     return { handled: true, output: `[compact] ${before.count} pesan (~${ui.fmtId(before.tokens)} tokens) → ${after.count} pesan (~${ui.fmtId(after.tokens)} tokens)\n[compact] backup riwayat penuh: ${backup}` };
   }
   if (cmd === 'notify') {
-    const store = loadStore();
+    const store = loadStore(false);
     const arg = (args[0] || '').toLowerCase();
     if (arg === 'on' || arg === 'off') {
       return { handled: true, output: `[notify ${arg}] notifikasi ${arg === 'on' ? 'aktif' : 'mati'} — ${persistSetting('notify', arg === 'on')}` + (envBoolSet('KEYA_NOTIFY') ? ' (catatan: env KEYA_NOTIFY sesi ini tetap menang)' : '') };
@@ -2524,6 +2554,15 @@ async function repl(cfg, flags, cwd) {
   let bar = null; // StatusBar (sticky) / LineStatus (Termux) — dibuat setelah animasi startup
   const stopBar = () => { if (bar) { try { bar.stop(); } catch {} } };
   process.on('SIGINT', async () => {
+    // Ctrl+C kedua saat pembatalan pertama belum selesai (atau saat
+    // keluar sedang menunggu job) memaksa keluar 130 (temuan 32).
+    if ((ctrl && ctrl.signal.aborted) || (slashCtrl && slashCtrl.signal.aborted) || exiting) {
+      try { if (ctx.jobs) ctx.jobs.killAllSync(); } catch {}
+      try { if (ctx.mcp) ctx.mcp.closeAllSync(); } catch {}
+      stopBar(); pasteMode(false);
+      console.log('\n[dipaksa keluar]');
+      process.exit(130);
+    }
     // Ctrl+C membatalkan yang sedang jalan DAN membuang antrean baris
     // di belakangnya (temuan 36) — baris yang diketik sebelum Ctrl+C
     // tidak boleh jalan sendiri sesudahnya.
@@ -2877,7 +2916,7 @@ async function repl(cfg, flags, cwd) {
             turnActive = true;
             muteInput();
             try {
-              await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx) });
+              await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), onBeforeCompact: (msgs) => archiveSession(msgs), mcp: getMcp(ctx) });
             } finally { try { saveCtxSession(ctx, messages); } catch {} activeRenderer = null; turnActive = false; }
             for (let i = messages.length - 1; i >= 0; i--) {
               if (messages[i].role === 'assistant' && messages[i].content) return messages[i].content;
@@ -2939,9 +2978,9 @@ async function repl(cfg, flags, cwd) {
     muteInput(); // echo ketikan di tengah giliran ditahan (item 4)
     try {
       if (meta && meta.agent) {
-        await runDelegatedTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, jobs: ctx.jobs, sessionId: ctx.sessionId, hookState: ctx.hookState, agentName: meta.agent, task: text, model: meta.model, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx) });
+        await runDelegatedTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, jobs: ctx.jobs, sessionId: ctx.sessionId, hookState: ctx.hookState, agentName: meta.agent, task: text, model: meta.model, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), onBeforeCompact: (msgs) => archiveSession(msgs), mcp: getMcp(ctx) });
       } else {
-        await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx) });
+        await runTurn(cfg, messages, { cwd, gate, signal: ctrl.signal, sessionStats: ctx.sessionStats, renderer, askContinue, readCache: ctx.readCache, skillCache: ctx.skillCache, jobs: ctx.jobs, ruleInjected: ctx.ruleInjected, sessionId: ctx.sessionId, hookState: ctx.hookState, onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), onBeforeCompact: (msgs) => archiveSession(msgs), mcp: getMcp(ctx) });
       }
       if (notifyOn()) notify('Keya', 'Selesai menjawab');
     } catch (e) {
@@ -3018,6 +3057,11 @@ async function replTui(cfg, flags, cwd) {
     diffStore: ctx,
     getMode: () => gate.mode,
     onCtrlC: async () => {
+      if ((ctrl && ctrl.signal.aborted) || exited) {
+        try { if (ctx.jobs) ctx.jobs.killAllSync(); } catch {}
+        try { if (ctx.mcp) ctx.mcp.closeAllSync(); } catch {}
+        tui.stop(); process.exit(130);
+      }
       if (ctrl) {
         const dropped = tui.lineQueue.length;
         tui.lineQueue.length = 0; // antrean dibuang, tidak jalan sesudah batal (36)
@@ -3076,7 +3120,7 @@ async function replTui(cfg, flags, cwd) {
                     cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
                     readCache: ctx.readCache, skillCache: ctx.skillCache, ruleInjected: ctx.ruleInjected,
                     sessionId: ctx.sessionId, hookState: ctx.hookState, jobs: ctx.jobs,
-                    onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx),
+                    onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), onBeforeCompact: (msgs) => archiveSession(msgs), mcp: getMcp(ctx),
                   });
                 } finally { try { saveCtxSession(ctx, messages); } catch {} tui.setStatus('idle'); }
                 for (let i = messages.length - 1; i >= 0; i--) {
@@ -3118,7 +3162,7 @@ async function replTui(cfg, flags, cwd) {
             cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
             jobs: ctx.jobs, sessionId: ctx.sessionId, hookState: ctx.hookState,
             agentName: meta.agent, task: text, model: meta.model,
-            onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx),
+            onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), onBeforeCompact: (msgs) => archiveSession(msgs), mcp: getMcp(ctx),
           });
         } else await runTurn(cfg, messages, {
           cwd, gate, signal: ctrl.signal, renderer: tui, sessionStats: ctx.sessionStats,
@@ -3128,7 +3172,7 @@ async function replTui(cfg, flags, cwd) {
           sessionId: ctx.sessionId,
           hookState: ctx.hookState,
           jobs: ctx.jobs,
-          onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), mcp: getMcp(ctx),
+          onCheckpoint: (m) => markCheckpoint(ctx, messages, m.id), onBeforeCompact: (msgs) => archiveSession(msgs), mcp: getMcp(ctx),
           askContinue: async ({ limit }) => {
             tui.addChat('system', `Batas ${limit} langkah tercapai. Lanjut ${limit} langkah lagi? [y] lanjut · [n] berhenti + ringkasan penutup`);
             const raw = await tui.waitPermission(`Batas ${limit} langkah tercapai — lanjut ${limit} lagi?`);

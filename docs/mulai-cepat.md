@@ -73,7 +73,7 @@ You ❯ audit script ini, jangan ubah apa-apa, aku cuma mau review
 Sekali jalan tanpa REPL (cocok untuk scripting):
 
 ```sh
-keya run "tambah fungsi halo di app.js dan tes" --yolo
+keya --yolo run "tambah fungsi halo di app.js dan tes"
 ```
 
 
@@ -85,7 +85,7 @@ keya run "tambah fungsi halo di app.js dan tes" --yolo
 | Perintah | Fungsi |
 |---|---|
 | `keya` | REPL interaktif (tampilan simpel) |
-| `keya run "<prompt>"` | Sekali jalan, non-interaktif (write/bash butuh `--yolo`) |
+| `keya run "<prompt>"` | Sekali jalan, non-interaktif (write/bash butuh `--yolo`); flag global (`--yolo`, `--plan`, `--model`, …) hanya dibaca sebelum perintah — sesudah `run` semuanya bagian prompt, utuh |
 | `keya provider` | Menu interaktif provider (non-TTY: daftar + bantuan) |
 | `keya provider list` | Daftar provider (nama, model, yang aktif) |
 | `keya provider add` | Wizard tambah provider (`--name --base-url --api-key --model` untuk non-interaktif) |
@@ -225,7 +225,10 @@ Kunci opsional: `theme`, `notify` (boolean), `maxSteps` (1–500),
 provider boleh ada `contextWindow` (angka tokens) dan/atau
 `contextWindows` (peta nama model → angka) untuk persen + peringatan
 di `/context`; tidak diisi = window tidak diketahui. Config lama
-tanpa field-field ini tetap valid apa adanya. Config format lama
+tanpa field-field ini tetap valid apa adanya. Konteks yang mendekati
+batas (≥85% window yang diketahui) atau ditolak provider karena
+penuh diringkas otomatis sekali per giliran lalu giliran dilanjut
+(ada catatan + backup sesi); matikan dengan `"autoCompact": false`. Config format lama
 (flat) dimigrasi otomatis dengan backup `.bak`; config rusak menghentikan
 proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 
@@ -254,10 +257,22 @@ proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_GOAL_TOKEN_BUDGET` | Budget tokens loop `/goal` (default 200000) |
 | `KEYA_IDLE_TIMEOUT_MS` | Timeout diam provider (default 60000) |
 | `KEYA_STREAM_TIMEOUT_MS` | Timeout absolut satu respons streaming provider (default 900000) |
+| `KEYA_RETRY_MAX` | Retry otomatis kegagalan provider transien 408/425/429/5xx/jaringan (default 3, maks 5; `Retry-After` dihormati; 4xx permanen tidak di-retry) |
+| `KEYA_RETRY_BASE_MS` | Jeda dasar backoff retry provider (default 500 ms) |
+| `KEYA_ENV_ALLOW` | Nama env tambahan yang boleh diteruskan ke proses anak (bash/job/hook/goal), pisah koma — lihat catatan env rahasia di bawah |
 
 Env boolean (`KEYA_YOLO`, `KEYA_DASHBOARD`, `KEYA_SIMPLE`,
 `KEYA_NO_ANIM`, `KEYA_NO_BOX`, `KEYA_NO_BAR`, dan yang bertanda
 `0|1` di atas) hanya menerima persis `1` (aktif) atau `0`
 (mati/balik ke config) — nilai lain diabaikan.
+
+Proses anak (tool `bash`, job background, hook, cek `/goal`, git)
+tidak lagi menerima environment utuh: variabel berpola rahasia
+(`*KEY*`, `*SECRET*`, `*TOKEN*`, `*PASSWORD*`, `*AUTH*`,
+`*SESSION*`, URL database, dsb) disaring, yang perlu kerja
+(`PATH`, `HOME`, `PWD`, `SSH_AUTH_SOCK`, locale, proxy) tetap
+lewat. Kalau script-mu memang butuh satu variabel tertentu,
+izinkan eksplisit: `KEYA_ENV_ALLOW="NAMA1,NAMA2"`. Server MCP
+tetap allowlist ketat + `env` eksplisit dari config-nya sendiri.
 
 

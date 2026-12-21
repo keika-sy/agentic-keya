@@ -2,6 +2,28 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.31.0** — ketahanan giliran. Provider transien (408/425/429/
+  5xx/jaringan) di-retry terbatas dengan backoff + `Retry-After`
+  (`KEYA_RETRY_MAX`/`KEYA_RETRY_BASE_MS`), 4xx permanen tidak;
+  konteks mendekati batas (≥85%) atau ditolak karena penuh
+  diringkas otomatis sekali per giliran lalu dilanjut
+  (`"autoCompact": false` mematikan). Ctrl+C menembus MCP, hook,
+  cek `/goal`, body `web_fetch`/`web_search`, dan bash foreground
+  (SIGTERM grup proses lalu SIGKILL); Ctrl+C kedua memaksa keluar
+  dan `keya run` yang dibatalkan exit 130. Flag global hanya dibaca
+  sebelum perintah — `keya run halo --yolo` prompt-nya utuh, pakai
+  `keya --yolo run "..."`. Environment proses anak (bash/job/hook/
+  goal/git) disaring dari pola rahasia (`KEYA_ENV_ALLOW` untuk
+  pengecualian eksplisit). Argumen tool null/bukan objek dan index
+  tool_call `__proto__` tidak lagi meruntuhkan giliran/riwayat;
+  baris SSE terakhir tanpa newline terbaca dan respons non-SSE
+  dilaporkan jelas. Tool MCP tidak menumpuk antar giliran, `ensure`
+  MCP tidak balapan, sesi rusak ditandai di picker, provider
+  bernama `__proto__`/`constructor`/`prototype` ditolak jelas,
+  config rusak tengah sesi tidak exit mendadak, snapshot
+  undo/checkpoint membedakan ENOENT dari error baca lain, dan shim
+  fetch Node 13 tidak meneruskan `Authorization`/`Cookie` lintas
+  origin saat redirect.
 - **v0.30.1** — keamanan: trust project dipisah dua lapis. Item
   prompt (skill/command/rule/agent/instruksi) tetap aktif bawaan,
   tetapi hook dan server MCP project — kode pihak ketiga yang

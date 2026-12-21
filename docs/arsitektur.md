@@ -59,6 +59,7 @@ lib/cost.js            Rincian tokens sesi per model+provider (/cost, sidecar .c
 lib/doctor.js          Cek kesehatan read-only (/doctor, keya doctor)
 lib/jobs.js            Tugas background /bg (grup proses, /jobs, batas 60 menit)
 lib/redact.js          Redaksi userinfo kredensial di URL (doctor/error)
+lib/env.js             Env proses anak tersaring pola rahasia (bash/job/hook/goal/git)
 lib/web.js             web_search/web_fetch (anti-SSRF, redirect tervalidasi)
 lib/context.js         Estimasi konteks per kategori (/context)
 lib/frontmatter.js     Parser frontmatter sederhana (commands + rules + agents)
