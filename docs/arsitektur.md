@@ -9,25 +9,29 @@ flowchart LR
     U["Pengguna<br/>(terminal / Termux)"] --> R["REPL / dashboard<br/>bin/keya.js"]
     R --> A["Agent loop<br/>lib/agent.js"]
     A <--> P["Provider<br/>endpoint OpenAI-compatible"]
-    A --> G{"Gate izin<br/>ask / plan / yolo"}
+    A --> G{"Gate izin tool<br/>ask / plan / yolo"}
     G --> T["Tools<br/>file · bash · git · web"]
-    G --> S["Skills · commands · rules"]
-    G --> SA["Subagent · hooks"]
-    G --> M["Server MCP<br/>(stdio)"]
     T --> FS["Folder project<br/>(terkunci guardPath)"]
-    S -.-> TR["Trust project dua lapis<br/>lib/trust.js"]
-    SA -.-> TR
-    M -.-> TR
+    S["Item prompt project<br/>skills · commands · rules · subagent"] -.->|"bawaan langsung aktif<br/>(mode ketat: izin per hash)"| A
+    A --> SA["Hooks"]
+    A --> M["Server MCP<br/>(stdio)"]
+    TR{"Izin trust eksekusi<br/>per hash isi<br/>lib/trust.js"} -->|"wajib sebelum jalan/di-start"| SA
+    TR -->|"wajib sebelum jalan/di-start"| M
     A --> SES["Sesi + cost<br/>~/.keya/"]
 ```
 
 Satu giliran mengalir kiri ke kanan: prompt masuk lewat REPL,
-agent loop bertukar stream dengan provider, dan setiap aksi yang
-mengubah sesuatu melewati gate izin dulu. Item prompt project pihak ketiga (skills, commands, rules,
-subagent) bawaan langsung aktif; hook dan konfigurasi MCP (eksekusi)
-wajib izin per hash; mode ketat mewajibkan izin per hash untuk semua.
+agent loop bertukar stream dengan provider, dan setiap aksi tool
+yang mengubah sesuatu melewati gate izin dulu. Gate itu tidak
+melindungi pemuatan ekstensi project: item prompt pihak ketiga
+(skills, commands, rules, subagent, instruksi) secara bawaan
+langsung aktif dan masuk konteks tanpa gate, sedangkan hook dan
+server MCP project adalah eksekusi pihak ketiga yang jalurnya
+terpisah — wajib izin trust per hash isi sebelum jalan/di-start,
+di mode apa pun. Mode ketat mewajibkan izin per hash juga untuk
+item prompt.
 
-## Arsitektur
+## Struktur kode
 
 ```text
 bin/keya.js            CLI + REPL + slash command + picker + subcommand provider
@@ -57,7 +61,7 @@ lib/worktree.js        Git worktree .keya/worktrees + branch keya/<nama>
 lib/trust.js           Trust project dua lapis (prompt bawaan aktif, eksekusi izin per hash) + instruksi AGENTS.md/KEYA.md
 lib/checkpoint.js      Snapshot checkpoint ~/.keya/checkpoints + rollback + retensi
 lib/cost.js            Rincian tokens sesi per model+provider (/cost, sidecar .cost)
-lib/doctor.js          Cek kesehatan read-only (/doctor, keya doctor)
+lib/doctor.js          Cek kesehatan (/doctor, keya doctor; tidak mengubah file, menghubungi provider)
 lib/jobs.js            Tugas background /bg (grup proses, /jobs, batas 60 menit)
 lib/redact.js          Redaksi userinfo kredensial di URL (doctor/error)
 lib/env.js             Env proses anak tersaring pola rahasia (bash/job/hook/goal/git)
@@ -71,7 +75,10 @@ lib/undo.js            Stack undo/revert per folder project
 lib/atfile.js          Ekspansi lampiran @file
 lib/clipboard.js       Clipboard (termux / pbcopy / xclip / xsel)
 lib/notify.js          Notifikasi Termux (fire-and-forget)
-install.sh             Installer Termux
+install.sh             Installer Termux + Linux (cek Node >= 13)
+scripts/pack-readme.js Tukar README GitHub <-> README npm saat npm pack
+scripts/test-node13.js Runner suite penuh di Node 13 (shim node:test)
+scripts/lint.js        Lint ringan zero-deps (npm run lint)
 test/                  Suite node:test (builtin, tetap zero deps)
 ```
 

@@ -37,9 +37,10 @@
   "scripts": {
     "start": "node bin/keya.js",
     "test": "node --test test/*.test.js",
+    "lint": "node scripts/lint.js",
     "prepack": "node scripts/pack-readme.js swap",
     "postpack": "node scripts/pack-readme.js restore"
   },
   "type": "commonjs",
-  "version": "0.31.1"
+  "version": "0.31.2"
 }

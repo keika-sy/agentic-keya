@@ -2,15 +2,15 @@
 
 Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 
-## Fitur
+## Ringkasan
 
 | Kemampuan | Ringkasnya |
 |---|---|
 | **Agent penuh** | Baca/tulis/edit file, `bash`, git, search internet, gambar vision — path terkunci ke project |
 | **Bisa diperluas** | [Skills](#skills), [custom commands & rules](#custom-commands--rules), [subagent & hooks](#subagent--hooks), [server MCP](#mcp--worktree) |
-| **Sesi yang bisa dimundurkan** | [Checkpoint + rollback](#fitur), `/rewind`, `/branch`, `/undo`, `/goal`, `/review` |
+| **Sesi yang bisa dimundurkan** | [Checkpoint + rollback](#ringkasan), `/rewind`, `/branch`, `/undo`, `/goal`, `/review` |
 | **Provider bebas** | Endpoint OpenAI-compatible apa pun, menu + wizard interaktif, ganti model di tengah sesi |
-| **Jujur soal biaya & konteks** | `/cost` per model+provider, `/context` per kategori, `/doctor` cek kesehatan |
+| **Jujur soal biaya & konteks** | `/cost` per model+provider, `/context` per kategori, `/doctor` cek kesehatan config/provider/skills/agent/hook/MCP/Node/git/folder project |
 
 ### Tampilan
 
@@ -196,12 +196,16 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 
 ### Sesi
 
-- **`/doctor`** (juga `keya doctor`) — cek kesehatan read-only: config
-  terbaca/valid, provider aktif ada, baseURL valid, provider bisa
-  dihubungi + jumlah model, model aktif ada di daftar, apiKey terisi
-  (tidak pernah dicetak), folder skills + jumlahnya, versi Node, folder
-  project bisa ditulis, git tersedia. Offline tampil sebagai peringatan
-  jujur, bukan vonis rusak.
+- **`/doctor`** (juga `keya doctor`) — cek kesehatan
+  config/provider/skills/agent/hook/MCP/Node/git/folder project:
+  config terbaca/valid, provider aktif ada, baseURL valid, provider
+  bisa dihubungi + jumlah model, model aktif ada di daftar, apiKey
+  terisi (tidak pernah dicetak), skills/agent/hook/server MCP
+  terpasang + status trust-nya, versi Node, folder project bisa
+  ditulis, git tersedia. Doctor tidak mengubah file/config apa pun
+  dan tidak men-start server MCP, tapi ia menghubungi provider
+  (`GET /models`) dan menjalankan `git --version`. Offline tampil
+  sebagai peringatan jujur, bukan vonis rusak.
 - **`/cost`** — rincian tokens sesi per model+provider (request, masuk,
   keluar, total); usage asli provider bila ada, perkiraan ditandai bila
   tidak. Persisten per sesi (ikut `/resume`). Tanpa harga uang — tarif
@@ -298,19 +302,22 @@ Satu file markdown = satu slash command. Isi file adalah template
 prompt; nama file (tanpa `.md`) adalah nama command-nya:
 
 ```markdown
-<!-- .keya/commands/review.md -->
+<!-- .keya/commands/periksa.md -->
 ---
-description: Review file dengan fokus tertentu
+description: Periksa file dengan fokus tertentu
 argument-hint: "[file] [fokus]"
 mode: plan
 ---
 
-Review $1 dengan fokus $ARGUMENTS. Baca filenya dulu, laporkan temuan
+Periksa $1 dengan fokus $ARGUMENTS. Baca filenya dulu, laporkan temuan
 per tingkat keparahan, jangan mengubah apa pun.
 ```
 
-Lalu di REPL: `/review app.js keamanan` — atau sekali jalan:
-`keya run "/review app.js keamanan"`.
+Lalu di REPL: `/periksa app.js keamanan` — atau sekali jalan:
+`keya run "/periksa app.js keamanan"`. Nama contoh ini sengaja bukan
+nama builtin: `/review` sudah dipakai perintah bawaan review diff,
+dan custom command bernama sama dengan builtin tidak akan pernah
+jalan (builtin menang, ditandai di `/commands`).
 
 - **Lokasi** — project di `.keya/commands/<nama>.md`, global di
   `~/.keya/commands/<nama>.md`; project menang bila nama sama dan
@@ -338,7 +345,7 @@ Lalu di REPL: `/review app.js keamanan` — atau sekali jalan:
   anak. Agent tidak ditemukan / agent project dimatikan atau belum
   dipercaya di mode ketat = command ditolak jujur, tidak jalan
   sebagai prompt biasa.
-- Kotak `You` menampilkan yang kamu ketik (`/review app.js keamanan`),
+- Kotak `You` menampilkan yang kamu ketik (`/periksa app.js keamanan`),
   riwayat sesi menyimpan prompt hasil ekspansi.
 
 ### Rules
@@ -413,9 +420,17 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
 - Izin per nama tetap bisa: `/trust <nama>`, `/trust commands/<nama>`,
   `/trust rules/<nama>`, `/trust agents/<nama>`, `/trust hooks`,
   `/trust skills/<nama>`, `/trust instruksi/AGENTS.md` (alias
-  `/trust AGENTS.md` / `/trust agents-md`), `/trust mcp/<nama>`,
-  `/trust semua`. Symlink yang menunjuk keluar foldernya selalu
+  `/trust AGENTS.md` / `/trust agents-md`, begitu juga `KEYA.md` /
+  `keya-md`), `/trust mcp/<nama>`, `/trust semua`. Bentuk tunggal
+  jenisnya (`/trust command/<nama>`, `rule/`, `agent/`, `skill/`)
+  juga diterima, dan nama boleh tanpa akhiran `.md`. Nama yang
+  ambigu ditolak dengan daftar kandidatnya — sebut lengkap
+  `<jenis>/<nama>`. Symlink yang menunjuk keluar foldernya selalu
   ditolak.
+- `/trust longgar` adalah alias lama `/trust bawaan` (kembali ke dua
+  lapis: prompt aktif, eksekusi tetap izin per hash) — masih diterima
+  supaya kebiasaan lama tidak putus, tapi yang diajarkan di bantuan
+  adalah `bawaan`.
 - File global di `~/.keya/` milikmu sendiri, tidak perlu trust.
 
 ## Subagent & hooks
@@ -516,7 +531,7 @@ keduanya jalan, global dulu lalu project:
   bawaan maupun ketat (prompt ringkas saat pertama dipakai;
   non-interaktif dan mode `plan` tidak menjalankannya). Global
   milikmu sendiri langsung jalan, kecuali di mode `plan`. Daftar +
-  status: `/hooks`; `/doctor` juga menampilkan hook/agent terpasang
+  status: `/hooks`; `/doctor` juga menampilkan hook/agent terpasang + status trust-nya
   + status trust-nya.
 
 ## Rewind, branch, goal & review
@@ -632,8 +647,8 @@ nama sama — versi project wajib izin per hash, kelola di `/trust`):
 - Server mati/error/timeout dilaporkan jujur sebagai error tool,
   sesi tidak jatuh; panggilan berikut mencoba start ulang. Proses
   server dibersihkan saat keya keluar. `/mcp` mendaftar server +
-  tool + status; `/doctor` memeriksa config + status trust tanpa
-  men-start server.
+  tool + status; `/doctor` memeriksa config + status trust server
+  MCP tanpa men-start server-nya (cakupan lengkapnya di bagian Sesi).
 - Subagent hanya menerima tool MCP yang disebut eksplisit di
   allowlist `tools:` definisinya (nama penuh `mcp__<server>__<tool>`);
   tool default aman tidak memuat MCP.

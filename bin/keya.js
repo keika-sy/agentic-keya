@@ -126,7 +126,7 @@ const SLASH_HELP = [
   ['/syntax [on|off]', 'Syntax highlighting blok kode + diff (bawaan on)', 'Tampilan'],
   ['/treediff [on|off]', 'Mini-diff isi baris berubah di tree eksekusi (bawaan on)', 'Tampilan'],
   ['/expand [file]', 'Diff perubahan terakhir tampil penuh (alias /full; hanya sesi ini)', 'Tampilan'],
-  ['/doctor', 'Cek kesehatan config/provider/skills/Node/git (read-only)', 'Tugas dan loop'],
+  ['/doctor', 'Cek kesehatan config/provider/skills/agent/hook/MCP/Node/git/folder project (tidak mengubah file; menghubungi provider)', 'Tugas dan loop'],
   ['/checkpoint [nama|file…]', 'Checkpoint (snapshot file untuk rollback): simpan file berubah sesi ini atau file yang disebut', 'Checkpoint dan file'],
   ['/checkpoints', 'Daftar checkpoint tersimpan', 'Checkpoint dan file'],
   ['/checkpoint hapus <nomor|id>', 'Hapus checkpoint/snapshot (argumen wajib; konfirmasi detail di REPL)', 'Checkpoint dan file'],
@@ -1761,7 +1761,7 @@ function processTrust(args, cwd, ctx) {
       const fn = sub === 'matikan' ? disable : enable;
       if (!rest.length) return `Pakai: /trust ${sub} <jenis>/<nama> atau /trust ${sub} semua.`;
       if (rest[0] === 'semua') {
-        if (!all.length) return '[trust] tidak ada item project.';
+        if (!all.length) return '[trust] tidak ada item project — item project tinggal di .keya/ (commands/rules/agents/skills/hooks.json/mcp.json) atau AGENTS.md/KEYA.md; yang global di ~/.keya milikmu sendiri.';
         return all.map(fn).join('\n') + '\nBerlaku mulai pemakaian berikut.';
       }
       const r = resolveTarget(rest.join(' '));
@@ -1769,7 +1769,7 @@ function processTrust(args, cwd, ctx) {
       return fn(r.target) + ' — berlaku mulai pemakaian berikut.';
     }
     if (sub === 'semua') {
-      if (!all.length) return '[trust] tidak ada item project.';
+      if (!all.length) return '[trust] tidak ada item project — item project tinggal di .keya/ (commands/rules/agents/skills/hooks.json/mcp.json) atau AGENTS.md/KEYA.md; yang global di ~/.keya milikmu sendiri.';
       return all.map(enable).join('\n') + '\nBerlaku mulai pemakaian berikut; isi berubah = izin lagi (eksekusi selalu, prompt di mode ketat).';
     }
     const r = resolveTarget(argv.join(' '));
@@ -2151,7 +2151,7 @@ async function processSlash(input, ctx) {
   }
   if (cmd === 'undo') {
     const r = popUndo(cwd);
-    if (!r) return { handled: true, output: '[undo] tidak ada perubahan file yang bisa dibatalkan (bash tidak di-undo)' };
+    if (!r) return { handled: true, output: '[undo] tidak ada perubahan file yang bisa dibatalkan (bash tidak di-undo) — daftar perubahan sesi ini: /diff.' };
     if (r.conflict) {
       const msg = r.reason && (r.reason.includes('ditolak') || r.reason.includes('tidak valid'))
         ? `konflik: ${r.path} ${r.reason}, entry dipertahankan`
@@ -2170,7 +2170,7 @@ async function processSlash(input, ctx) {
     for (let i = msgs.length - 1; i >= 0; i--) {
       if (msgs[i].role === 'assistant' && msgs[i].content) { last = msgs[i].content; break; }
     }
-    if (!last) return { handled: true, output: '[copy] belum ada jawaban assistant' };
+    if (!last) return { handled: true, output: '[copy] belum ada jawaban assistant — kirim pesan dulu, lalu /copy.' };
     return { handled: true, output: copyText(last) ? `jawaban terakhir tersalin (${copy.fmtInt(last.length)} karakter)` : 'clipboard tidak tersedia di perangkat ini' };
   }
   if (cmd === 'clear') {
@@ -2191,7 +2191,7 @@ async function processSlash(input, ctx) {
     // stack persisten lintas sesi.
     const groups = sessionChanges(cwd, ctx.sessionStart || 0);
     ctx.lastDiff = groups;
-    if (!groups.length) return { handled: true, output: '[diff] belum ada perubahan file terlacak sesi ini (perubahan via bash tidak terlacak)' };
+    if (!groups.length) return { handled: true, output: '[diff] belum ada perubahan file terlacak sesi ini (perubahan via bash tidak terlacak) — ubah file lewat keya dulu, lalu /diff.' };
     const lines = ['Perubahan file sesi ini:'];
     groups.forEach((g, i) => lines.push(`  ${i + 1}. ${g.path} — ${copy.fmtInt(g.edits)}× diubah${g.first.backup === null ? ' (file baru)' : ''}`));
     lines.push('Balikkan dengan /revert <nomor|path>. Perubahan via bash tidak terlacak di sini.');
@@ -2254,7 +2254,7 @@ async function processSlash(input, ctx) {
   if (cmd === 'save') return { handled: true, output: '[tersimpan] ' + saveCtxSession(ctx, ctx.getMessages()) };
   if (cmd === 'resume' || cmd === 'sessions') {
     const list = listSessions();
-    if (!list.length) return { handled: true, output: '[belum ada sesi tersimpan]' };
+    if (!list.length) return { handled: true, output: '[belum ada sesi tersimpan — sesi tersimpan otomatis sesudah giliran pertama; mulai chat dulu, lalu /resume]' };
     ctx.picker = { type: 'session', items: list };
     const lines = ['Pilih sesi — ketik nomor, atau q/Esc untuk batal:'];
     list.forEach((s, i) => lines.push(`  ${i + 1}. ${s.date} · ${copy.fmtInt(s.count)} pesan · ${s.snippet}`));
@@ -2345,7 +2345,7 @@ async function processSlash(input, ctx) {
       const had = !!ctx.goal;
       ctx.goal = null;
       ctx.goalLabel = null;
-      return { handled: true, output: had ? '[goal clear] goal dihapus.' : '[goal] tidak ada goal aktif.' };
+      return { handled: true, output: had ? '[goal clear] goal dihapus.' : '[goal] tidak ada goal aktif — mulai dengan /goal <kondisi>.' };
     }
     if (parsed.check && gate.mode === 'plan') {
       return { handled: true, output: '[goal] ditolak: mode plan (hanya baca), perintah --check tidak boleh jalan. Lepas --check atau ganti mode dengan /build.' };

@@ -1,19 +1,54 @@
 # Pengembangan
 
 Cara menjalankan test dan konvensi project. Kembali ke [README](../README.md).
+Jalur kontribusi ringkasnya ada di [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## Pengembangan & test
+## Test
 
 ```sh
 npm test
+npm run lint
 ```
 
 Suite `node:test` bawaan Node — tanpa framework tambahan. Cakupannya
 antara lain guard path & symlink, undo/revert + konflik, config, diff,
 `@file`, hardening (abort, timeout, regex katastrofik, batas ukuran file),
-kotak & tree, wizard/menu provider, markdown, dan animasi menulis.
-Test memakai folder temp dan mock provider lokal; tidak menyentuh
-`~/.keya` asli dan tidak butuh jaringan.
+kotak & tree, wizard/menu provider, markdown, animasi menulis, dan
+konsistensi dokumentasi (versi, kunci config, contoh command, klaim
+Node di `install.sh` dijaga terhadap kode). Test memakai folder temp
+dan mock provider lokal; tidak menyentuh `~/.keya` asli dan tidak
+butuh jaringan.
+
+Node 13 tidak punya `node:test`, jadi suite yang sama dijalankan
+lewat runner khusus yang mengarahkan `node:test` ke shim pengumpul
+dan menjalankan tiap file test di proses anak sendiri:
+
+```sh
+/path/ke/node13/bin/node scripts/test-node13.js            # semua
+/path/ke/node13/bin/node scripts/test-node13.js consistency  # filter nama file
+```
+
+CI menjalankan keduanya: suite modern di Node 18/20/22 dan suite
+penuh di Node 13 lewat runner itu. Perubahan yang hanya hijau di
+Node modern belum selesai.
+
+`npm run lint` adalah lint ringan zero-dependencies
+(`scripts/lint.js`): `node --check` untuk semua file di `bin/`,
+`lib/`, `scripts/`, `test/`, plus aturan sederhana yang memang
+dijaga repo ini (`'use strict';` di awal file, newline akhir file,
+tanpa tab, tanpa spasi menggantung, tanpa pernyataan debug).
+Bukan formatter — gaya kode mengikuti file di sekitarnya.
+
+## Dukungan Node 13
+
+Syarat Node ≥ 13 dijaga shim `lib/compat.js` (fetch,
+AbortController, UUID, `rmSync` bila bawaan tidak ada) dan runner
+test di atas. Kriteria kapan dukungan ini boleh diakhiri (sunset)
+tertulis di [docs/roadmap.md](roadmap.md#kriteria-sunset-node-13):
+selama masih ada pengguna nyata, shim masih cukup, dan CI Node 13
+hijau tanpa pengecualian. Menaikkan syarat Node adalah perubahan
+breaking dan harus menyentuh `engines`, `install.sh`, README, dan
+CHANGELOG dalam rilis yang sama.
 
 ## Pesan commit
 
@@ -39,5 +74,3 @@ Yang dihindari: judul santai yang tidak menjelaskan isi
 ("Tombol kembali ke atas kebanyakan"), pola templated
 "vX.Y.Z — daftar fitur; suite N", kata sifat promosi, dan frasa
 generik yang bisa ditempel ke project apa pun.
-
-

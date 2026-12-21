@@ -22,8 +22,10 @@ npm install -g agentic-keya
 keya
 ```
 
-Update: `npm update -g agentic-keya`. Config dan sesi di `~/.keya/`
-tidak tersentuh update. Cara git clone dan dokumentasi lengkap ada
+Update: `npm update -g agentic-keya`. Update tidak menghapus atau
+menimpa config dan sesi di `~/.keya/`; yang menulis ke sana hanya
+keya sendiri saat kamu mengubah provider/preferensi (migrasi format
+config lama membuat backup `.bak`). Cara git clone dan dokumentasi lengkap ada
 di [repo GitHub](https://github.com/keika-sy/agentic-keya#readme).
 
 ## Mulai cepat
@@ -54,8 +56,9 @@ Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya penuh.
   `/review`.
 - Bisa diperluas: skills, custom commands, rules, subagent, hooks,
   server MCP.
-- `/cost` per model+provider, `/context`, dan `/doctor` untuk cek
-  kesehatan config.
+- `/cost` per model+provider, `/context`, dan `/doctor` cek kesehatan
+  config/provider/skills/agent/hook/MCP/Node/git/folder project
+  (tidak mengubah file; menghubungi provider).
 
 ## Keamanan
 

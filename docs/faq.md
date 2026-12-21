@@ -2,8 +2,6 @@
 
 Pertanyaan yang sering muncul. Kembali ke [README](../README.md).
 
-## FAQ
-
 **Provider apa saja yang bisa dipakai?**
 Apa pun yang menyediakan endpoint chat OpenAI-compatible (`/chat/completions`
 + `/models`) dengan tool calling: layanan cloud, gateway/router milikmu

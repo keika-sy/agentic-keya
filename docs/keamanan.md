@@ -2,7 +2,7 @@
 
 Model izin dan batas keamanan Agentic Keya. Kembali ke [README](../README.md).
 
-## Mode izin & keamanan
+## Mode izin
 
 | Mode | Perilaku |
 |---|---|
@@ -10,6 +10,20 @@ Model izin dan batas keamanan Agentic Keya. Kembali ke [README](../README.md).
 | `--plan` | Hanya baca: write/edit/bash ditolak; web + baca file rahasia minta izin (non-interaktif ditolak) |
 | `--yolo` | Tanpa izin, shell penuh: semua tool langsung jalan — termasuk baca file rahasia (`.env`/kunci terkirim ke provider tanpa ditanya) |
 | `run` non-interaktif | Write/bash ditolak kecuali `--yolo` |
+
+## Perlindungan per jalur
+
+| Jalur | Perlindungan |
+|---|---|
+| Tool file (`read_file`/`write_file`/`edit_file`/`grep_search`/`@file`) | Terkunci folder project lewat `realpath` + validasi fd; file rahasia (`.env`, kunci, kredensial, `.keya/mcp.json`) minta izin kategori rahasia sendiri |
+| `bash` / job background (`/bg`) / cek `/goal` | Gate izin sesuai mode (`plan` menolak, non-interaktif menolak tanpa `--yolo`); environment proses anak disaring dari pola rahasia, pengecualian eksplisit `KEYA_ENV_ALLOW`/`envAllow`; di luar guard path — perintah yang kamu izinkan adalah shell penuh |
+| Hook project (`.keya/hooks.json`) | Eksekusi pihak ketiga: wajib izin terpisah sekali per hash isi sebelum jalan, di mode bawaan maupun ketat; `plan` tidak menjalankannya; payload stdin teredaksi, environment tanpa API key |
+| Server MCP project (`.keya/mcp.json`) | Eksekusi pihak ketiga: wajib izin terpisah sekali per hash entri sebelum di-start, di mode bawaan maupun ketat; `plan` tidak men-start; environment allowlist dasar + `env` eksplisit config, tanpa API key provider |
+| Item prompt project (command/rule/agent/skill/instruksi) | Bawaan langsung aktif (bukan eksekusi); mode ketat (`/trust ketat`) mewajibkan izin per hash juga untuk item ini; yang dimatikan tidak aktif di mode mana pun |
+| Subagent | Allowlist tool definisi (tanpa definisi = read-only), kedalaman maks 1, gate izin induk berlaku, mode `plan` diwarisi |
+| Web (`web_search`/`web_fetch`) | Gate izin kategori web; anti-SSRF + redirect tervalidasi; query/URL terkirim ke mesin pencari/situs tujuan |
+| Config (`~/.keya/config.json`) | Mode `0600`, direktori `0700`, tulis atomik di bawah lock; config rusak tidak pernah ditimpa; API key tidak pernah ditampilkan utuh |
+| `/doctor` | Tidak mengubah file/config apa pun dan tidak men-start server MCP; tapi ia menghubungi provider (`GET /models`) dan menjalankan `git --version` — jadi bukan tanpa efek jaringan sama sekali |
 
 - **Batas project** — semua tool file dikunci ke direktori kerja saat ini;
   target diselesaikan lewat `realpath`, jadi symlink yang menunjuk keluar

@@ -4,8 +4,8 @@ Kembali ke [README](../README.md).
 
 ## Status
 
-Agentic Keya dipakai harian di Termux dan Linux, versi 0.29.4, suite
-test 441 hijau. Fitur di [docs/fitur.md](fitur.md) adalah yang sudah
+Agentic Keya dipakai harian di Termux dan Linux, versi 0.31.2, suite
+test 504 hijau. Fitur di [docs/fitur.md](fitur.md) adalah yang sudah
 jalan dan teruji; yang belum terbukti di HP pengguna tidak diklaim
 selesai.
 
@@ -23,6 +23,27 @@ selesai.
   seleksi teks dan scroll sentuh. Penggantinya `/expand`.
 - Harga uang tidak ditampilkan di `/cost` karena tarif tiap
   model/provider tidak diketahui keya.
+
+## Kriteria sunset Node 13
+
+Dukungan Node.js ≥ 13 dipertahankan selama ketiganya benar:
+
+1. Masih ada pengguna nyata di Node 13 (Termux lama yang tidak bisa
+   naik versi), bukan sekadar "mungkin ada".
+2. Shim di `lib/compat.js` dan runner `scripts/test-node13.js` masih
+   cukup — tidak ada fitur inti yang terpaksa ditahan atau ditulis
+   dua kali karenanya.
+3. CI Node 13 masih hijau tanpa pengecualian khusus yang menutupi
+   kegagalan sungguhan.
+
+Sunset dipertimbangkan bila salah satunya gugur, misalnya binary
+Node 13 resmi tidak lagi bisa diunduh CI, atau API yang dibutuhkan
+fitur inti tidak punya shim yang jujur. Sunset adalah perubahan
+breaking: syarat naik disebut di CHANGELOG dan README pada rilis
+yang sama, `engines` di `package.json` dan cek `install.sh` ikut
+naik, dan versi terakhir yang mendukung Node 13 disebut eksplisit
+supaya pengguna lama tahu harus berhenti di mana. Detail teknisnya
+di [docs/pengembangan.md](pengembangan.md).
 
 ## Berikutnya
 

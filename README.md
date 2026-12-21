@@ -9,7 +9,6 @@
 # Agentic Keya
 
 [![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
-[![Versi](https://img.shields.io/badge/versi-0.31.1-blue?style=flat-square)](package.json)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
 [![CI](https://github.com/keika-sy/agentic-keya/actions/workflows/main.yml/badge.svg)](https://github.com/keika-sy/agentic-keya/actions/workflows/main.yml)
 
@@ -26,8 +25,11 @@ terasa menyiksa di situ.
 
 Jadi Keya kubangun dengan batas yang jelas: zero dependencies (hanya
 Node.js builtins saja), tampilan kotak per giliran yang
-sadar lebar layar, dan izin di tangan pengguna untuk setiap aksi yang
-mengubah sesuatu. Providernya bebas, endpoint OpenAI-compatible apa
+sadar lebar layar, dan izin di tangan pengguna: aksi yang mengubah
+sesuatu melewati gate izin, kode pihak ketiga yang benar-benar
+dijalankan (hook/server MCP project) wajib izin terpisah per hash
+isi, sedangkan item prompt project secara bawaan langsung aktif —
+jadi bukan semua hal ditanyakan, dan batasnya disebut apa adanya. Providernya bebas, endpoint OpenAI-compatible apa
 pun, tanpa preset bawaan. Endpoint, API key, dan model kamu yang
 menentukan.
 
@@ -35,7 +37,7 @@ menentukan.
 
 | 📱 Betah di Termux | 🔒 Izin di tanganmu | 🪶 Zero dependencies |
 | :---: | :---: | :---: |
-| Kotak per giliran sadar lebar layar, keyboard buka-tutup tidak merusak tampilan. | Setiap aksi yang mengubah sesuatu minta izin; item prompt project aktif bawaan; hook/MCP project wajib izin per hash; kelola di `/trust`. | Hanya Node.js builtins. Tidak ada yang perlu diunduh selain paketnya. |
+| Kotak per giliran sadar lebar layar, keyboard buka-tutup tidak merusak tampilan. | Aksi yang mengubah sesuatu minta izin; izin terpisah per hash khusus eksekusi pihak ketiga (hook/MCP project); item prompt project aktif bawaan; kelola di `/trust`. | Hanya Node.js builtins. Tidak ada yang perlu diunduh selain paketnya. |
 
 </div>
 
@@ -75,20 +77,22 @@ npm update -g agentic-keya
 ```sh
 git clone https://github.com/keika-sy/agentic-keya.git
 cd agentic-keya
-./install.sh   # Termux: deteksi prefix lalu install global via npm
+./install.sh   # Termux + Linux: cek Node >= 13 lalu install global via npm
 keya
 ```
 
-Di Linux, ganti `./install.sh` dengan `npm install -g .` supaya
-perintah `keya` masuk PATH, atau jalankan tanpa install global:
-`node bin/keya.js`. Update-nya:
+`install.sh` jalan di Termux dan Linux (di Termux ia memasang
+`nodejs` lewat `pkg` bila Node belum ada). Tanpa install global
+juga bisa: `node bin/keya.js`. Update-nya sama di kedua platform:
 
 ```sh
 git pull && ./install.sh
 ```
 
-Config dan sesi di `~/.keya/` tidak tersentuh update, cara mana pun
-yang dipakai.
+Update tidak menghapus atau menimpa config dan sesi di `~/.keya/`.
+Yang bisa menulis ke sana adalah keya sendiri saat kamu mengubah
+provider/preferensi, atau migrasi format config lama (dengan backup
+`.bak`) — bukan proses update-nya.
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
@@ -156,7 +160,9 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 - Bisa diperluas tanpa mengubah kode: skills, custom commands,
   rules, subagent, hooks, dan server MCP.
 - Jujur soal biaya dan konteks: `/cost` per model+provider,
-  `/context` per kategori, `/doctor` untuk cek kesehatan.
+  `/context` per kategori, `/doctor` cek kesehatan
+  config/provider/skills/agent/hook/MCP/Node/git/folder project
+  (tidak mengubah file; menghubungi provider).
 - Input multi-baris dan tempelan apa adanya. <kbd>Alt</kbd>+<kbd>Enter</kbd>
   baris baru, Enter mengirim, <kbd>Ctrl</kbd>+<kbd>C</kbd> membatalkan
   giliran yang sedang jalan.
@@ -184,7 +190,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.31.1, suite test 491 hijau. Keya dipakai harian di Termux dan
+Versi 0.31.2, suite test 504 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
@@ -202,6 +208,7 @@ diff, dicatat di [docs/roadmap.md](docs/roadmap.md).
 - [FAQ](docs/faq.md)
 - [Roadmap & status](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
+- [Berkontribusi](CONTRIBUTING.md)
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 

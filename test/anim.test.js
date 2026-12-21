@@ -82,7 +82,7 @@ test('README+docs: semua anchor internal menunjuk heading yang ada', () => {
   // Landing README + docs/*.md + CHANGELOG: anchor seberkas dan
   // lintas berkas (docs/x.md#anchor, ../README.md#anchor) wajib valid.
   const root = path.join(__dirname, '..');
-  const files = ['README.md', 'CHANGELOG.md',
+  const files = ['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md',
     ...fs.readdirSync(path.join(root, 'docs')).filter(f => f.endsWith('.md')).sort().map(f => 'docs/' + f)];
   const headings = {};
   for (const f of files) {
@@ -108,11 +108,15 @@ test('README+docs: semua anchor internal menunjuk heading yang ada', () => {
   assert.ok(checked >= 8, 'anchor lintas dokumen tercek: ' + checked);
 });
 
-test('README: badge shields statis terbentuk benar, versi cocok package.json', () => {
+test('README: badge shields terbentuk benar, versi tunggal cocok package.json', () => {
   const pkg = require('../package.json');
   const badges = [...readme.matchAll(/img\.shields\.io\/badge\/([^)\s]+)/g)].map(m => m[1]);
-  assert.ok(badges.length >= 2 && badges.length <= 3, 'badge kecil maks 3: ' + badges.join(','));
-  assert.ok(badges.some(b => b.includes(pkg.version)), 'badge versi = package.json');
+  assert.ok(badges.length >= 1 && badges.length <= 3, 'badge kecil maks 3: ' + badges.join(','));
+  // Badge versi cukup satu: dinamis dari npm. Badge statis versi
+  // dobel dirapikan v0.31.2; versi tertulis dijaga di baris Status.
+  assert.ok(readme.includes('img.shields.io/npm/v/agentic-keya'), 'badge versi npm dinamis');
+  assert.ok(!badges.some(b => b.includes('versi-')), 'tanpa badge versi statis dobel');
+  assert.ok(readme.includes('Versi ' + pkg.version + ','), 'versi Status = package.json');
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'LICENSE')), 'LICENSE ada');
   assert.ok(readme.includes('](LICENSE)'));
 });

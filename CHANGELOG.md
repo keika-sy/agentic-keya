@@ -2,6 +2,29 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.31.2** — konsistensi + dokumentasi. Contoh custom command di
+  docs tidak lagi bentrok builtin (`/periksa`, bukan `/review` yang
+  sudah dipakai review diff) dan contohnya diuji jalan.
+  `install.sh` menerima Node ≥ 13 sesuai `engines` (sebelumnya
+  menyebut ≥ 18 di jalur non-Termux), shebang-nya jalan di Termux
+  dan Linux, dan contoh update sama di kedua platform. Roadmap,
+  tabel keamanan (trust eksekusi, penyaringan env, jalur eksekusi),
+  panduan test (runner Node 13), dan daftar kunci config
+  (`webSearch`, cache `models`, `retryMax`/`retryBaseMs`,
+  `autoCompact`, `trustProject`, `envAllow`) diselaraskan dengan
+  kode — kunci retry/autoCompact/envAllow kini benar-benar dibaca
+  dari config, env tetap menang. Klaim "config tidak tersentuh
+  update" dan "`/doctor` read-only" dibuat berkualifikasi akurat
+  (doctor menghubungi provider), cakupan doctor sama di semua docs,
+  alias `/trust longgar` terdokumentasi, judul ganda dibersihkan,
+  badge versi dobel dirapikan, diagram arsitektur tidak lagi
+  menyiratkan gate izin melindungi pemuatan ekstensi, dan empty
+  state menyebut langkah berikut. Penjaga konsistensi diperluas
+  (versi badge/demo/roadmap, angka suite, kunci config docs vs
+  kode, contoh command, klaim Node install.sh) supaya area itu
+  tidak basi lagi diam-diam. Ditambah lint ringan zero-dependencies
+  (`npm run lint`), CONTRIBUTING.md, dan kriteria sunset Node 13
+  tertulis di roadmap/pengembangan.
 - **v0.31.1** — microcopy + pengalaman pertama. Konfirmasi
   sekali-jalan (trust, rollback, hapus, worktree) hanya menampilkan
   `[y]/[n]`; `[a] auto` hanya muncul bila benar-benar menyalakan auto

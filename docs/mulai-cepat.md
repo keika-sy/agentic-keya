@@ -5,7 +5,10 @@ Instalasi lengkap, perintah CLI dan slash, konfigurasi, dan environment variable
 ## Instalasi
 
 Ada dua cara, pilih salah satu. Keduanya memasang perintah `keya`
-yang sama, dan config serta sesi di `~/.keya/` tidak tersentuh update.
+yang sama. Update tidak menghapus atau menimpa config dan sesi di
+`~/.keya/`; yang menulis ke sana hanya keya sendiri saat kamu
+mengubah provider/preferensi, atau migrasi format config lama
+(dengan backup `.bak`).
 
 ### Prasyarat
 
@@ -31,19 +34,21 @@ npm update -g agentic-keya
 ```sh
 git clone https://github.com/keika-sy/agentic-keya.git
 cd agentic-keya
-./install.sh   # Termux: deteksi prefix lalu install global via npm
+./install.sh   # Termux + Linux: cek Node >= 13 lalu install global via npm
 keya
 ```
 
-Di Linux, ganti `./install.sh` dengan `npm install -g .` supaya
-perintah `keya` masuk PATH, atau jalankan tanpa install global:
-`node bin/keya.js`. Update:
+`install.sh` jalan di Termux dan Linux: di Termux ia memasang
+`nodejs` lewat `pkg` bila Node belum ada; di kedua platform ia
+menolak Node di bawah 13 dengan pesan jelas (syarat yang sama
+dengan `engines` di `package.json`). Tanpa install global juga
+bisa: `node bin/keya.js`. Update sama di kedua platform:
 
 ```sh
 git pull && ./install.sh
 ```
 
-## Mulai cepat
+## Provider pertama
 
 ```sh
 keya provider        # menu provider → Tambah provider
@@ -98,7 +103,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `keya skill add <folder\|url-git> [--force]` | Pasang skill ke `~/.keya/skills` |
 | `keya skill remove <nama> [--force]` | Hapus skill global |
 | `keya models` | Daftar model dari provider aktif |
-| `keya doctor` | Cek kesehatan config/provider/skills/lingkungan (read-only) |
+| `keya doctor` | Cek kesehatan config/provider/skills/agent/hook/MCP/Node/git/folder project (tidak mengubah file; menghubungi provider) |
 | `keya config` | Tampilkan semua provider (API key ter-mask) |
 | `keya --help` / `keya -h` | Bantuan (hanya sebagai argumen pertama) |
 | `keya --version` / `keya -v` | Versi (hanya sebagai argumen pertama) |
@@ -127,7 +132,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/syntax [on\|off]` | Syntax highlighting blok kode + diff — tersimpan di config |
 | `/treediff [on\|off]` | Mini-diff isi baris berubah di tree eksekusi — tersimpan di config |
 | `/expand [file]` · `/full [file]` | Diff perubahan terakhir tampil penuh (hanya sesi ini) |
-| `/doctor` | Cek kesehatan config/provider/skills/agent/hook/MCP/Node/git |
+| `/doctor` | Cek kesehatan config/provider/skills/agent/hook/MCP/Node/git/folder project (tidak mengubah file; menghubungi provider) |
 | `/checkpoint [nama\|file…]` | Snapshot file untuk `/rollback` |
 | `/checkpoints` | Daftar checkpoint tersimpan |
 | `/checkpoint hapus <nomor\|id>` | Hapus checkpoint (argumen wajib) |
@@ -138,7 +143,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/rules` | Daftar rules + status aktif |
 | `/agents` | Daftar subagent + status trust |
 | `/hooks` | Daftar hook + status trust |
-| `/trust [matikan\|nyalakan\|ketat\|bawaan\|semua\|<jenis>/<nama>]` | Pengaturan trust project dua lapis: prompt bawaan aktif, hook/MCP wajib izin per hash; tanpa argumen daftar + status, matikan/nyalakan per item atau semua, `ketat` = semua item wajib izin per hash, `bawaan` = kembali ke dua lapis |
+| `/trust [matikan\|nyalakan\|ketat\|bawaan\|semua\|<jenis>/<nama>]` | Pengaturan trust project dua lapis: prompt bawaan aktif, hook/MCP wajib izin per hash; tanpa argumen daftar + status, matikan/nyalakan per item atau semua, `ketat` = semua item wajib izin per hash, `bawaan` = kembali ke dua lapis (alias lama `longgar` juga diterima) |
 | `/<nama> [argumen]` | Custom command dari `.keya/commands/<nama>.md` |
 | `/bg <perintah>` | Jalankan perintah bash di background |
 | `/jobs` · `/job <id>` · `/job stop <id>` | Daftar / output / hentikan tugas background |
@@ -198,7 +203,10 @@ Semua state lokal ada di `~/.keya/`:
 | `.keya/mcp.json` | Server MCP project (wajib izin per hash sebelum di-start, kelola di `/trust`) |
 | `.keya/worktrees/` | Git worktree Keya (`/worktree`, isolasi subagent) |
 | `AGENTS.md` / `KEYA.md` | Instruksi project di root (bawaan dimuat, kelola di `/trust`) |
-| `~/.keya/config.json.bak` | Backup config lama saat migrasi format |
+| `~/.keya/config.json.bak` | Backup config lama saat migrasi format (mode `0600`) |
+| `~/.keya/config.json.lock` | Lock antarproses saat config ditulis (sementara; hilang sesudah tulis selesai, lock yatim diambil alih) |
+| `~/.keya/checkpoints/<id>/` | Satu checkpoint: `manifest.json` + `files/` snapshot isinya |
+| `~/.keya/sessions/<file>.cost` | Sidecar rincian tokens per sesi (di samping file sesinya) |
 
 Contoh `config.json`:
 
@@ -218,19 +226,46 @@ Contoh `config.json`:
 }
 ```
 
-Kunci opsional: `theme`, `notify` (boolean), `maxSteps` (1–500),
-`stripReasoning` (boolean), `markdown` (boolean), `syntaxHighlight`
-(boolean), `treeDiff` (boolean), `treeDiffLines` (0–100, bawaan 10;
-0 = mini-diff mati), `checkpointAuto` (boolean, bawaan nyala), `trustProject` (boolean, bawaan nyala = item prompt project langsung aktif, hook/MCP tetap wajib izin per hash; `false` = mode ketat semua item wajib `/trust` per hash). Per
-provider boleh ada `contextWindow` (angka tokens) dan/atau
-`contextWindows` (peta nama model → angka) untuk persen + peringatan
-di `/context`; tidak diisi = window tidak diketahui. Config lama
-tanpa field-field ini tetap valid apa adanya. Konteks yang mendekati
-batas (≥85% window yang diketahui) atau ditolak provider karena
-penuh diringkas otomatis sekali per giliran lalu giliran dilanjut
-(ada catatan + backup sesi); matikan dengan `"autoCompact": false`. Config format lama
-(flat) dimigrasi otomatis dengan backup `.bak`; config rusak menghentikan
-proses dengan pesan jelas dan tidak pernah ditimpa diam-diam.
+Kunci tingkat atas yang dikenal versi ini (semua opsional selain
+`providers`/`activeProvider`):
+
+| Kunci | Arti |
+|---|---|
+| `activeProvider` | Nama provider aktif (harus ada di `providers`) |
+| `providers` | Peta nama → provider (lihat kunci per provider di bawah) |
+| `theme` | `default` / `matrix` / `mono` / `sunset` |
+| `notify` | Boolean notifikasi Termux sesudah giliran (tanpa kunci: otomatis bila `termux-notification` ada) |
+| `maxSteps` | Batas langkah tool per giliran (1–500, bawaan 50) |
+| `stripReasoning` | Boolean saring blok `<think>` bocor (bawaan nyala) |
+| `markdown` | Boolean render markdown jawaban (bawaan nyala) |
+| `webSearch` | Boolean tool `web_search`/`web_fetch` (bawaan nyala; `false` = tool hilang dari daftar) |
+| `syntaxHighlight` | Boolean highlighting blok kode + diff (bawaan nyala) |
+| `treeDiff` | Boolean mini-diff isi baris berubah di tree (bawaan nyala) |
+| `treeDiffLines` | Maks baris mini-diff (0–100, bawaan 10; 0 = mati) |
+| `checkpointAuto` | Boolean checkpoint otomatis giliran edit besar (bawaan nyala) |
+| `trustProject` | Boolean trust dua lapis (bawaan nyala = item prompt project langsung aktif, hook/MCP tetap wajib izin per hash; `false` = mode ketat semua item wajib `/trust` per hash) |
+| `autoCompact` | Boolean ringkas riwayat otomatis saat konteks mendekati batas (≥85% window yang diketahui) atau ditolak provider karena penuh, sekali per giliran lalu dilanjut dengan catatan + backup sesi (bawaan nyala; `false` mematikan) |
+| `retryMax` | Retry provider transien 408/425/429/5xx/jaringan (0–5, bawaan 3; env `KEYA_RETRY_MAX` menang) |
+| `retryBaseMs` | Jeda dasar backoff retry dalam ms (0–30000, bawaan 500; env `KEYA_RETRY_BASE_MS` menang) |
+| `envAllow` | Nama env tambahan yang boleh diteruskan ke proses anak walau berpola rahasia: array nama atau string pisah koma; digabung dengan `KEYA_ENV_ALLOW` |
+
+Kunci per provider di dalam `providers.<nama>`:
+
+| Kunci | Arti |
+|---|---|
+| `baseURL` | Alamat endpoint OpenAI-compatible |
+| `apiKey` | Kunci API (boleh kosong untuk endpoint lokal; tidak pernah ditampilkan utuh) |
+| `model` | Model aktif provider ini |
+| `models` | Cache daftar model hasil ambil dari provider (ditulis keya saat segarkan daftar; picker membacanya tanpa menembak jaringan) |
+| `contextWindow` | Ukuran context window model dalam tokens, untuk persen + peringatan di `/context` |
+| `contextWindows` | Peta nama model → `contextWindow`, menang atas `contextWindow` untuk model itu |
+
+Tidak diisi = window tidak diketahui, persen tidak dikarang.
+Config lama tanpa kunci-kunci ini tetap valid apa adanya, dan kunci
+tak dikenal (mis. dari versi lebih baru) dipertahankan saat simpan,
+tidak dibuang diam-diam. Config format lama (flat) dimigrasi
+otomatis dengan backup `.bak`; config rusak menghentikan proses
+dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 
 ### Environment variable
 
