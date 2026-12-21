@@ -2,6 +2,34 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.32.0** — refactor + performa. `bin/keya.js` (3.423 baris)
+  jadi pintu masuk tipis 73 baris: logika CLI pindah ke modul
+  berlapis `lib/cli-help|project|provider|session|model|slash|run|
+  repl|dashboard.js`, dan `--version`/`--help` dijawab tanpa memuat
+  agent/provider. `lib/agent.js` (2.652 baris) terpecah jadi
+  orkestrasi giliran + `lib/agent-transport.js` (streaming
+  SSE/provider), `lib/agent-permission.js` (gate izin),
+  `lib/agent-render.js` (renderer/tree), `lib/agent-subagent.js`
+  (subagent, runTurn disuntikkan) — ekspor publik tidak berubah.
+  Lebar visual kini lebar terminal sebenarnya (`lib/width.js`):
+  CJK/emoji 2 kolom, ZWJ/VS/combining/bendera/keycap benar, border
+  kotak dan panel tidak jebol oleh teks campuran. Parser markdown
+  linear (tanpa slice per karakter), rekursi inline dibatasi,
+  tabel maks 200 baris tampil dengan catatan potong jujur. Grep
+  menolak pola katastrofik lebih luas (`(a|aa)+`, `.*.*`,
+  backreference, kuantifier raksasa), walk glob/grep async berbatas
+  (20 ribu file) dan menghormati `.gitignore` dasar (folder yang
+  disebut eksplisit tetap dicari), hasil terpotong dicatat. Tool
+  read-only berurutan jalan paralel terbatas (maks 4, urutan hasil
+  utuh, tanpa hook/prompt), discovery skill di-cache per
+  mtime/ctime/size, skema tool diringkas 8.567→7.120 char JSON.
+  Glob, briefArgs, dan daftar tema kini satu sumber
+  (`lib/glob.js`, `lib/brief.js`, `lib/themes.js`); timer animasi
+  lebih hemat (spinner 120ms, fase/tool 150ms, dashboard 200ms +
+  frame identik tidak digambar ulang). Nama file test arkeologis
+  (`v015`–`v029`, `audit-fix-*`) diganti nama deskriptif, dan
+  `npm run test:coverage` tersedia opsional di Node modern
+  (zero-deps, bukan syarat Node 13).
 - **v0.31.2** — konsistensi + dokumentasi. Contoh custom command di
   docs tidak lagi bentrok builtin (`/periksa`, bukan `/review` yang
   sudah dipakai review diff) dan contohnya diuji jalan.

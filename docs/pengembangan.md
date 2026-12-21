@@ -8,9 +8,12 @@ Jalur kontribusi ringkasnya ada di [CONTRIBUTING.md](../CONTRIBUTING.md).
 ```sh
 npm test
 npm run lint
+npm run test:coverage   # opsional, Node modern saja (zero-deps)
 ```
 
-Suite `node:test` bawaan Node — tanpa framework tambahan. Cakupannya
+Suite `node:test` bawaan Node — tanpa framework tambahan.
+`test:coverage` memakai `--experimental-test-coverage` bawaan
+Node modern (tidak tersedia di Node 13, bukan gerbang CI). Cakupannya
 antara lain guard path & symlink, undo/revert + konflik, config, diff,
 `@file`, hardening (abort, timeout, regex katastrofik, batas ukuran file),
 kotak & tree, wizard/menu provider, markdown, animasi menulis, dan

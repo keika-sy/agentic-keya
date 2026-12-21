@@ -19,7 +19,7 @@ const docFiles = ['README.md', 'README.npm.md', 'CHANGELOG.md',
   ...fs.readdirSync(path.join(ROOT, 'docs')).filter(f => f.endsWith('.md')).sort().map(f => 'docs/' + f)];
 const docs = Object.fromEntries(docFiles.map(f => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
 const allDocs = docFiles.map(f => docs[f]).join('\n');
-const binSrc = fs.readFileSync(BIN, 'utf8');
+const binSrc = fs.readFileSync(path.join(ROOT, 'lib', 'cli-help.js'), 'utf8'); // SLASH_HELP+HELP (v0.32.0)
 const stripAnsi = (s) => String(s).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 
@@ -248,7 +248,7 @@ test('54: error tampil pengguna berawalan ✗ Bahasa Indonesia', () => {
   assert.match(run(['provider', 'ngawur']).stderr, /^✗ Sub-perintah provider tidak dikenal: ngawur/m);
   assert.match(run(['skill', 'show']).stderr, /^✗ Pakai: keya skill show <nama>/m);
   assert.match(run(['ngawur']).stderr, /^✗ Perintah tidak dikenal/m);
-  for (const f of ['bin/keya.js', 'lib/tui.js', 'lib/jobs.js', 'lib/agent.js']) {
+  for (const f of ['bin/keya.js', 'lib/cli-help.js', 'lib/tui.js', 'lib/jobs.js', 'lib/agent.js']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
     assert.ok(!src.includes("'Error: '"), f + ' tanpa prefix Error:');
   }

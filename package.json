@@ -39,8 +39,9 @@
     "test": "node --test test/*.test.js",
     "lint": "node scripts/lint.js",
     "prepack": "node scripts/pack-readme.js swap",
-    "postpack": "node scripts/pack-readme.js restore"
+    "postpack": "node scripts/pack-readme.js restore",
+    "test:coverage": "node --experimental-test-coverage --test test/*.test.js"
   },
   "type": "commonjs",
-  "version": "0.31.2"
+  "version": "0.32.0"
 }

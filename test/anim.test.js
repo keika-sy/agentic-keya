@@ -122,8 +122,8 @@ test('README: badge shields terbentuk benar, versi tunggal cocok package.json', 
 });
 
 test('README: perintah & slash yang didokumentasikan benar-benar ada', () => {
-  const bin = fs.readFileSync(path.join(__dirname, '..', 'bin', 'keya.js'), 'utf8');
-  // Slash di tabel README harus ada di SLASH_HELP bin/keya.js.
+  const bin = fs.readFileSync(path.join(__dirname, '..', 'lib', 'cli-help.js'), 'utf8');
+  // Slash di tabel README harus ada di SLASH_HELP lib/cli-help.js.
   const slashReadme = new Set([...allDocs.matchAll(/^\| `(\/[a-z]+)/gm)].map(m => m[1]));
   assert.ok(slashReadme.size >= 15);
   for (const s of slashReadme) assert.ok(bin.includes(`'${s}`) || bin.includes(`'${s} `), `slash ${s} tidak ada di kode`);

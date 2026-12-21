@@ -6,7 +6,7 @@ Struktur kode dan state lokal Agentic Keya. Kembali ke [README](../README.md).
 
 ```mermaid
 flowchart LR
-    U["Pengguna<br/>(terminal / Termux)"] --> R["REPL / dashboard<br/>bin/keya.js"]
+    U["Pengguna<br/>(terminal / Termux)"] --> R["REPL / dashboard<br/>lib/cli-repl.js · cli-dashboard.js"]
     R --> A["Agent loop<br/>lib/agent.js"]
     A <--> P["Provider<br/>endpoint OpenAI-compatible"]
     A --> G{"Gate izin tool<br/>ask / plan / yolo"}
@@ -34,9 +34,26 @@ item prompt.
 ## Struktur kode
 
 ```text
-bin/keya.js            CLI + REPL + slash command + picker + subcommand provider
+bin/keya.js            Pintu masuk tipis (--version/--help tanpa require berat)
+lib/cli-help.js        Teks bantuan + slash builtin
+lib/cli-project.js     Konteks project: system prompt, trust, MCP sesi, delegasi
+lib/cli-provider.js    Subcommand provider + skill
+lib/cli-session.js     Sesi, riwayat input, completer, resume
+lib/cli-model.js       Provider/model/tema sesi + picker model
+lib/cli-slash.js       Slash command + /trust + /goal + /review
+lib/cli-run.js         Mode sekali jalan (keya run)
+lib/cli-repl.js        REPL linear simpel
+lib/cli-dashboard.js   Wiring dashboard TUI opt-in
+lib/agent.js           Orkestrasi giliran: loop tool-calling, delegasi, compact
+lib/agent-transport.js Streaming SSE/provider, think-strip, daftar model
+lib/agent-permission.js Gate izin per kategori (ask/plan/yolo)
+lib/agent-render.js    Renderer giliran + tree eksekusi + mini-diff
+lib/agent-subagent.js  Spawn subagent (runTurn disuntikkan, anti sirkular)
+lib/width.js           Lebar visual terminal (CJK/emoji/ZWJ/VS)
+lib/glob.js            Satu semantik glob + .gitignore dasar
+lib/brief.js           Ringkasan argumen tool (tree + dashboard)
+lib/themes.js          Satu sumber daftar tema + palet + gradasi
 lib/compat.js          Shim Node 13 (fetch/AbortController/UUID/rmSync bila bawaan tidak ada)
-lib/agent.js           Streaming SSE, loop tool-calling, gate izin, subagent, renderer linear
 lib/tools.js           Definisi + eksekusi tool, ringkasan gate berisi diff
 lib/copy.js            Microcopy terpusat: istilah, gloss, izin/auto, error provider, angka Indonesia
 lib/ui.js              Tema, gradasi, kotak, status bar/line, spinner, animasi
