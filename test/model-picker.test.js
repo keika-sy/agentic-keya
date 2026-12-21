@@ -57,7 +57,7 @@ test('filterSelect 66 item: jendela 12, posisi, aktif ditandai, angka = filter',
   await new Promise(r => setTimeout(r, 10));
   let txt = output.text();
   assert.ok(txt.includes('posisi 1/66'), txt);
-  assert.ok(txt.includes('• grup/model-00'), txt);
+  assert.ok(txt.includes('grup/model-00 • aktif'), txt);
   assert.ok(txt.includes('aktif'), txt);
   assert.ok(txt.includes('grup/model-11'), txt);
   assert.ok(!txt.includes('grup/model-12'), 'jendela awal maks 12 item: ' + txt);
@@ -112,7 +112,7 @@ test('pipa: /models ringkas bernomor + nomor memilih, /model asing ditolak + sar
   });
   const out = stripAnsi(r.stdout + r.stderr);
   assert.match(out, /Pilih model \(132 model · 2 provider\)/);
-  assert.match(out, /satu · aktif/);
+  assert.match(out, /satu • aktif/);
   assert.match(out, /1\. grup\/model-00 • aktif/);
   assert.match(out, /114 pilihan lain tidak ditampilkan/);
   assert.ok(!out.includes('grup/model-65'), 'daftar pipa tidak memenuhi layar:\n' + out);
@@ -214,7 +214,7 @@ print('REQUESTS_JSON=' + json.dumps(requests))
   const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
   assert.ok(flat.includes('Pilih model'), out);
   assert.ok(flat.includes('posisi 1/134'), out);
-  assert.ok(flat.includes('• grup/model-00'), out);
+  assert.ok(flat.includes('grup/model-00 • aktif'), out);
   assert.ok(flat.includes('Pilih model: satu · grup/model-42'), out);
   assert.ok(flat.includes('Pilih provider: dua'), out);
   assert.ok((flat.match(/tersimpan di config/g) || []).length >= 2, 'pilihan model + provider terkonfirmasi tersimpan permanen:\n' + out);

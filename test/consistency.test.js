@@ -174,7 +174,7 @@ test('52+53: contoh tampilan hasil renderer + istilah tokens/sesi seragam', () =
   assert.match(contoh, /assets\/demo\.svg/, 'demo visual asli ditampilkan di README');
   const demo = fs.readFileSync(path.join(ROOT, 'assets/demo.svg'), 'utf8');
   assert.match(demo, /sesi 6 pesan · total 12\.345 tokens/, 'demo memakai teks renderer asli');
-  assert.match(demo, /selesai · 3\.2s · 3 langkah/);
+  assert.match(demo, /selesai · 3,2 dtk · 3 langkah/);
   assert.match(demo, /prefers-reduced-motion/, 'demo hormat reduced-motion');
   assert.ok(!readme.includes('↑ Kembali ke atas'), 'README tanpa tombol kembali ke atas (vonis user)');
   assert.match(readme, /\btokens\b/, 'README memakai "tokens" (pilihan eksplisit user)');

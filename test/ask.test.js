@@ -91,7 +91,7 @@ test('choiceList radio: panah + Enter memilih opsi kedua, ringkasan tampil', asy
   assert.ok(txt.includes('Pakai pendekatan yang mana?'), txt);
   assert.ok(txt.includes('(•) 1. Cepat'), txt);
   assert.ok(txt.includes('Lainnya…'), txt);
-  assert.ok(txt.includes('↑↓ gerak · Enter pilih'), txt);
+  assert.ok(txt.includes('↑↓/j/k gerak') && txt.includes('Enter pilih') && txt.includes('Ctrl+C batal'), txt);
   session.clear(); session.close();
 });
 
@@ -116,7 +116,7 @@ test('choiceList centang: spasi centang dua opsi, Enter kirim keduanya', async (
   assert.deepStrictEqual(await p, { selected: ['Search', 'Highlight'], other: null });
   const txt = output.text();
   assert.ok(txt.includes('[✓] 1. Search'), txt);
-  assert.ok(txt.includes('↑↓ gerak · spasi centang · Enter kirim · Esc batal'), txt);
+  assert.ok(txt.includes('↑↓/j/k gerak') && txt.includes('spasi centang') && txt.includes('Enter') && txt.includes('kirim') && txt.includes('Esc batal'), txt);
   session.close();
 });
 

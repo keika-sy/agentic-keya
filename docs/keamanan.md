@@ -6,9 +6,9 @@ Model izin dan batas keamanan Agentic Keya. Kembali ke [README](../README.md).
 
 | Mode | Perilaku |
 |---|---|
-| `ask` (default REPL) | `write_file` / `edit_file` / `bash` / web / baca file rahasia minta izin dulu: `[y] ya · [n] tidak · [a] auto` — `a` hanya auto untuk kategori tool itu (web/tulis/bash/install/mcp/rahasia) |
-| `--plan` | Read-only: write/edit/bash ditolak; web + baca file rahasia minta izin (non-interaktif ditolak) |
-| `--yolo` | Semua tool langsung jalan — termasuk baca file rahasia (`.env`/kunci terkirim ke provider tanpa ditanya) |
+| `ask` (bawaan REPL, tanya dulu) | `write_file` / `edit_file` / `bash` / web / baca file rahasia minta izin dulu: `[y] ya sekali ini · [n] tidak · [a] auto sesi ini` — `a` hanya auto untuk kategori tool itu (web/tulis/bash/install/mcp/rahasia) sampai keya keluar, kategori lain tetap ditanya; konfirmasi sekali-jalan (trust, rollback, hapus) hanya `[y]/[n]` |
+| `--plan` | Hanya baca: write/edit/bash ditolak; web + baca file rahasia minta izin (non-interaktif ditolak) |
+| `--yolo` | Tanpa izin, shell penuh: semua tool langsung jalan — termasuk baca file rahasia (`.env`/kunci terkirim ke provider tanpa ditanya) |
 | `run` non-interaktif | Write/bash ditolak kecuali `--yolo` |
 
 - **Batas project** — semua tool file dikunci ke direktori kerja saat ini;

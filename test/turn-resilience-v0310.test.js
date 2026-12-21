@@ -205,12 +205,12 @@ test('12: keya run "... --yolo" prompt utuh; --yolo sebelum run tetap flag', asy
     });
     const a = await runCli(['run', 'halo', '--yolo']);
     assert.strictEqual(a.status, 0, a.stderr);
-    assert.ok(!/mode=yolo/.test(a.stderr), 'flag dalam prompt tidak menyalakan yolo: ' + a.stderr);
+    assert.ok(!/mode yolo/.test(a.stderr), 'flag dalam prompt tidak menyalakan yolo: ' + a.stderr);
     assert.match(prompts[0], /halo --yolo/, 'prompt utuh: ' + prompts[0]);
 
     const b = await runCli(['--yolo', 'run', 'halo']);
     assert.strictEqual(b.status, 0, b.stderr);
-    assert.match(b.stderr, /mode=yolo/, 'flag sebelum run berlaku');
+    assert.match(b.stderr, /mode yolo/, 'flag sebelum run berlaku');
     assert.strictEqual(prompts[1].trim(), 'halo');
   } finally { srv.close(); }
 });
@@ -276,7 +276,7 @@ test('26: 429+Retry-After dan 500 di-retry; 400 tidak; status retry dilaporkan',
   });
   try {
     await assert.rejects(() => streamChat(mockCfg(bad.base), [{ role: 'user', content: 'x' }], {}),
-      /Provider HTTP 400/);
+      /Provider menolak permintaan \(HTTP 400\)/);
     assert.strictEqual(calls400, 1, '4xx permanen tidak di-retry');
   } finally { bad.srv.close(); }
 });

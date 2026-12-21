@@ -211,13 +211,13 @@ test('audit2: mode plan web minta izin seperti ask; plan non-interaktif ditolak 
   assert.strictEqual(await checkPermission(gatePlanNo, 'web_fetch', { url: 'https://e.example.org' }, cwd), 'Ditolak oleh user.');
   assert.match(
     await checkPermission({ mode: 'plan', interactive: false, auto: false, ask: async () => 'y' }, 'web_search', { query: 'x' }, cwd),
-    /butuh izin|PLAN/);
+    /butuh izin|mode plan/);
   // Tool tulis di plan tetap ditolak tanpa prompt.
   let writeAsked = 0;
   assert.match(
     await checkPermission({ mode: 'plan', interactive: true, ask: async () => { writeAsked++; return 'y'; } },
       'write_file', { path: 'a.txt', content: 'x' }, cwd),
-    /PLAN/);
+    /mode plan \(hanya baca\)/);
   assert.strictEqual(writeAsked, 0);
 });
 
@@ -267,7 +267,7 @@ test('audit7: jawab a hanya menyalakan kategori tool itu; ringkasan menyebut cak
   };
   // web_search -> 'a': hanya kategori web yang auto.
   assert.strictEqual(await checkPermission(gate, 'web_search', { query: 'x' }, cwd), true);
-  assert.match(asked[0], /\[a\] auto untuk kategori: web/);
+  assert.match(asked[0], /\[a\] auto sesi ini: kategori web saja/);
   assert.ok(!gate.auto, 'gate.auto global tidak menyala');
   // web_fetch berikutnya tanpa prompt.
   assert.strictEqual(await checkPermission(gate, 'web_fetch', { url: 'https://e.example.org' }, cwd), true);
@@ -275,10 +275,10 @@ test('audit7: jawab a hanya menyalakan kategori tool itu; ringkasan menyebut cak
   // write_file tetap ditanya -> 'y' (sekali saja).
   assert.strictEqual(await checkPermission(gate, 'write_file', { path: 'a.txt', content: 'x' }, cwd), true);
   assert.strictEqual(asked.length, 2);
-  assert.match(asked[1], /\[a\] auto untuk kategori: tulis/);
+  assert.match(asked[1], /\[a\] auto sesi ini: kategori tulis saja/);
   // bash ditanya -> 'a': kategori bash saja.
   assert.strictEqual(await checkPermission(gate, 'bash', { command: 'ls' }, cwd), true);
-  assert.match(asked[2], /\[a\] auto untuk kategori: bash/);
+  assert.match(asked[2], /\[a\] auto sesi ini: kategori bash saja/);
   assert.strictEqual(await checkPermission(gate, 'bash', { command: 'pwd' }, cwd), true);
   assert.strictEqual(asked.length, 3, 'bash kedua tidak ditanya');
   // write + install tetap ditanya masing-masing.
@@ -286,7 +286,7 @@ test('audit7: jawab a hanya menyalakan kategori tool itu; ringkasan menyebut cak
   assert.strictEqual(asked.length, 4, 'edit_file (tulis) tetap ditanya');
   assert.strictEqual(await checkPermission(gate, 'install_skill', { source: './skill' }, cwd), true);
   assert.strictEqual(asked.length, 5, 'install_skill tetap ditanya');
-  assert.match(asked[4], /\[a\] auto untuk kategori: install/);
+  assert.match(asked[4], /\[a\] auto sesi ini: kategori install saja/);
 });
 
 test('audit7: gate.auto boolean lama = semua kategori; autoCats objek dihormati', async () => {

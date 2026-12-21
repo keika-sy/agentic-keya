@@ -87,7 +87,7 @@ test('doctor: config/provider/skills/node/git, apiKey tidak tercetak, offline = 
     assert.match(r.text, /✓ config terbaca/);
     assert.match(r.text, /✓ provider bisa dihubungi — 2 model/);
     assert.match(r.text, /✓ model aktif "grup\/model-00" ada/);
-    assert.match(r.text, /✓ apiKey terisi/);
+    assert.match(r.text, /✓ kunci API terisi/);
     assert.match(r.text, /folder skills terbaca/);
     assert.match(r.text, /Node \d+/);
     assert.ok(!r.text.includes('kunci-uji-rahasia'), 'apiKey tidak pernah dicetak');
@@ -143,7 +143,7 @@ test('slash checkpoint/rollback lewat pipa (mode yolo tanpa konfirmasi)', () => 
   writeConfig(home, 'https://api.example.com/v1');
   fs.writeFileSync(path.join(proj, 'a.txt'), 'awal\n');
   let out = runPipe(home, proj, '/checkpoint a.txt titik-aman\n/checkpoints\n/exit\n');
-  assert.match(out, /\[checkpoint [\w-]+\] 1 file tersimpan · titik-aman/);
+  assert.match(out, /\[checkpoint [\w-]+\] 1 file tersimpan \(snapshot untuk \/rollback\) · titik-aman/);
   assert.match(out, /titik-aman/);
   fs.writeFileSync(path.join(proj, 'a.txt'), 'berubah\n');
   out = runPipe(home, proj, '/rollback\n/exit\n', ['--yolo']);
@@ -217,7 +217,7 @@ test('cost: rincian per model+provider, perkiraan ditandai, tanpa harga', async 
   cost.recordCost(stats, { provider: 'satu', model: 'grup/model-00' }, null, { input: 400, output: 100 });
   cost.recordCost(stats, { provider: 'dua', model: 'grup/model-07' }, { prompt_tokens: 500, completion_tokens: 50, total_tokens: 550 });
   const txt = cost.formatCost(stats);
-  assert.match(txt, /grup\/model-00 · satu — 2x request · masuk 1\.400 · keluar 300 · total 1\.700 \(termasuk 1x perkiraan\)/);
+  assert.match(txt, /grup\/model-00 · satu — 2× request · masuk 1\.400 · keluar 300 · total 1\.700 \(termasuk 1× perkiraan\)/);
   assert.match(txt, /TOTAL sesi: 2\.250 tokens/);
   assert.match(txt, /tanpa harga uang/);
 });
@@ -232,7 +232,7 @@ test('/cost sesudah chat + persisten lewat resume', async () => {
     const proj = tmp('keya-cost-proj-');
     writeConfig(home, base);
     let out = await runPipeAsync(home, proj, 'halo\n/cost\n/exit\n');
-    assert.match(out, /grup\/model-00 · satu — 1x request · masuk 1\.234 · keluar 56 · total 1\.290/);
+    assert.match(out, /grup\/model-00 · satu — 1× request · masuk 1\.234 · keluar 56 · total 1\.290/);
     out = await runPipeAsync(home, proj, '/resume\n1\n/cost\n/exit\n');
     assert.match(out, /total 1\.290/, 'rincian cost ikut sesi yang di-resume');
   } finally { srv.close(); }
@@ -269,7 +269,7 @@ test('/bg + /jobs + /job lewat pipa mode yolo; plan ditolak', async () => {
   assert.match(out, /#1 \[(jalan|selesai)\]/);
 
   const outPlan = runPipe(home, proj, '/bg echo x\n/exit\n', ['--plan']);
-  assert.match(outPlan, /mode PLAN read-only/);
+  assert.match(outPlan, /mode plan \(hanya baca\)/);
 });
 
 test('tool bash background:true lewat chat mock', async () => {

@@ -149,13 +149,13 @@ test('audit3a-9: /checkpoint hapus tanpa argumen tidak menghapus; /rollback tanp
 
   // Dengan argumen tetap menghapus.
   out = runPipe(home, proj, '/checkpoint hapus 1\n/checkpoints\n/exit\n');
-  assert.match(out, /\[checkpoint [\w-]+ dihapus\]/);
+  assert.match(out, /\[checkpoint [\w-]+ dihapus —/);
   assert.match(out, /belum ada/);
   assert.strictEqual(fs.readdirSync(cpDir).length, 0);
 
   // /rollback tanpa argumen tetap checkpoint terakhir (desainnya).
   out = runPipe(home, proj, '/checkpoint a.txt lagi\n/exit\n');
-  assert.match(out, /1 file tersimpan · lagi/);
+  assert.match(out, /1 file tersimpan \(snapshot untuk \/rollback\) · lagi/);
   fs.writeFileSync(path.join(proj, 'a.txt'), 'berubah\n');
   out = runPipe(home, proj, '/rollback\n/exit\n', ['--yolo']);
   assert.match(out, /a\.txt dipulihkan/);
@@ -278,7 +278,7 @@ test('audit3a-10: pipa yolo menampilkan konflik + pengaman; plan ditolak tanpa p
   fs.writeFileSync(path.join(proj, 'a.txt'), 'isi checkpoint\n');
   fs.writeFileSync(path.join(proj, 'c.txt'), 'isi c\n');
   let out = runPipe(home, proj, '/checkpoint a.txt c.txt sebelum\n/exit\n');
-  assert.match(out, /2 file tersimpan · sebelum/);
+  assert.match(out, /2 file tersimpan \(snapshot untuk \/rollback\) · sebelum/);
 
   fs.writeFileSync(path.join(proj, 'a.txt'), 'edit manual\n');
   fs.unlinkSync(path.join(proj, 'c.txt'));
@@ -286,7 +286,7 @@ test('audit3a-10: pipa yolo menampilkan konflik + pengaman; plan ditolak tanpa p
   // Mode plan: ditolak, tidak berubah, tidak ada pengaman.
   const cpDir = path.join(home, '.keya', 'checkpoints');
   out = runPipe(home, proj, '/rollback\n/exit\n', ['--plan']);
-  assert.match(out, /ditolak: mode PLAN/);
+  assert.match(out, /ditolak: mode plan \(hanya baca\)/);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'edit manual\n');
   assert.strictEqual(fs.readdirSync(cpDir).length, 1, 'plan tidak membuat pengaman');
 

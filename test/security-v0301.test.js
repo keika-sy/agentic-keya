@@ -71,7 +71,7 @@ test('1: hook+MCP project tidak dipercaya bawaan; skill project tetap aktif; pro
   const gateNo = { mode: 'ask', interactive: true, ask: async (s) => { asked.push(s); return 'n'; } };
   await ensureExecutionTrust({ cwd: proj, home, gate: gateNo, state });
   assert.strictEqual(asked.length, 2, 'satu prompt hook + satu prompt MCP: ' + asked.join(' | '));
-  assert.ok(asked.every(s => !s.includes('\n')), 'prompt ringkas satu baris');
+  assert.ok(asked.every(s => s.includes('sekali ini saja') && !s.includes('[a]')), 'prompt sekali-jalan tanpa auto: ' + asked.join(' | '));
   assert.match(asked[0], /hook project/);
   assert.match(asked[1], /server MCP project "asing"/);
   await ensureExecutionTrust({ cwd: proj, home, gate: gateNo, state });

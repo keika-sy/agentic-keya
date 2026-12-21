@@ -207,7 +207,7 @@ test('web: KEYA_WEB_SEARCH=0 / config webSearch false -> tool hilang + prompt ta
 
 test('web: anak tree + briefArgs web_search/web_fetch', () => {
   assert.strictEqual(toolChild('web_search', { query: 'x' }, '[web_search: "x" — 5 hasil via Bing]\n1. A', false), '5 hasil');
-  assert.match(toolChild('web_fetch', { url: 'https://example.com/a' }, '[web_fetch: https://example.com/a — Judul Halaman · 1234 char]\nisi', false), /Judul Halaman · 1234 char/);
+  assert.match(toolChild('web_fetch', { url: 'https://example.com/a' }, '[web_fetch: https://example.com/a — Judul Halaman · 1\.234 karakter]\nisi', false), /Judul Halaman · 1\.234 karakter/);
   assert.strictEqual(briefArgs('web_search', { query: 'caveman skill' }), '"caveman skill"');
   assert.strictEqual(briefArgs('web_fetch', { url: 'https://example.com/a' }), 'https://example.com/a');
 });
@@ -294,7 +294,7 @@ test('web: runTurn mock — tree web_search tampil, jawaban mengutip URL sumber'
       });
   } finally { server.close(); }
   const screen = stripAnsi(chunks.join(''));
-  assert.match(screen, /web_search "caveman skill github"/);
+  assert.match(screen, /Cari di internet "caveman skill github"/);
   assert.match(screen, /2 hasil/);
   assert.match(screen, /https:\/\/github\.com\/JuliusBrussee\/caveman/);
   // hasil tool masuk riwayat dengan URL asli

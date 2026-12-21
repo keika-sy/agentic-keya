@@ -84,9 +84,9 @@ test('child bash: sukses -> baris output terakhir; tanpa output -> null', () => 
 });
 
 test('child bash gagal: exit != 0 -> anak memuat info exit', () => {
-  assert.strictEqual(toolChild('bash', { command: 'exit 1' }, '[exit] 1', false), 'exit 1');
+  assert.strictEqual(toolChild('bash', { command: 'exit 1' }, '[exit] 1', false), 'kode keluar 1');
   const c = toolChild('bash', { command: 'echo gagal; exit 3' }, 'gagal\n[exit] 3', false);
-  assert.match(c, /exit 3/);
+  assert.match(c, /kode keluar 3/);
   assert.match(c, /gagal/);
 });
 

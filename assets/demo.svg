@@ -14,8 +14,8 @@
 <text x="86" y="142.5" class="mono tahap" style="animation-delay:0.0s" font-size="20.5" fill="url(#dm-grad)" xml:space="preserve">                          █▀▄ ██▄  █  █▀█</text>
 <text x="86" y="167.0" class="mono tahap" style="animation-delay:0.0s" font-size="20.5" fill="url(#dm-grad)" xml:space="preserve">                          ▀ ▀ ▀▀▀  ▀  ▀ ▀</text>
 <text x="86" y="191.5" class="mono tahap" style="animation-delay:0.0s" font-size="20.5" fill="url(#dm-grad)" xml:space="preserve">                          ━━━━━━━━━━━━━━━</text>
-<text x="86" y="216.0" class="mono tahap" style="animation-delay:0.0s" font-size="20.5" fill="#c7d2fe" xml:space="preserve">                        Agentic Keya v0.31.0</text>
-<text x="86" y="240.5" class="mono tahap" style="animation-delay:1.5s" font-size="20.5" fill="#64748b" xml:space="preserve">       ╭─────── nama-model · provider · mode=ask · ~ ───────╮</text>
+<text x="86" y="216.0" class="mono tahap" style="animation-delay:0.0s" font-size="20.5" fill="#c7d2fe" xml:space="preserve">                        Agentic Keya v0.31.1</text>
+<text x="86" y="240.5" class="mono tahap" style="animation-delay:1.5s" font-size="20.5" fill="#64748b" xml:space="preserve">       ╭─────── model-cepat · provider-saya · mode ask · ~ ───────╮</text>
 <text x="86" y="265.0" class="mono tahap" style="animation-delay:1.5s" font-size="20.5" fill="#94a3b8" xml:space="preserve">       │ /help · Alt+Enter baris baru · Ctrl+C batal/keluar │</text>
 <text x="86" y="289.5" class="mono tahap" style="animation-delay:1.5s" font-size="20.5" fill="#64748b" xml:space="preserve">       ╰────────────────────────────────────────────────────╯</text>
 <text x="86" y="338.5" class="mono tahap" style="animation-delay:3.0s" font-size="20.5" fill="#22d3ee" xml:space="preserve">╭─ You ────────────────────────────────────────────────────────────╮</text>
@@ -24,19 +24,19 @@
 <text x="86" y="412.0" class="mono tahap" style="animation-delay:4.5s" font-size="20.5" fill="#c084fc" xml:space="preserve">╭─ keya ───────────────────────────────────────────────────────────╮</text>
 <text x="86" y="436.5" class="mono tahap" style="animation-delay:4.5s" font-size="20.5" fill="#e8f6ff" xml:space="preserve">│ Siap, kubuat dulu filenya.                                       │</text>
 <text x="86" y="461.0" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#fbbf24" xml:space="preserve">│ ╭─ ? keya bertanya ────────────────────────────────────────────╮ │</text>
-<text x="86" y="485.5" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#fde68a" xml:space="preserve">│ │ ⚠ izin: write_file — halo.js (file baru, 24 char)            │</text>
+<text x="86" y="485.5" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#fde68a" xml:space="preserve">│ │ ⚠ izin: Tulis file (write_file) — halo.js (file baru, 24 karakter)            │</text>
 <text x="86" y="510.0" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#34d399" xml:space="preserve">│ │ + console.log(&#x27;halo&#x27;);                                       │</text>
-<text x="86" y="534.5" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#34d399" xml:space="preserve">│ │ ✓ diizinkan                                                  │ │</text>
+<text x="86" y="534.5" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#34d399" xml:space="preserve">│ │ ✓ diizinkan sekali ini                                                  │ │</text>
 <text x="86" y="559.0" class="mono tahap" style="animation-delay:6.0s" font-size="20.5" fill="#fbbf24" xml:space="preserve">│ ╰──────────────────────────────────────────────────────────────╯ │</text>
-<text x="86" y="583.5" class="mono tahap" style="animation-delay:7.5s" font-size="20.5" fill="#e8f6ff" xml:space="preserve">│ ├─ ⚙ write_file halo.js ✓ 0.0s                                   │</text>
+<text x="86" y="583.5" class="mono tahap" style="animation-delay:7.5s" font-size="20.5" fill="#e8f6ff" xml:space="preserve">│ ├─ ⚙ Tulis file halo.js ✓ 0,0 dtk                                   │</text>
 <text x="86" y="608.0" class="mono tahap" style="animation-delay:7.5s" font-size="20.5" fill="#94a3b8" xml:space="preserve">│ │    ╰─ +1 −0 baris                                              │</text>
 <text x="86" y="632.5" class="mono tahap" style="animation-delay:7.5s" font-size="20.5" fill="#34d399" xml:space="preserve">│ │       + console.log(&#x27;halo&#x27;);                                   │</text>
-<text x="86" y="657.0" class="mono tahap" style="animation-delay:9.0s" font-size="20.5" fill="#e8f6ff" xml:space="preserve">│ ╰─ ⚙ bash node halo.js ✓ 0.0s                                    │</text>
+<text x="86" y="657.0" class="mono tahap" style="animation-delay:9.0s" font-size="20.5" fill="#e8f6ff" xml:space="preserve">│ ╰─ ⚙ Jalankan perintah node halo.js ✓ 0,0 dtk                                    │</text>
 <text x="86" y="681.5" class="mono tahap" style="animation-delay:9.0s" font-size="20.5" fill="#94a3b8" xml:space="preserve">│      ╰─ halo                                                     │</text>
 <text x="86" y="706.0" class="mono tahap" style="animation-delay:10.5s" font-size="20.5" fill="#e8f6ff" xml:space="preserve">│ Beres. halo.js mencetak halo saat dijalankan.                    │</text>
 <text x="86" y="730.5" class="mono tahap" style="animation-delay:10.5s" font-size="20.5" fill="#c084fc" xml:space="preserve">╰──────────────────────────────────────────────────────────────────╯</text>
-<text x="86" y="755.0" class="mono tahap" style="animation-delay:12.0s" font-size="20.5" fill="#64748b" xml:space="preserve">   ╭─────────────── selesai · 3.2s · 3 langkah ────────────────╮</text>
-<text x="86" y="779.5" class="mono tahap" style="animation-delay:12.0s" font-size="20.5" fill="#c7d2fe" xml:space="preserve">   │ nama-model · provider · sesi 6 pesan · total 12.345 tokens │</text>
+<text x="86" y="755.0" class="mono tahap" style="animation-delay:12.0s" font-size="20.5" fill="#64748b" xml:space="preserve">   ╭─────────────── selesai · 3,2 dtk · 3 langkah ────────────────╮</text>
+<text x="86" y="779.5" class="mono tahap" style="animation-delay:12.0s" font-size="20.5" fill="#c7d2fe" xml:space="preserve">   │ model-cepat · provider-saya · sesi 6 pesan · total 12.345 tokens │</text>
 <text x="86" y="804.0" class="mono tahap" style="animation-delay:12.0s" font-size="20.5" fill="#64748b" xml:space="preserve">   ╰───────────────────────────────────────────────────────────╯</text>
 <rect x="86" y="800" width="11" height="20" fill="#22d3ee" class="kursor"/>
 </svg>

@@ -215,7 +215,7 @@ test('mcp gate: plan menolak, ask prompt, yolo lolos, non-interaktif menolak', a
   const { checkPermission } = require('../lib/agent');
   const name = 'mcp__dummy__sapa';
   const plan = await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'y' }, name, { nama: 'A' }, '/tmp');
-  assert.match(String(plan), /PLAN/, 'plan menolak tool MCP: ' + plan);
+  assert.match(String(plan), /mode plan \(hanya baca\)/, 'plan menolak tool MCP: ' + plan);
   let summary = '';
   const askNo = await checkPermission(
     { mode: 'ask', interactive: true, auto: false, ask: async (s) => { summary = s; return 'n'; } },
@@ -258,7 +258,7 @@ test('mcp runTurn: tool terekspos ke model, hasil balik; plan ditolak tanpa mema
       cwd: proj, home, out: outSink(), mcp: mgr,
       gate: { mode: 'plan', interactive: false, auto: false, ask: async () => 'n' },
     });
-    assert.match(messages2.find(m => m.role === 'tool').content, /Ditolak.*PLAN/);
+    assert.match(messages2.find(m => m.role === 'tool').content, /Ditolak: mode plan/);
     assert.strictEqual(fs.readFileSync(logFile, 'utf8').split('tools/call').length, callsBefore,
       'plan: tools/call tidak sampai ke server');
   } finally { await mgr.closeAll(); srv.close(); }
@@ -409,7 +409,7 @@ test('spawn_agent isolation: plan menolak, nilai asing ditolak, tool def memuat 
   await assert.rejects(
     () => spawnSubagent({ cfg, cwd: proj, home, task: 'x', isolation: 'worktree',
       gate: { mode: 'plan', interactive: false, auto: false, ask: async () => 'n' } }),
-    /PLAN/, 'plan menolak membuat worktree');
+    /mode plan \(hanya baca\)/, 'plan menolak membuat worktree');
   await assert.rejects(
     () => spawnSubagent({ cfg, cwd: proj, home, task: 'x', isolation: 'kotak-pasir', gate: gateYolo() }),
     /isolation/, 'nilai isolation asing ditolak jujur');

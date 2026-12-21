@@ -207,7 +207,7 @@ test('S1: body /models menggantung -> timeout menembak, bukan hang', async () =>
   });
   try {
     const t0 = Date.now();
-    await assert.rejects(fetchModels({ baseURL: base, apiKey: '' }, { timeoutMs: 400 }), /Timeout/);
+    await assert.rejects(fetchModels({ baseURL: base, apiKey: '' }, { timeoutMs: 400 }), /Provider tidak menjawab dalam 0,4 dtk/);
     assert.ok(Date.now() - t0 < 3000, 'harus selesai karena timeout, bukan menunggu body');
   } finally { if (server.closeAllConnections) server.closeAllConnections(); server.close(); }
 });

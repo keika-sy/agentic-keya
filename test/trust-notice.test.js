@@ -51,7 +51,7 @@ test('startup pipa: 18 item jadi satu baris ringkas, /trust detail berkelompok',
   const out = runPipe(home, proj, '/trust\n/exit\n');
   const notice = out.split('\n').filter(l => l.includes('item project belum dipercaya'));
   assert.strictEqual(notice.length, 1, 'satu baris ringkas startup mode ketat:\n' + out);
-  assert.match(out, /Trust project: KETAT/);
+  assert.match(out, /Trust project \(kepercayaan item project\): mode ketat/);
   assert.match(notice[0].trim(), /^⚠ 19 item project belum dipercaya · \/trust untuk melihat$/);
   assert.ok(!notice[0].includes('skill-'), 'baris startup tanpa daftar nama');
   assert.match(out, /Skill \(18\):/);
@@ -149,7 +149,7 @@ test('bawaan: startup nol baris trust, skill project aktif, /trust pengaturan ma
     { KEYA_TRUST_PROJECT: '' });
   assert.ok(!out.includes('item project belum dipercaya'), 'awalan bawaan bersih:\n' + out);
   assert.match(out, /skill-00/, 'skill project tampil aktif di /skills');
-  assert.match(out, /Trust project: ON \(bawaan\)/);
+  assert.match(out, /Trust project \(kepercayaan item project\): mode bawaan/);
   assert.match(out, /skills\/skill-00 — aktif/);
   assert.match(out, /\[trust\] skills\/skill-00 dimatikan/);
   assert.match(out, /skills\/skill-00 — dimatikan/);

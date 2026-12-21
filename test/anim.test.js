@@ -196,7 +196,7 @@ print('FILE_OK' if os.path.exists(os.path.join(cwd, 'tulis.js')) else 'FILE_MISS
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
   assert.ok(out.includes('menulis tulis.js'), out);          // frame animasi tampil
   assert.ok(/\+[0-9]+\/40 baris/.test(out), out);           // penghitung baris
-  assert.ok(out.includes('write_file tulis.js ✓'), out);    // cabang final bersih
+  assert.ok(out.includes('Tulis file tulis.js ✓'), out);    // cabang final bersih
   assert.ok(out.includes('+40 −0 baris'), out);             // anak ringkasan final
   assert.ok(out.includes('FILE_OK'), out);
 });

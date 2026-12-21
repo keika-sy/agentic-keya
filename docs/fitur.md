@@ -219,7 +219,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   sesi baru tanpa mengubah asal (lihat
   [Rewind, branch, goal & review](#rewind-branch-goal--review)).
 - **`/goal <kondisi>`** — loop giliran sampai model menyatakan selesai
-  (baris `GOAL_DONE`) dan perintah `--check` (bila ada) exit 0, dengan
+  (baris `GOAL_DONE`) dan perintah `--check` (bila ada) kode keluar 0, dengan
   batas iterasi + budget tokens.
 - **`/review [provider/model]`** — review read-only `git diff`
   (staged + unstaged) oleh provider/model kedua dari config bila ada.
@@ -550,7 +550,7 @@ Loop giliran untuk satu kondisi selesai, misalnya
 `/goal semua tes hijau --check "npm test" --max 5`:
 
 - Selesai hanya bila model mengakhiri jawaban dengan baris persis
-  `GOAL_DONE` **dan** perintah `--check` (bila ada) exit 0. Check
+  `GOAL_DONE` **dan** perintah `--check` (bila ada) kode keluar 0. Check
   gagal diteruskan outputnya ke iterasi berikut; check lulus tanpa
   `GOAL_DONE` juga belum cukup.
 - Batas: `--max N` iterasi (default 10, maks 50) dan budget tokens
@@ -685,7 +685,7 @@ melaporkan kegagalannya apa adanya — hasil tidak dikarang.
   `web_search`/`web_fetch` meminta persetujuanmu dulu (query/URL tampil
   di prompt izin; web mengakses internet, jadi `plan` tidak bebas);
   `plan` non-interaktif menolak, `yolo` langsung jalan. Menjawab `a`
-  hanya menyalakan auto untuk kategori web, bukan tool lain.
+  hanya menyalakan auto kategori web selama sesi ini, bukan kategori lain.
 - **Anti-SSRF** — alamat privat/lokal/reserved (`127.0.0.1`, `10/8`,
   `172.16/12`, `192.168/16`, link-local, CGNAT, `localhost`, `*.local`,
   IPv6 loopback/ULA/link-local/mapped, dan sejenisnya) ditolak sebelum

@@ -120,7 +120,7 @@ test('26: /doctor meredaksi userinfo baseURL + error, fetch menggantung kena tim
   const t0 = Date.now();
   r = await runDoctor({ cfg, cwd: tmp('keya-26b-'), timeoutMs: 120, fetchModelsImpl: () => new Promise(() => {}) });
   assert.ok(Date.now() - t0 < 3000, 'doctor menggantung');
-  assert.match(r.text, /timeout 120ms/);
+  assert.match(r.text, /batas waktu 0,1 dtk/);
 });
 
 // ---------- 27: cost usage kosong/negatif ----------
@@ -149,7 +149,7 @@ test('28: expandDiffData/Text dibatasi baris+byte dengan penanda jujur', () => {
   assert.strictEqual(d.hidden, 3000);
   assert.strictEqual(d.add, 5000, 'hitungan asli tetap jujur');
   const text = expandDiffText([d], '', { width: 60, plain: true });
-  assert.match(text, /3000 baris diff lain tidak ditampilkan/);
+  assert.match(text, /3\.000 baris diff tersembunyi tidak ditampilkan/);
   assert.ok(text.split('\n').length <= EXPAND_MAX_LINES + 2);
 
   const long = expandDiffData('write_file', { path: 'x.js', content: 'x'.repeat(400000) }, { oldContent: null });
@@ -401,7 +401,7 @@ test('37: error provider pun menyimpan sesi+cost', async () => {
     child.stdin.write('halo error\n/exit\n');
     child.stdin.end();
     await exited;
-    assert.match(out(), /Provider HTTP 500/);
+    assert.match(out(), /Server provider bermasalah \(HTTP 500\)/);
     const sessionsDir = path.join(home, '.keya', 'sessions');
     const files = fs.readdirSync(sessionsDir).filter(f => f.endsWith('.json'));
     assert.strictEqual(files.length, 1, files.join(','));

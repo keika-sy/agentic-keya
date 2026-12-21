@@ -176,7 +176,7 @@ test('renderer kotak: write 30 baris -> 10 isi + penanda … +20 baris lain', as
   assert.ok(text.includes('+30 −0 baris'), text);
   assert.ok(text.includes('console.log(10);'), text);
   assert.ok(!text.includes('console.log(11);'), text);
-  assert.ok(text.includes('… +20 baris lain'), text);
+  assert.ok(text.includes('… +20 tersembunyi · /expand'), text);
   for (const l of text.split('\n').filter(Boolean)) assert.strictEqual(ui.visLen(l), 60, l);
 });
 

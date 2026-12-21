@@ -139,7 +139,7 @@ test('56: gate kategori rahasia — ask/plan minta izin, non-interaktif menolak,
   const gateAsk = { mode: 'ask', interactive: true, ask: async (s) => { asked = s; return 'y'; } };
   assert.strictEqual(await checkPermission(gateAsk, 'read_file', { path: '.env' }, proj), true);
   assert.match(asked, /RAHASIA/);
-  assert.match(asked, /kategori: rahasia/);
+  assert.match(asked, /kategori rahasia saja/);
   const gatePlan = { mode: 'plan', interactive: true, ask: async () => 'n' };
   assert.strictEqual(await checkPermission(gatePlan, 'read_file', { path: '.env' }, proj), 'Ditolak oleh user.');
   const gatePlanNo = { mode: 'plan', interactive: false, ask: async () => 'y' };

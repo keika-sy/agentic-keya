@@ -84,7 +84,7 @@ test('menu e2e: daftar→pakai→model→rename→key→tes→segarkan→cari→
   assert.ok(h.shown.some(s => s.includes('✓ dua-baru terhubung') && s.includes('3 model')), h.shown.join(' | '));
   assert.ok(h.shown.some(s => s.includes('satu:alpha-1') && s.includes('dua-baru:alpha-9')), 'cari model ketemu lintas provider');
   assert.ok(h.shown.some(s => s.includes('✓ provider aktif "dua-baru" ada')), 'validasi aktif ok');
-  assert.ok(h.shown.some(s => s.includes('⚠ satu: apiKey kosong')), 'validasi peringatan key kosong');
+  assert.ok(h.shown.some(s => s.includes('⚠ satu: kunci API kosong')), 'validasi peringatan key kosong');
   const backups = fs.readdirSync(path.join(h.keyaDir, 'backups'));
   assert.strictEqual(backups.length, 1);
   assert.strictEqual(fs.statSync(path.join(h.keyaDir, 'backups', backups[0])).mode & 0o777, 0o600, 'backup 0600');

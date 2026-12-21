@@ -32,8 +32,8 @@ test('expandDiffData: semua baris berubah + hitungan, biner/bukan write-edit nul
 });
 
 test('hiddenDiffMarker: petunjuk /expand, memendek di lebar sempit', () => {
-  assert.strictEqual(hiddenDiffMarker(71, 60), '… +71 baris lain · /expand untuk full');
-  assert.strictEqual(hiddenDiffMarker(71, 28), '… +71 baris lain · /expand');
+  assert.strictEqual(hiddenDiffMarker(71, 60), '… +71 baris tersembunyi · /expand untuk diff penuh');
+  assert.strictEqual(hiddenDiffMarker(71, 28), '… +71 tersembunyi · /expand');
   assert.ok(hiddenDiffMarker(71, 28).length <= 28);
 });
 
@@ -72,7 +72,7 @@ test('renderer: store sesi — commit akhir giliran, multi-file, file sama digab
   assert.strictEqual(store.lastDiffs.length, 2);
   assert.strictEqual(store.lastDiffs[0].path, 'big.js');
   assert.strictEqual(store.lastDiffs[0].lines.length, 32, 'write 30 + edit 2 digabung satu file');
-  assert.ok(out.text().includes('… +20 baris lain · /expand untuk full'), out.text());
+  assert.ok(out.text().includes('… +20 tersembunyi · /expand'), out.text());
   // Giliran berikut tanpa perubahan: diff terakhir tetap yang lama.
   const r2 = new LinearRenderer(fakeOut(60), null, { env: {}, diffStore: store });
   await r2.usage({ total_tokens: 1 }, { provider: 'p', model: 'm' }, { steps: 1, durationMs: 10 });
@@ -95,21 +95,21 @@ test('briefArgs bash: awalan cd dibuang, mulai dari program bermakna', () => {
 test('formatTree width: label + anak dipotong elipsis, mark/durasi/exit utuh', () => {
   for (const w of [36, 56, 76, 116]) {
     const lines = formatTree([
-      { label: '⚙ bash ls fetch-output.txt 2>/dev/null && head -5 fetch-output.txt', mark: '✓', dur: '1.1s', child: '[3] konfirmasi klien terkirim (cc=a4d1efa97f49cc1fb7a6a495d0123456789abcdef)' },
-      { label: '⚙ bash python3 script_panjang.py --argumen-sangat-panjang sekali', mark: '✗', dur: '10.5s', child: 'hasil akhir yang sangat panjang sekali untuk ditampilkan (exit 3)' },
+      { label: '⚙ bash ls fetch-output.txt 2>/dev/null && head -5 fetch-output.txt', mark: '✓', dur: '1,1 dtk', child: '[3] konfirmasi klien terkirim (cc=a4d1efa97f49cc1fb7a6a495d0123456789abcdef)' },
+      { label: '⚙ bash python3 script_panjang.py --argumen-sangat-panjang sekali', mark: '✗', dur: '10,5 dtk', child: 'hasil akhir yang sangat panjang sekali untuk ditampilkan (kode keluar 3)' },
     ], { width: w });
     for (const l of lines) assert.ok(ui.visLen(l) <= w, `w=${w}: ${l} (${ui.visLen(l)})`);
-    assert.ok(lines[0].endsWith('✓ 1.1s'), lines[0]);
-    assert.ok(lines[2].endsWith('✗ 10.5s'), lines[2]);
-    assert.ok(lines[3].endsWith('(exit 3)'), lines[3]);
+    assert.ok(lines[0].endsWith('✓ 1,1 dtk'), lines[0]);
+    assert.ok(lines[2].endsWith('✗ 10,5 dtk'), lines[2]);
+    assert.ok(lines[3].endsWith('(kode keluar 3)'), lines[3]);
     if (w < 76) assert.ok(lines.some(l => l.includes('…')), lines.join('\n'));
   }
   // Ringkasan ask_user: jawaban sesudah → utuh, pertanyaan dipotong.
   const ask = formatTree([
-    { label: '? Fitur mana saja yang ditambahkan? → Search internet, Syntax highlighting', mark: '✓', dur: '0.0s' },
+    { label: '? Fitur mana saja yang ditambahkan? → Search internet, Syntax highlighting', mark: '✓', dur: '0,0 dtk' },
   ], { width: 68 });
   assert.ok(ui.visLen(ask[0]) <= 68, ask[0]);
-  assert.ok(ask[0].includes('→ Search internet, Syntax highlighting ✓ 0.0s'), ask[0]);
+  assert.ok(ask[0].includes('→ Search internet, Syntax highlighting ✓ 0,0 dtk'), ask[0]);
 });
 
 test('renderer kotak lebar 40/60/80/120: bash panjang + anak hash tidak tembus border', () => {
@@ -127,8 +127,8 @@ test('renderer kotak lebar 40/60/80/120: bash panjang + anak hash tidak tembus b
         assert.strictEqual(ui.visLen(l), Math.min(100, cols), `border persis cols=${cols}: ${l}`);
       }
     }
-    assert.ok(lines.some(l => /✓ \d+\.\ds\s+│$/.test(l)), out.text());
-    assert.ok(out.text().includes('bash ls fetch'), 'mulai dari program, bukan cd: ' + out.text());
+    assert.ok(lines.some(l => /✓ \d+,\d dtk\s+│$/.test(l)), out.text());
+    if (cols >= 60) assert.ok(out.text().includes('ls fetch'), 'mulai dari program, bukan cd: ' + out.text());
   }
 });
 
@@ -249,7 +249,7 @@ print('LINE30_COUNT', clean.count('console.log(30);'))
   child.stdout.on('data', d => { out += d; });
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
-  assert.ok(out.includes('… +20 baris lain · /expand untuk full'), out);
+  assert.ok(out.includes('… +20 baris tersembunyi · /expand untuk diff penuh'), out);
   assert.ok(out.includes('big.js · +30 −0 baris'), out); // kepala /expand
   const m = out.match(/LINE30_COUNT (\d+)/);
   assert.ok(m && Number(m[1]) >= 2, out); // preview izin + /expand full

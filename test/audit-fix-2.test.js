@@ -56,7 +56,7 @@ test('audit2-4: giliran hasil clamp benar-benar ditolak gate (plan/ask/yolo)', a
   const effPlan = commands.resolveCommandMode('plan', 'yolo').mode;
   const denied = await checkPermission(
     { mode: effPlan, interactive: true, ask: async () => 'y' }, 'write_file', { path: 'x.txt' }, cwd);
-  assert.match(String(denied), /PLAN read-only/);
+  assert.match(String(denied), /mode plan \(hanya baca\)/);
   // Sesi ask + command yolo -> tetap ask: ditanya, jawaban n = ditolak.
   const effAsk = commands.resolveCommandMode('ask', 'yolo').mode;
   let asked = 0;
@@ -68,7 +68,7 @@ test('audit2-4: giliran hasil clamp benar-benar ditolak gate (plan/ask/yolo)', a
   const effYoloPlan = commands.resolveCommandMode('yolo', 'plan').mode;
   const deniedYolo = await checkPermission(
     { mode: effYoloPlan, interactive: false }, 'bash', { command: 'ls' }, cwd);
-  assert.match(String(deniedYolo), /PLAN read-only/);
+  assert.match(String(deniedYolo), /mode plan \(hanya baca\)/);
 });
 
 test('audit2-4: templatePreview maks 3 baris, potong, tanpa escape terminal', () => {
@@ -270,7 +270,7 @@ test('audit2-4 pipa: sesi plan + command global mode:yolo tetap plan, tool tulis
         setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, 3000).unref();
       })();
     });
-    assert.match(out, /mode=plan \(giliran ini\)/, 'catatan mode efektif plan');
+    assert.match(out, /mode plan \(baca saja, tidak mengubah apa pun\) \(giliran ini\)/, 'catatan mode efektif plan');
     assert.match(out, /mode command yolo diturunkan ke mode sesi plan/, 'catatan clamp jujur');
     assert.ok(!fs.existsSync(path.join(proj, 'jahat.txt')), 'tool tulis tidak jalan di plan');
   } finally { srv.close(); }

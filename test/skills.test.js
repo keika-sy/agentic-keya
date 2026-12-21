@@ -361,7 +361,7 @@ test('skills: install_skill di mode plan ditolak, tidak terpasang', async () => 
       [{ role: 'system', content: 's' }, { role: 'user', content: 'pasang skill itu' }],
       { cwd: proj, gate, renderer: r, globalSkillsDir: g });
     const inst = r.toolResults.find(t => t.name === 'install_skill');
-    assert.ok(inst && /Ditolak: mode PLAN/.test(inst.result), JSON.stringify(r.toolResults));
+    assert.ok(inst && /Ditolak: mode plan \(hanya baca\)/.test(inst.result), JSON.stringify(r.toolResults));
     assert.ok(!fs.existsSync(path.join(g, 'baru')));
   } finally { server.close(); }
 });
@@ -454,7 +454,7 @@ print(clean)
   assert.ok(out.includes('Pilih skill untuk dimuat'), out);
   assert.ok(out.includes('demo'), out);
   assert.ok(/skill demo dimuat/.test(out), out);
-  assert.ok(out.includes('load_skill demo ✓'), out);
+  assert.ok(out.includes('Muat skill demo ✓'), out);
   assert.ok(/demo · \d+ baris/.test(out), out);
   assert.ok(out.includes('Jawaban memakai DEMO-MARKER.'), out);
 });

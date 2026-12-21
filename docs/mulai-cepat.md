@@ -152,7 +152,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/resume` · `/sessions` | Pilih & muat sesi tersimpan |
 | `/rewind [n] [--files]` | Mundur n giliran percakapan (default 1); `--files` sekalian rollback file ke checkpoint bersesuaian |
 | `/branch [nama]` | Fork sesi jadi sesi baru (asal utuh), lanjut di branch |
-| `/goal <kondisi> [--check "<perintah>"] [--max N]` | Loop sampai `GOAL_DONE` + check exit 0 (default maks 10 iterasi) |
+| `/goal <kondisi> [--check "<perintah>"] [--max N]` | Loop sampai `GOAL_DONE` + check kode keluar 0 (bawaan maks 10 iterasi) |
 | `/goal` · `/goal clear` | Status goal / batalkan goal |
 | `/review [provider/model]` | Review read-only git diff staged+unstaged |
 | `/mcp` | Daftar server MCP + tool + status trust |
@@ -220,8 +220,8 @@ Contoh `config.json`:
 
 Kunci opsional: `theme`, `notify` (boolean), `maxSteps` (1–500),
 `stripReasoning` (boolean), `markdown` (boolean), `syntaxHighlight`
-(boolean), `treeDiff` (boolean), `treeDiffLines` (0–100, default 10;
-0 = mini-diff mati), `checkpointAuto` (boolean, default nyala), `trustProject` (boolean, default nyala = item prompt project langsung aktif, hook/MCP tetap wajib izin per hash; `false` = mode ketat semua item wajib `/trust` per hash). Per
+(boolean), `treeDiff` (boolean), `treeDiffLines` (0–100, bawaan 10;
+0 = mini-diff mati), `checkpointAuto` (boolean, bawaan nyala), `trustProject` (boolean, bawaan nyala = item prompt project langsung aktif, hook/MCP tetap wajib izin per hash; `false` = mode ketat semua item wajib `/trust` per hash). Per
 provider boleh ada `contextWindow` (angka tokens) dan/atau
 `contextWindows` (peta nama model → angka) untuk persen + peringatan
 di `/context`; tidak diisi = window tidak diketahui. Config lama

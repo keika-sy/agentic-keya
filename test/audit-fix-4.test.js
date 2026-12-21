@@ -116,7 +116,7 @@ test('17: summarize bash background jujur; job melewati batas waktu dihentikan s
   assert.match(summarize('bash', { command: 'sleep 9', background: true }), /bash \(background, batas waktu 60 menit/);
   assert.match(summarize('bash', { command: 'sleep 9', background: true, timeout: 120 }), /batas waktu 2 menit/);
   assert.match(summarize('bash', { command: 'sleep 9', background: true, timeout: 99999 }), /batas waktu 60 menit/, 'timeout raksasa dipotong batas job');
-  assert.match(summarize('bash', { command: 'ls' }), /bash \(timeout 60 detik\)/);
+  assert.match(summarize('bash', { command: 'ls' }), /bash \(batas waktu 60 detik\)/);
 
   const proj = tmp('keya-17-');
   const jm = new JobManager({ termGraceMs: 200, killWaitMs: 2000 });
@@ -242,14 +242,14 @@ test('20: @file/gambar dibatasi jumlah + total ukuran per prompt, kelebihan dito
   r = expandAtFiles(bn.join(' '), proj);
   const injected = r.text.length - bn.join(' ').length;
   assert.ok(injected <= MAX_TOTAL_TEXT + 2000, `total teks ${injected} <= 128KB + label`);
-  assert.match(r.text + r.notes.join('\n'), /128KB/);
+  assert.match(r.text + r.notes.join('\n'), /128 KB/);
 
   // 3 gambar 4MB valid PNG header: total maks 10MB -> gambar ketiga ditolak.
   const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(4 * 1024 * 1024)]);
   for (let i = 0; i < 3; i++) fs.writeFileSync(path.join(proj, `g${i}.png`), png);
   r = expandAtFiles('@g0.png @g1.png @g2.png', proj);
   assert.strictEqual(r.images.length, 2);
-  assert.match(r.notes.join('\n'), /total gambar per prompt melebihi batas 10MB/);
+  assert.match(r.notes.join('\n'), /total gambar per prompt melebihi batas 10 MB/);
 });
 
 // ---------- 21: race config antarproses ----------

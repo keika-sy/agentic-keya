@@ -342,7 +342,7 @@ test('spawn_agent: mode plan induk diwarisi anak (write ditolak PLAN)', async ()
     await runTurn({ baseURL: base, apiKey: '', model: 'm', provider: 'satu' }, messages,
       { cwd: proj, home, gate: { mode: 'plan', interactive: false, auto: false, ask: async () => 'n' }, out: outSink() });
     assert.ok(!fs.existsSync(path.join(proj, 'plan.txt')), 'plan: write anak tidak terjadi');
-    assert.match(messages.find(m => m.role === 'tool').content, /PLAN read-only/);
+    assert.match(messages.find(m => m.role === 'tool').content, /mode plan \(hanya baca\)/);
   } finally { srv.close(); }
 });
 

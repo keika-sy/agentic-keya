@@ -204,7 +204,7 @@ test('wizard interaktif: baseURL tidak valid ditolak, lalu URL valid diterima', 
   const hasil = await p;
   session.close();
   assert.strictEqual(hasil.baseURL, 'https://api.example.com/v1');
-  assert.ok(output.text().includes('baseURL harus URL http:// atau https:// yang valid'), output.text());
+  assert.ok(output.text().includes('Alamat API harus URL http:// atau https:// yang valid'), output.text());
   assert.ok(!/preset/i.test(output.text()), 'langkah preset tidak tampil');
 });
 
@@ -232,7 +232,7 @@ test('wizard interaktif: fetch gagal -> manual; Ubah model mengulang langkah mod
     ENTER); // ambil daftar -> gagal
   await new Promise(r => setTimeout(r, 20));
   send('model-salah', ENTER,   // manual (sesudah fetch gagal)
-    DOWN, ENTER,               // Ringkasan: Ubah model
+    DOWN, DOWN, DOWN, DOWN, ENTER, // Ringkasan: Ubah model (lewat nama/alamat/kunci)
     DOWN, ENTER,               // Model: ketik manual
     'model-benar', ENTER,
     ENTER);                    // Simpan
@@ -241,7 +241,7 @@ test('wizard interaktif: fetch gagal -> manual; Ubah model mengulang langkah mod
   assert.strictEqual(hasil.model, 'model-benar');
   assert.strictEqual(hasil.baseURL, 'https://api.example.net/v1');
   assert.strictEqual(hasil.fetchedModels, null);
-  assert.ok(logs.some(l => l.includes('Gagal ambil model: HTTP 401')));
+  assert.ok(logs.some(l => l.includes('Gagal ambil daftar model: HTTP 401')));
 });
 
 test('wizard interaktif: Ctrl+C di tengah melempar CancelError, store utuh', async () => {
@@ -257,15 +257,15 @@ test('wizard interaktif: Ctrl+C di tengah melempar CancelError, store utuh', asy
 // Non-TTY: wizard teks langsung isi baseURL (pipa stdin), config 0600.
 test('pipa: wizard teks tanpa preset + baseURL invalid ditolak lalu diperbaiki', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'keya-wiz-'));
-  const input = ['pipaprovider', 'bukan-url', 'https://api.example.com/v1', 'kunci-pipa', 'n', 'model-pipa', ''].join('\n');
+  const input = ['pipaprovider', 'bukan-url', 'https://api.example.com/v1', 'kunci-pipa', 'n', 'model-pipa', 's', ''].join('\n');
   const out = execFileSync(process.execPath, [path.join(__dirname, '..', 'bin', 'keya.js'), 'provider', 'add'], {
     input, env: { ...process.env, HOME: home }, encoding: 'utf8',
   });
-  assert.ok(out.includes('Nama provider:'), out);
-  assert.ok(out.includes('baseURL (mis. https://api.example.com/v1):'), out);
-  assert.ok(out.includes('baseURL harus URL http:// atau https:// yang valid'), out);
+  assert.ok(out.includes('Nama provider (nama bebas'), out);
+  assert.ok(out.includes('Alamat API / baseURL (mis. https://api.example.com/v1):'), out);
+  assert.ok(out.includes('Alamat API harus URL http:// atau https:// yang valid'), out);
   assert.ok(!/preset/i.test(out), out);
-  assert.ok(out.includes('Provider "pipaprovider" tersimpan'), out);
+  assert.ok(out.includes('Provider "pipaprovider" tersimpan dan langsung aktif (provider pertama)'), out);
   const cfgPath = path.join(home, '.keya', 'config.json');
   const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
   assert.strictEqual(cfg.providers.pipaprovider.baseURL, 'https://api.example.com/v1');

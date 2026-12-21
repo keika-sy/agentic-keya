@@ -2,6 +2,27 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.31.1** — microcopy + pengalaman pertama. Konfirmasi
+  sekali-jalan (trust, rollback, hapus, worktree) hanya menampilkan
+  `[y]/[n]`; `[a] auto` hanya muncul bila benar-benar menyalakan auto
+  kategori itu selama sesi, dengan cakupan dan durasi disebut eksplisit
+  — tidak ada auto yang diam-diam mencakup kategori lain. Pengguna
+  baru tidak lagi melihat provider contoh seolah terkonfigurasi:
+  banner/dashboard/daftar provider jujur "belum ada provider" dan
+  mengarahkan ke `keya provider add`; provider pertama yang ditambah
+  langsung aktif. Jawaban izin `yes`/`ok` diterima, typo/Enter ditanya
+  ulang (maks 3 percobaan), Esc/Ctrl+C menolak dengan jelas. Wizard
+  provider memakai label "alamat API"/"kunci API", menjelaskan
+  provider vs model, dan ringkasannya bisa mengoreksi tiap field.
+  Error provider 401/403/404/429/5xx/jaringan dipetakan ke kalimat
+  Indonesia + langkah berikut (detail mentah ringkas tetap ada).
+  Hapus provider CLI, `/clear`, dan `/checkpoint hapus` terkonfirmasi
+  dengan detail akibatnya. HELP dan `/help` berkelompok per kategori
+  dan muat lebar HP; slash tak dikenal memberi saran; istilah teknis
+  (mode, trust, checkpoint, worktree, hash, kode keluar) diberi gloss
+  di titik pakai; satu konsep satu nama (bawaan, segarkan, tokens,
+  kamu), angka/durasi format Indonesia, footer mengutamakan
+  model/provider, nama tool manusiawi, penanda aktif picker seragam.
 - **v0.31.0** — ketahanan giliran. Provider transien (408/425/429/
   5xx/jaringan) di-retry terbatas dengan backoff + `Retry-After`
   (`KEYA_RETRY_MAX`/`KEYA_RETRY_BASE_MS`), 4xx permanen tidak;

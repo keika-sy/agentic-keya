@@ -426,7 +426,7 @@ test('pipa: mode plan frontmatter menolak write; model+mode pulih sesudah gilira
     writeFile(home, '.keya/commands/cek.md', '---\nmodel: model-khusus\nmode: plan\n---\nCek saja, jangan ubah.\n');
     const { out } = await runPipeAsync(home, proj, '/cek\nhalo biasa\n/exit\n');
     assert.ok(!fs.existsSync(path.join(proj, 'jahat.txt')), 'mode plan: write tidak terjadi');
-    assert.match(JSON.stringify(requests[1].messages), /PLAN read-only/, 'penolakan plan sampai ke model');
+    assert.match(JSON.stringify(requests[1].messages), /mode plan \(hanya baca\)/, 'penolakan plan sampai ke model');
     assert.strictEqual(requests[0].model, 'model-khusus');
     assert.strictEqual(requests[2].model, 'model-utama', 'model pulih sesudah giliran command');
     assert.match(out, /selesai 3/);
