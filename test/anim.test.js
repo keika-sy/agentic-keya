@@ -182,8 +182,20 @@ def drain(sec):
             except OSError: break
             if not d: break
             out += d
-drain(1.5); os.write(master, b'buat file tulis.js\\r'); drain(2.5)
-os.write(master, b'y\\r'); drain(3.5)
+def drain_until(marker, sec=12.0):
+    # Tunggu penanda nyata, bukan tidur tetap: di CI Node 13 startup
+    # + giliran bisa lebih lambat dari jendela tetap, dan 'y' yang
+    # tiba sebelum prompt izin masuk antrean baris (bukan jawaban
+    # izin) sehingga giliran menggantung.
+    end = time.time() + sec
+    while time.time() < end:
+        clean_now = re.sub(r'\\x1b\\[[0-9;?]*[A-Za-z]', '', out.decode('utf-8', 'replace'))
+        if marker in clean_now: return True
+        drain(0.2)
+    return False
+drain_until('mode ask'); os.write(master, b'buat file tulis.js\\r')
+drain_until('izin'); os.write(master, b'y\\r')
+drain_until('Beres, file ditulis.')
 os.write(master, b'/exit\\r'); drain(1.0)
 try: os.kill(pid, signal.SIGKILL)
 except ProcessLookupError: pass
