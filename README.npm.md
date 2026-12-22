@@ -58,6 +58,8 @@ Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya penuh.
   server MCP (stdio + streamable HTTP).
 - `multi_edit` atomik, tool `todo`, diagnostik sintaks sesudah edit,
   headless `keya run --json` + prompt stdin, cari/ekspor sesi.
+- Failover provider cadangan (`/fallback`), antre prompt offline
+  (`/queue` + `/lanjut`), budget token sesi (`/budget`).
 - `/cost` per model+provider, `/context`, dan `/doctor` cek kesehatan
   config/provider/skills/agent/hook/MCP/Node/git/folder project
   (tidak mengubah file; menghubungi provider).

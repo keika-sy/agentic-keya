@@ -163,6 +163,10 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   diagnostik sintaks JS/JSON sesudah edit. Headless:
   `keya run --json` + prompt stdin. Sesi bisa dicari dari isinya
   (`/sessions cari`) dan diekspor (`/sessions ekspor md|json`).
+- Tahan jaringan putus: failover otomatis ke provider cadangan
+  (`/fallback`), prompt offline diantre persisten dan terkirim saat
+  koneksi balik (`/queue`, `/lanjut` tanpa mengulang tool), budget
+  token sesi mode hemat kuota (`/budget`, mati bila belum diatur).
 - Jujur soal biaya dan konteks: `/cost` per model+provider,
   `/context` per kategori, `/doctor` cek kesehatan
   config/provider/skills/agent/hook/MCP/Node/git/folder project
@@ -194,7 +198,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.32.1, suite test 527 hijau. Keya dipakai harian di Termux dan
+Versi 0.33.0, suite test 540 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk

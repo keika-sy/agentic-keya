@@ -138,6 +138,10 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/checkpoint hapus <nomor\|id>` | Hapus checkpoint (argumen wajib) |
 | `/rollback [id]` | Balikkan file ke checkpoint (default terakhir) |
 | `/cost` | Rincian tokens sesi per model+provider (subagent berlabel `subagent:<nama>`) |
+| `/budget [angka\|off]` | Budget token sesi mode hemat kuota (mati bila belum diatur; peringatan 80% + kompresi agresif, habis ditanya/berhenti) |
+| `/fallback [nama1,nama2\|off]` | Urutan provider cadangan failover otomatis (provider aktif config tidak berubah) |
+| `/queue [batal <nomor\|id\|semua>\|kirim]` | Antre prompt offline: daftar, batalkan, coba kirim sekarang |
+| `/lanjut` | Lanjutkan giliran terputus tanpa mengulang tool yang hasilnya tercatat |
 | `/context` | Estimasi konteks per kategori + persen window bila diketahui |
 | `/commands` | Daftar custom command + status trust/bentrok |
 | `/rules` | Daftar rules + status aktif |
@@ -209,6 +213,7 @@ Semua state lokal ada di `~/.keya/`:
 | `~/.keya/config.json.lock` | Lock antarproses saat config ditulis (sementara; hilang sesudah tulis selesai, lock yatim diambil alih) |
 | `~/.keya/checkpoints/<id>/` | Satu checkpoint: `manifest.json` + `files/` snapshot isinya |
 | `~/.keya/sessions/<file>.cost` | Sidecar rincian tokens per sesi (di samping file sesinya) |
+| `~/.keya/queue.json` | Antre prompt offline REPL (mode `0600`; terkirim otomatis saat koneksi balik, kelola `/queue`) |
 
 Contoh `config.json`:
 
@@ -251,6 +256,9 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 | `retryBaseMs` | Jeda dasar backoff retry dalam ms (0–30000, bawaan 500; env `KEYA_RETRY_BASE_MS` menang) |
 | `envAllow` | Nama env tambahan yang boleh diteruskan ke proses anak walau berpola rahasia: array nama atau string pisah koma; digabung dengan `KEYA_ENV_ALLOW` |
 | `updateCheck` | Boolean pemberitahuan versi baru di REPL (bawaan nyala, cek npm maks sekali sehari; `false` mematikan; env `KEYA_UPDATE_CHECK` menang) |
+| `fallbackProviders` | Urutan nama provider cadangan failover otomatis sesudah retry transien habis (array nama atau string pisah koma; atur `/fallback nama1,nama2`; env `KEYA_FALLBACK_PROVIDERS` menang; provider aktif tidak ditimpa) |
+| `tokenBudget` | Budget token sesi mode hemat kuota (angka; tidak diatur = mati; atur `/budget <angka>`; env `KEYA_TOKEN_BUDGET` menang, `0` = mati) |
+| `offlineQueue` | Boolean antre prompt saat jaringan putus di REPL (bawaan nyala; `false` mematikan; env `KEYA_OFFLINE_QUEUE` menang) |
 
 Kunci per provider di dalam `providers.<nama>`:
 
@@ -302,6 +310,10 @@ dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_RETRY_BASE_MS` | Jeda dasar backoff retry provider (default 500 ms) |
 | `KEYA_ENV_ALLOW` | Nama env tambahan yang boleh diteruskan ke proses anak (bash/job/hook/goal), pisah koma — lihat catatan env rahasia di bawah |
 | `KEYA_UPDATE_CHECK=0\|1` | `0` = matikan pemberitahuan versi baru di REPL |
+| `KEYA_FALLBACK_PROVIDERS` | Urutan provider cadangan failover pisah koma (kosong = tanpa cadangan; menang atas config `fallbackProviders`) |
+| `KEYA_TOKEN_BUDGET` | Budget token sesi (`0` = mati; menang atas config `tokenBudget`) |
+| `KEYA_OFFLINE_QUEUE=0\|1` | `0` = matikan antre prompt offline REPL |
+| `KEYA_OFFLINE_PROBE_MS` | Jeda awal probe koneksi antre offline (bawaan 5000 ms, backoff berlipat maks 60 detik) |
 
 Env boolean (`KEYA_YOLO`, `KEYA_DASHBOARD`, `KEYA_SIMPLE`,
 `KEYA_NO_ANIM`, `KEYA_NO_BOX`, `KEYA_NO_BAR`, dan yang bertanda

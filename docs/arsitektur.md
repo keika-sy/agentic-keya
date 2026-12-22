@@ -75,6 +75,7 @@ lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/tokens)
 lib/review.js          /review read-only git diff (target cross-model, potong diff)
 lib/mcp.js             MCP client stdio + streamable HTTP (.keya/mcp.json, trust, gate, timeout)
 lib/update-check.js    Pemberitahuan versi baru (cek npm sekali sehari, cache, bisa dimatikan)
+lib/resilience.js      Ketahanan jaringan: failover provider, antre offline persisten, probe koneksi, lanjut giliran terputus, budget token sesi
 lib/worktree.js        Git worktree .keya/worktrees + branch keya/<nama>
 lib/trust.js           Trust project dua lapis (prompt bawaan aktif, eksekusi izin per hash) + instruksi AGENTS.md/KEYA.md
 lib/checkpoint.js      Snapshot checkpoint ~/.keya/checkpoints + rollback + retensi

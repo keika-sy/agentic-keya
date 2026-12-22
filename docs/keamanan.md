@@ -24,6 +24,8 @@ Model izin dan batas keamanan Agentic Keya. Kembali ke [README](../README.md).
 | Web (`web_search`/`web_fetch`) | Gate izin kategori web; anti-SSRF + redirect tervalidasi; query/URL terkirim ke mesin pencari/situs tujuan |
 | Config (`~/.keya/config.json`) | Mode `0600`, direktori `0700`, tulis atomik di bawah lock; config rusak tidak pernah ditimpa; API key tidak pernah ditampilkan utuh |
 | `/doctor` | Tidak mengubah file/config apa pun dan tidak men-start server MCP; tapi ia menghubungi provider (`GET /models`) dan menjalankan `git --version` — jadi bukan tanpa efek jaringan sama sekali |
+| Failover provider (`fallbackProviders`) | Hanya gangguan transien (408/425/429/5xx/jaringan) sesudah retry habis; cadangan memakai baseURL/model/**kunci miliknya sendiri** — kunci provider utama (termasuk `KEYA_API_KEY` dari env) tidak pernah dikirim ke alamat cadangan; `activeProvider` config tidak ditimpa, pindah hanya sisa giliran dan selalu dengan catatan terlihat; percakapan yang sama terkirim ke provider cadangan (itu inti failover — atur hanya provider yang kamu percaya) |
+| Antre offline (`~/.keya/queue.json`) | Isi prompt tersimpan lokal mode `0600` + tulis atomik, hanya dikirim ke provider saat prompt akhirnya jalan; prompt folder lain tidak dijalankan otomatis dari folder yang salah; probe `GET /models` berkala backoff (tanpa isi percakapan); batal kapan pun lewat `/queue batal` |
 
 - **Batas project** — semua tool file dikunci ke direktori kerja saat ini;
   target diselesaikan lewat `realpath`, jadi symlink yang menunjuk keluar

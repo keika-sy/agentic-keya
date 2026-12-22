@@ -2,6 +2,38 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.33.0** — ketahanan jaringan + hemat kuota. Failover provider
+  otomatis: sesudah retry transien provider utama habis
+  (408/425/429/5xx/jaringan), request dicoba ke provider cadangan
+  berikutnya sesuai urutan config `fallbackProviders` (atur juga
+  `/fallback nama1,nama2`, env `KEYA_FALLBACK_PROVIDERS`), memakai
+  model + kunci milik cadangan itu; catatan pindah X→Y + alasan
+  tampil di giliran dan kotak selesai menyebut yang melayani.
+  Failover hanya sisa giliran itu — `activeProvider` config tidak
+  ditimpa, giliran berikut mulai dari provider aktif; error
+  permanen (400/401/403/404) tidak failover. Di batas request
+  model, jadi tool yang sudah jalan tidak diulang. Antre offline
+  REPL: prompt yang gagal karena jaringan tersimpan persisten di
+  `~/.keya/queue.json` (0600, maks 20), status terlihat,
+  `/queue` daftar/batal/kirim, probe `GET /models` backoff
+  5→60 detik, terkirim otomatis saat koneksi balik (prompt folder
+  lain tidak dikirim otomatis dari folder yang salah); giliran
+  putus di tengah dilanjutkan dari riwayat tercatat tanpa
+  mengulang tool (`/lanjut` manualnya), tool berstatus tidak
+  diketahui ditanyakan lalu ditandai jujur. Sesi kini juga
+  tersimpan di tengah giliran (throttle) supaya crash bisa
+  dilanjut. Prompt bergambar/delegasi agent dan mode headless/
+  dashboard tidak mengantre — batas itu disebut jujur. Matikan
+  antre: `offlineQueue:false` / `KEYA_OFFLINE_QUEUE=0`. Budget
+  token sesi (`tokenBudget` config / `KEYA_TOKEN_BUDGET` /
+  `/budget <angka>`, mati bila belum diatur): sisa tampil di kotak
+  selesai, status, dan `/cost`; ≥80% peringatan sekali per sesi +
+  kompresi agresif sekali per giliran; habis = ditanya di REPL
+  (lanjut giliran itu saja atas izin) atau berhenti jujur
+  non-interaktif. `/doctor` melaporkan cadangan
+  sah/bermasalah, budget, dan antre menunggu. Output
+  `keya run --json` kini menyertakan `notes` (termasuk catatan
+  failover/budget).
 - **v0.32.1** — temuan rendah sisa + fitur masuk akal. Bug kecil
   diperbaiki: `read_file` tidak lagi menghitung baris hantu sesudah
   newline akhir (file kosong = 0 baris); `@file` menerima nama

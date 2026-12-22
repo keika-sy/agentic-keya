@@ -208,6 +208,55 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   ambigu, bentuk `/model <provider>/<model>` diterima bila tidak
   bentrok dengan nama model ber-slash. `/provider` tetap ada.
 
+### Ketahanan jaringan & hemat kuota
+
+- **Failover provider otomatis** — sesudah retry transien provider
+  utama habis (408/425/429/5xx/jaringan putus), request yang sama
+  dicoba ke provider cadangan berikutnya sesuai urutan config
+  `fallbackProviders` (array nama; atur juga lewat
+  `/fallback nama1,nama2`, kosongkan `/fallback off`, env
+  `KEYA_FALLBACK_PROVIDERS` pisah koma menang). Cadangan memakai
+  model + kunci miliknya sendiri. Catatan jujur tampil di giliran
+  (pindah dari X ke Y + alasan) dan kotak selesai menyebut provider
+  yang benar-benar melayani. Failover hanya untuk sisa giliran itu:
+  `activeProvider` di config **tidak** ditimpa diam-diam, giliran
+  berikut mulai lagi dari provider aktif pilihanmu. Error permanen
+  (400/401/403/404, mis. kunci salah/model tidak ada) tidak
+  failover — berhenti jujur. Failover terjadi di batas request
+  model: tool yang sudah jalan tidak diulang, riwayat tool tetap
+  berpasangan. Nama cadangan yang tidak dikenal/sama dengan aktif
+  dilewati dan dilaporkan `/doctor` + `/fallback`.
+- **Tahan jaringan putus (REPL)** — prompt yang gagal terkirim
+  karena jaringan diantre persisten di `~/.keya/queue.json`
+  (mode `0600`, maks 20 prompt): status antre terlihat, daftar/
+  batal lewat `/queue` dan `/queue batal <nomor|id|semua>`, coba
+  sekarang `/queue kirim`. Probe koneksi ringan (`GET /models`)
+  dengan backoff berlipat 5→60 detik (hemat baterai/kuota);
+  prompt terkirim otomatis begitu koneksi balik. Antre selamat
+  antar restart, tapi prompt dari folder lain tidak dikirim
+  otomatis dari folder yang salah. Giliran yang putus di tengah
+  (tool sudah jalan) dilanjutkan otomatis dari riwayat tercatat —
+  tool selesai tidak dieksekusi ulang; manualnya `/lanjut`. Tool
+  yang statusnya tidak diketahui (proses mati di tengah eksekusi)
+  ditanyakan dulu lalu ditandai jujur di riwayat, tidak ditebak
+  dan tidak diulang diam-diam. Batas jujur: prompt bergambar dan
+  delegasi agent tidak diantre (tidak bisa direplay utuh); mode
+  headless `keya run`/dashboard tidak mengantre — error jaringan
+  dilaporkan apa adanya. Matikan antre: `offlineQueue: false`
+  atau `KEYA_OFFLINE_QUEUE=0`.
+- **Mode hemat kuota (budget token sesi)** — mati secara bawaan.
+  Atur lewat config `tokenBudget`, env `KEYA_TOKEN_BUDGET`, atau
+  `/budget <angka>` (tersimpan; `/budget` menampilkan sisa,
+  `/budget off` mematikan). Sisa budget tampil di kotak selesai,
+  status bar/line, dan `/cost`. Di ≥80% ada peringatan sekali per
+  sesi + kompresi riwayat agresif sekali per giliran (ringkasannya
+  sendiri memakai token sekali — disebut di catatan). Budget habis:
+  di REPL ditanya dulu (lanjut hanya giliran itu atas izinmu),
+  non-interaktif berhenti jujur sebelum request berikutnya — tidak
+  diam-diam lanjut boros. Hitungan memakai total tokens sesi
+  `/cost` (usage asli provider, perkiraan ditandai bila provider
+  tidak mengirim usage); `keya run` menghitung per proses run itu.
+
 ### Sekali jalan & headless
 
 - `keya run "<prompt>"` menjalankan satu giliran non-interaktif
@@ -215,7 +264,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   `echo "..." | keya run` atau `keya run -`.
 - `keya run --json "<prompt>"` mencetak **satu objek JSON** hasil di
   stdout (`ok`, `response`, `provider`, `model`, `tools`, `todos`,
-  `usage`, `tokens`, `sessionFile`; gagal: `ok:false` + `error`) —
+  `usage`, `tokens`, `notes` (termasuk catatan failover/budget), `sessionFile`; gagal: `ok:false` + `error` + `notes`) —
   catatan lain pergi ke stderr, jadi aman dipipa ke `jq`/skrip.
 - Pemberitahuan versi baru di REPL: cek registry npm maks sekali
   sehari di latar, satu baris, tidak menghalangi; matikan dengan
