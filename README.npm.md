@@ -56,7 +56,11 @@ Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya penuh.
   `/review`.
 - Bisa diperluas: skills, custom commands, rules, subagent, hooks,
   server MCP (stdio + streamable HTTP).
-- `multi_edit` atomik, tool `todo`, diagnostik sintaks sesudah edit,
+- `multi_edit` atomik, tool `todo` persisten per project antar
+  sesi (`/todo`, di `~/.keya/todos` di luar repo), MCP streamable
+  HTTP ber-OAuth (`"oauth": true` + `/mcp login <nama>`, PKCE,
+  refresh otomatis, `/mcp logout <nama>` untuk cabut token),
+  diagnostik sintaks sesudah edit,
   headless `keya run --json` + prompt stdin, cari/ekspor sesi.
 - Failover provider cadangan (`/fallback`), antre prompt offline
   (`/queue` + `/lanjut`), budget token sesi (`/budget`).

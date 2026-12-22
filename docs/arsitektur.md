@@ -74,6 +74,8 @@ lib/sessions.js        Format sesi v2 + snapshot per giliran (/rewind, /branch) 
 lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/tokens)
 lib/review.js          /review read-only git diff (target cross-model, potong diff)
 lib/mcp.js             MCP client stdio + streamable HTTP (.keya/mcp.json, trust, gate, timeout)
+lib/mcp-oauth.js       OAuth 2.1 MCP HTTP: discovery PRM/AS, registrasi client, PKCE, refresh, revokasi, token ~/.keya/mcp-oauth.json
+lib/todo.js            Todo persisten per project (~/.keya/todos, atomik + lock antar-proses) untuk tool todo + /todo
 lib/update-check.js    Pemberitahuan versi baru (cek npm sekali sehari, cache, bisa dimatikan)
 lib/resilience.js      Ketahanan jaringan: failover provider, antre offline persisten, probe koneksi, lanjut giliran terputus, budget token sesi
 lib/worktree.js        Git worktree .keya/worktrees + branch keya/<nama>

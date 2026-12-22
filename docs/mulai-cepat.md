@@ -166,7 +166,10 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/goal <kondisi> [--check "<perintah>"] [--max N]` | Loop sampai `GOAL_DONE` + check kode keluar 0 (bawaan maks 10 iterasi) |
 | `/goal` · `/goal clear` | Status goal / batalkan goal |
 | `/review [provider/model]` | Review read-only git diff staged+unstaged |
-| `/mcp` | Daftar server MCP + tool + status trust |
+| `/mcp` | Daftar server MCP + tool + status trust/OAuth |
+| `/mcp login <nama> [url-redirect\|kode]` | Login OAuth server MCP HTTP (`"oauth": true` di config): URL otorisasi dibuka/ditampilkan, redirect loopback atau tempel manual |
+| `/mcp logout <nama>` | Cabut token OAuth server MCP (revokasi + hapus lokal) |
+| `/todo [tambah <teks>\|mulai\|selesai\|buka\|hapus <nomor>\|bersih]` | Todo persisten per project (`~/.keya/todos`, di luar repo), selamat antar sesi |
 | `/worktree [new <nama>\|list\|rm <nama> [--force] [--branch]]` | Git worktree Keya di `.keya/worktrees/<nama>` |
 | `/clear` | Bersihkan sesi |
 | `/plan` · `/build` · `/yolo` | Ganti mode izin |

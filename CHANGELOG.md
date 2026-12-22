@@ -2,6 +2,43 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.34.0** — todo persisten + MCP OAuth. Tool `todo` dan slash
+  baru `/todo` (`tambah`/`mulai`/`selesai`/`buka`/`hapus`/`bersih`)
+  berbagi daftar yang sama, tersimpan per project di
+  `~/.keya/todos/<hash-path-project>.json` (0600, tulis atomik di
+  bawah lock antar-proses, di luar repo supaya folder project tidak
+  dikotori; project pindah folder = daftar baru). Daftar selamat
+  dari sesi baru/restart: yang belum tuntas tampil ringkas satu
+  baris saat startup (REPL/dashboard/headless) dan ikut system
+  prompt supaya model melanjutkan pekerjaan tersisa; file rusak
+  dicadangkan (`.rusak-<waktu>`) sebelum ditimpa, bukan hilang
+  diam-diam. Subagent tetap memakai daftar sesaat supaya tidak
+  menimpa daftar utama. MCP streamable HTTP kini mendukung OAuth
+  2.1: aktifkan `"oauth": true` (atau objek
+  `{clientId, clientSecret, scopes, redirectPort}` untuk client
+  manual) di config server, lalu `/mcp login <nama>` menjalankan
+  discovery Protected Resource Metadata (RFC 9728, dari
+  `WWW-Authenticate` atau `.well-known`) + metadata authorization
+  server (RFC 8414/OIDC), dynamic client registration (RFC 7591)
+  bila didukung, dan authorization code + PKCE S256 dengan
+  parameter `resource` (RFC 8707); server yang tidak mengiklankan
+  S256 ditolak. URL otorisasi dibuka di browser perangkat
+  (Termux: `termux-open-url`) dan selalu ditampilkan; redirect
+  loopback `127.0.0.1` diterima otomatis di terminal interaktif,
+  jalur manual menempel URL redirect lengkap lewat
+  `/mcp login <nama> <url>` (state terverifikasi, login menunggu
+  berlaku 10 menit). Token + refresh token tersimpan 0600 di
+  `~/.keya/mcp-oauth.json` di luar repo, refresh otomatis
+  (kedaluwarsa maupun 401, rotasi disimpan, `invalid_grant`
+  membersihkan token dan meminta login ulang), tantangan 403
+  `insufficient_scope` diarahkan ke login ulang dengan scope baru,
+  dan `/mcp logout <nama>` mencabut token (revokasi RFC 7009 bila
+  server menyediakannya). Endpoint OAuth wajib https kecuali
+  loopback, redirect request metadata/token ditolak, dan trust
+  eksekusi server MCP project tetap wajib izin sekali per hash
+  sebelum request apa pun — termasuk discovery dan revokasi
+  (logout tanpa trust hanya menghapus token lokal). Status OAuth
+  tampil di `/mcp` dan `/doctor`; login ditolak di mode plan.
 - **v0.33.0** — ketahanan jaringan + hemat kuota. Failover provider
   otomatis: sesudah retry transien provider utama habis
   (408/425/429/5xx/jaringan), request dicoba ke provider cadangan

@@ -4,8 +4,8 @@ Kembali ke [README](../README.md).
 
 ## Status
 
-Agentic Keya dipakai harian di Termux dan Linux, versi 0.33.0, suite
-test 540 hijau. Fitur di [docs/fitur.md](fitur.md) adalah yang sudah
+Agentic Keya dipakai harian di Termux dan Linux, versi 0.34.0, suite
+test 552 hijau. Fitur di [docs/fitur.md](fitur.md) adalah yang sudah
 jalan dan teruji; yang belum terbukti di HP pengguna tidak diklaim
 selesai.
 
@@ -49,10 +49,10 @@ di [docs/pengembangan.md](pengembangan.md).
 
 Belum dibangun (jujur, bukan janji tanggal):
 
-- MCP HTTP: OAuth dan stream GET server-initiated (notifikasi dari
-  server di luar request) belum didukung; yang jalan adalah
-  streamable HTTP request/response (JSON/SSE) + session id.
-- Tool `todo` hidup per sesi/giliran, belum persisten antar sesi.
+- MCP HTTP: stream GET server-initiated (notifikasi dari server di
+  luar request) belum didukung; yang jalan adalah streamable HTTP
+  request/response (JSON/SSE) + session id + OAuth 2.1
+  (`/mcp login`, PKCE, refresh, revokasi).
 - `/sessions ekspor` mengekspor sesi aktif; ekspor sesi tersimpan
   tertentu dari picker belum ada.
 - Parameter provider (`temperature`/`maxTokens`/`topP`) diatur manual

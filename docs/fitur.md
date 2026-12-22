@@ -80,8 +80,17 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 - **`multi_edit`** mengubah beberapa file atomik dengan satu izin
   (diff gabungan tampil di prompt): semua edit divalidasi dulu, satu
   gagal = tidak ada file yang berubah. **`todo`** mencatat daftar
-  tugas giliran (pending/in_progress/done) yang tampil di tree
-  eksekusi. Sesudah `write_file`/`edit_file`/`multi_edit`, file
+  tugas (pending/in_progress/done) yang tampil di tree eksekusi dan
+  **persisten per project antar sesi**: tersimpan di
+  `~/.keya/todos/<hash-path-project>.json` (0600, tulis atomik +
+  lock antar-proses, di luar repo — folder project tidak dikotori;
+  project pindah folder berarti daftar baru). Kelola manual lewat
+  `/todo` (`tambah <teks>`, `mulai|selesai|buka|hapus <nomor>`,
+  `bersih` menghapus yang selesai, `hapus semua`); daftar yang sama
+  dipakai tool `todo` model. Yang belum tuntas tampil ringkas satu
+  baris saat startup dan ikut system prompt sesi berikut. File todo
+  rusak dicadangkan sebelum ditimpa. Subagent memakai daftar
+  sesaat, tidak menimpa daftar utama. Sesudah `write_file`/`edit_file`/`multi_edit`, file
   JS/JSON yang diubah dicek sintaksnya dan hasilnya disebut ringkas
   di hasil tool (modul ESM dilaporkan dilewati, bukan alarm palsu).
 - **Batas langkah yang manusiawi** — default 50 langkah tool per giliran
@@ -736,6 +745,38 @@ izin per hash dikelola di `/trust`):
 - Subagent hanya menerima tool MCP yang disebut eksplisit di
   allowlist `tools:` definisinya (nama penuh `mcp__<server>__<tool>`);
   tool default aman tidak memuat MCP.
+- **OAuth 2.1 untuk streamable HTTP** — server yang meminta login
+  diaktifkan dengan `"oauth": true` di entri server (atau objek
+  `{ "clientId": "...", "clientSecret": "...", "scopes": [...],
+  "redirectPort": 8765 }` untuk client yang didaftarkan manual;
+  `redirectPort` menetapkan port callback loopback tetap).
+  `/mcp login <nama>` menjalankan discovery Protected Resource
+  Metadata (dari header `WWW-Authenticate` atau `.well-known`,
+  resource wajib cocok dengan URL server) + metadata authorization
+  server, dynamic client registration bila server mendukungnya,
+  lalu authorization code + PKCE S256 (server tanpa S256 ditolak)
+  dengan parameter `resource`. URL otorisasi dibuka di browser
+  perangkat (Termux: `termux-open-url`) dan selalu ditampilkan;
+  di terminal interaktif redirect ke `127.0.0.1` diterima
+  otomatis, di jalur manual tempel URL redirect lengkap dengan
+  `/mcp login <nama> <url>` (state terverifikasi; login menunggu
+  berlaku 10 menit). Token + refresh token tersimpan 0600 di
+  `~/.keya/mcp-oauth.json` (di luar repo), refresh berjalan
+  otomatis saat token kedaluwarsa atau server membalas 401
+  (rotasi refresh token disimpan; `invalid_grant` membersihkan
+  token dan meminta login ulang), dan tantangan 403
+  `insufficient_scope` diarahkan ke login ulang dengan scope baru.
+  `/mcp logout <nama>` mencabut token — revokasi ke server bila
+  endpoint-nya ada, plus hapus lokal. Status OAuth tampil di
+  `/mcp` dan `/doctor`. Batasnya: endpoint OAuth wajib https
+  (http hanya loopback), redirect pada request metadata/token
+  ditolak, `"oauth"` tidak boleh bersamaan header `Authorization`
+  statis, login ditolak di mode `plan`, dan trust eksekusi server
+  project tetap wajib izin per hash sebelum request apa pun
+  (discovery dan revokasi termasuk; logout server belum dipercaya
+  hanya menghapus token lokal). Login interaktif tidak pernah
+  dimulai diam-diam di tengah panggilan tool — 401 tanpa token
+  menghasilkan error yang mengarahkan ke `/mcp login <nama>`.
 
 ### Worktree (`/worktree` + isolasi subagent)
 

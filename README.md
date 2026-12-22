@@ -159,8 +159,13 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   `/branch`, `/undo`. Ada juga `/goal` dan `/review`.
 - Bisa diperluas tanpa mengubah kode: skills, custom commands,
   rules, subagent, hooks, dan server MCP (stdio + streamable HTTP).
-- `multi_edit` atomik beberapa file satu izin, tool `todo`, dan
-  diagnostik sintaks JS/JSON sesudah edit. Headless:
+- `multi_edit` atomik beberapa file satu izin, tool `todo`
+  persisten per project antar sesi (`/todo`, tersimpan di
+  `~/.keya/todos` di luar repo), dan diagnostik sintaks JS/JSON
+  sesudah edit. Server MCP streamable HTTP ber-OAuth didukung:
+  `"oauth": true` + `/mcp login <nama>` (discovery, PKCE,
+  refresh otomatis; token di `~/.keya/mcp-oauth.json` 0600,
+  cabut dengan `/mcp logout <nama>`). Headless:
   `keya run --json` + prompt stdin. Sesi bisa dicari dari isinya
   (`/sessions cari`) dan diekspor (`/sessions ekspor md|json`).
 - Tahan jaringan putus: failover otomatis ke provider cadangan
@@ -198,7 +203,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.33.0, suite test 540 hijau. Keya dipakai harian di Termux dan
+Versi 0.34.0, suite test 552 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
