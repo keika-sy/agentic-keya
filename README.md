@@ -152,7 +152,12 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 - Agent penuh: baca/tulis/edit file, `bash`, git, search internet,
   gambar untuk model vision. Path file terkunci ke folder project.
 - Tampilan kotak per giliran, tree eksekusi, mini-diff, render
-  markdown, dan syntax highlighting 18 bahasa. Tema ada empat.
+  markdown, dan syntax highlighting 18 bahasa. Tema warna `/theme`:
+  bawaan, mint, ungu, oranye, merah muda, matrix, mono, sunset.
+- Titik status provider di header (`● sehat`/`● lambat`/`● gagal`/
+  `○ belum diketahui`) dari request nyata + satu probe hemat saat
+  startup/ganti provider — tanpa polling. Banner besar hanya awal
+  sesi; header berikutnya ringkas satu baris (`/banner`, `/header`).
 - Provider dan model bisa diganti di tengah sesi lewat menu panah
   dengan filter ketik. Pilihan tersimpan di config.
 - Sesi bisa dimundurkan: checkpoint + `/rollback`, `/rewind`,
@@ -203,7 +208,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.34.0, suite test 552 hijau. Keya dipakai harian di Termux dan
+Versi 0.35.0, suite test 560 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk

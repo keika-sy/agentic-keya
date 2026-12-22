@@ -427,8 +427,11 @@ test('32: hook dan goal check yang abaikan SIGTERM dibatalkan Ctrl+C', async () 
 });
 
 test('32: keya run dibatalkan SIGINT exit 130, SIGINT kedua memaksa keluar', async () => {
+  let requestArrived;
+  const arrived = new Promise(res => { requestArrived = res; });
   const { srv, base } = await mockServer(async (req, res) => {
     await readBody(req);
+    requestArrived(); // handler SIGINT anak pasti sudah terpasang
     // Provider menggantung: giliran hanya selesai lewat Ctrl+C.
     req.on('close', () => { try { res.end(); } catch {} });
   });
@@ -446,7 +449,10 @@ test('32: keya run dibatalkan SIGINT exit 130, SIGINT kedua memaksa keluar', asy
     let out = '';
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { out += d; });
-    await sleep(700);
+    // Tunggu request benar-benar sampai provider (bukan tidur tetap:
+    // di suite penuh anak bisa belum memasang handler SIGINT dalam
+    // 700ms dan mati oleh sinyal, bukan exit 130).
+    await Promise.race([arrived, sleep(10000)]);
     child.kill('SIGINT');
     const code = await Promise.race([
       new Promise(res => child.on('exit', res)),

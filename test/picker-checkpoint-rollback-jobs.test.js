@@ -112,8 +112,8 @@ test('audit3a-8: slash lain melepas picker; 2x invalid masih bisa memilih', asyn
     // /theme -> /cost (slash lain) -> chat lolos
     let out = await runPipeAsync(home, proj, '/theme\n/cost\nhalo slash lain\n/exit\n');
     assert.ok(users.some(u => u.includes('halo slash lain')), JSON.stringify(users));
-    // 2x jawaban invalid lalu nomor valid tetap memilih tema matrix (2)
-    out = await runPipeAsync(home, proj, '/theme\nbukan-tema\njuga-bukan\n2\n/exit\n');
+    // 2x jawaban invalid lalu nomor valid tetap memilih tema matrix (6)
+    out = await runPipeAsync(home, proj, '/theme\nbukan-tema\njuga-bukan\n6\n/exit\n');
     assert.match(out, /jawaban tidak valid 1\/3/);
     assert.match(out, /jawaban tidak valid 2\/3/);
     assert.match(out, /\[tema: matrix\]/);

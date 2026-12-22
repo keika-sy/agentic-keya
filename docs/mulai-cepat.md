@@ -126,7 +126,9 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/models` | Alias `/model`: picker model lintas provider (pipa: daftar bernomor berkelompok; refresh per provider di dalam picker) |
 | `/skills` | Menu skill terpasang (panah <kbd>↑</kbd><kbd>↓</kbd>, Enter = muat) |
 | `/skill [nama]` | Muat skill manual untuk giliran berikut |
-| `/theme [nama\|nomor]` | Tema: `default` / `matrix` / `mono` / `sunset` (tanpa argumen: pilih nomor/nama) — tersimpan di config |
+| `/theme [nama\|nomor]` | Tema warna: `default` (bawaan) / `mint` / `ungu` / `oranye` / `merah-muda` (alias `pink`) / `matrix` / `mono` / `sunset` (tanpa argumen: pilih nomor/nama) — tersimpan di config, `NO_COLOR` dihormati |
+| `/banner` | Tampilkan lagi banner besar awal sesi |
+| `/header` | Header ringkas satu baris: model · provider · titik status provider · mode |
 | `/steps [n]` | Batas langkah tool per giliran (default 50, 1–500; mentok ditanya lanjut, berhenti = laporan efek tool terakhir + 1 langkah penutup tanpa tool) — tersimpan di config |
 | `/markdown [on\|off]` | Render markdown penuh di jawaban — tersimpan di config |
 | `/syntax [on\|off]` | Syntax highlighting blok kode + diff — tersimpan di config |
@@ -243,7 +245,7 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 |---|---|
 | `activeProvider` | Nama provider aktif (harus ada di `providers`) |
 | `providers` | Peta nama → provider (lihat kunci per provider di bawah) |
-| `theme` | `default` / `matrix` / `mono` / `sunset` |
+| `theme` | `default` (bawaan) / `mint` / `ungu` / `oranye` / `merah-muda` / `matrix` / `mono` / `sunset` (alias `bawaan`/`pink`/`purple`/`orange` diterima) |
 | `notify` | Boolean notifikasi Termux sesudah giliran (tanpa kunci: otomatis bila `termux-notification` ada) |
 | `maxSteps` | Batas langkah tool per giliran (1–500, bawaan 50) |
 | `stripReasoning` | Boolean saring blok `<think>` bocor (bawaan nyala) |
@@ -262,6 +264,7 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 | `fallbackProviders` | Urutan nama provider cadangan failover otomatis sesudah retry transien habis (array nama atau string pisah koma; atur `/fallback nama1,nama2`; env `KEYA_FALLBACK_PROVIDERS` menang; provider aktif tidak ditimpa) |
 | `tokenBudget` | Budget token sesi mode hemat kuota (angka; tidak diatur = mati; atur `/budget <angka>`; env `KEYA_TOKEN_BUDGET` menang, `0` = mati) |
 | `offlineQueue` | Boolean antre prompt saat jaringan putus di REPL (bawaan nyala; `false` mematikan; env `KEYA_OFFLINE_QUEUE` menang) |
+| `providerProbe` | Boolean probe hemat status provider: satu `GET /models` saat startup/ganti provider untuk titik status header (bawaan nyala; `false` = titik dari request nyata saja; env `KEYA_PROVIDER_PROBE` menang) |
 
 Kunci per provider di dalam `providers.<nama>`:
 
@@ -317,6 +320,7 @@ dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_TOKEN_BUDGET` | Budget token sesi (`0` = mati; menang atas config `tokenBudget`) |
 | `KEYA_OFFLINE_QUEUE=0\|1` | `0` = matikan antre prompt offline REPL |
 | `KEYA_OFFLINE_PROBE_MS` | Jeda awal probe koneksi antre offline (bawaan 5000 ms, backoff berlipat maks 60 detik) |
+| `KEYA_PROVIDER_PROBE=0\|1` | `0` = matikan probe hemat status provider saat startup/ganti provider |
 
 Env boolean (`KEYA_YOLO`, `KEYA_DASHBOARD`, `KEYA_SIMPLE`,
 `KEYA_NO_ANIM`, `KEYA_NO_BOX`, `KEYA_NO_BAR`, dan yang bertanda

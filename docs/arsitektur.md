@@ -53,6 +53,7 @@ lib/width.js           Lebar visual terminal (CJK/emoji/ZWJ/VS)
 lib/glob.js            Satu semantik glob + .gitignore dasar
 lib/brief.js           Ringkasan argumen tool (tree + dashboard)
 lib/themes.js          Satu sumber daftar tema + palet + gradasi
+lib/provider-status.js Status kesehatan provider (titik header) + probe hemat
 lib/compat.js          Shim Node 13 (fetch/AbortController/UUID/rmSync bila bawaan tidak ada)
 lib/tools.js           Definisi + eksekusi tool, ringkasan gate berisi diff
 lib/copy.js            Microcopy terpusat: istilah, gloss, izin/auto, error provider, angka Indonesia

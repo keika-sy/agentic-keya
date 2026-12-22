@@ -47,9 +47,27 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   `edit_file` berjalan; spinner fase berpikir/menulis disapu gradasi tema.
 - **Diff izin yang jujur** — preview diff berwarna sebelum kamu menyetujui
   perubahan; di terminal ≥ 100 kolom berdampingan kiri-merah kanan-hijau.
-- **Tema** `default` / `matrix` / `mono` / `sunset`, judul gradasi, logo
-  startup, status bar nempel di terminal biasa dan status line mengalir
-  di Termux (scroll region memang tidak dipakai di Termux — itu disengaja).
+- **Tema warna** `/theme`: `default` (bawaan) / `mint` / `ungu` /
+  `oranye` / `merah-muda` (alias `pink`) / `matrix` / `mono` / `sunset`,
+  tersimpan di config; seluruh aksen mengikuti (banner, kotak, tree,
+  picker, separator kotak selesai, dashboard, syntax highlighting),
+  diff tetap hanya simbol `−`/`+` yang berwarna, `NO_COLOR` dihormati.
+  Judul gradasi, logo startup, status bar nempel di terminal biasa dan
+  status line mengalir di Termux (scroll region memang tidak dipakai
+  di Termux — itu disengaja).
+- **Titik status provider** di header mode simpel + dashboard:
+  `● sehat` hijau / `● lambat` kuning (respons lambat, HTTP 429, atau
+  berhasil sesudah retry) / `● gagal` merah / `○ belum diketahui`
+  redup — dari hasil request nyata terakhir, bukan polling. Satu
+  probe hemat `GET /models` saat startup/ganti provider (dedupe +
+  throttle, tanpa polling agresif; matikan dengan
+  `"providerProbe": false` atau `KEYA_PROVIDER_PROBE=0`) supaya titik
+  tidak hijau palsu; bukti basi (> 30 menit) kembali belum diketahui.
+- **Header ringkas**: banner besar hanya di awal sesi (atau `/banner`);
+  header berikutnya — sesudah ganti provider/model/mode/tema, `/clear`,
+  hasil probe startup — satu baris tipis terpusat
+  `model · provider · ● status · mode` (juga `/header`), tidak
+  mengulang kotak besar tiap giliran/resize. Mode simpel tetap bawaan.
 - **Dashboard opsional** — TUI full-screen (monitoring | eksekusi / chat /
   input) lewat `--dashboard`; default tetap tampilan simpel linear.
 - **Input multi-baris** — tempel teks multi-baris apa adanya (bracketed

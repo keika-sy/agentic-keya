@@ -223,9 +223,9 @@ test('status: format keya · model · fase; info sesi/tokens tetap', () => {
   const lineOut = fakeOut(120);
   const line = new ui.LineStatus(lineOut);
   line.start({ provider: 'prov', model: 'model-x', mode: 'ask', messages: 4, total: 1234 });
-  assert.match(line.text(), /^keya · model-x · prov · mode ask · sesi 4 pesan · total 1\.234 tokens$/);
+  assert.match(line.text(), /^keya · model-x · prov · ○ belum diketahui · mode ask · sesi 4 pesan · total 1\.234 tokens$/);
   line.print(); // indent 2 selaras isi kotak (v0.24.2)
-  assert.match(lineOut.text(), /^  keya · model-x · prov · mode ask · sesi 4 pesan · total 1\.234 tokens\n$/);
+  assert.match(lineOut.text(), /^  keya · model-x · prov · ○ belum diketahui · mode ask · sesi 4 pesan · total 1\.234 tokens\n$/);
   const bar = new ui.StatusBar(fakeOut(100));
   bar.info = { provider: 'prov', model: 'model-x', mode: 'ask', messages: 4, total: 1234, phase: 'eksekusi 1.2s' };
   const busy = bar._plainLine().text;
@@ -233,7 +233,7 @@ test('status: format keya · model · fase; info sesi/tokens tetap', () => {
   assert.ok(busy.endsWith('eksekusi 1.2s'), busy);
   bar.info.phase = null;
   const idle = bar._plainLine().text;
-  assert.ok(idle.includes('prov · mode ask · sesi 4 pesan · total 1.234 tokens'), idle);
+  assert.ok(idle.includes('prov · ○ belum diketahui · mode ask · sesi 4 pesan · total 1.234 tokens'), idle);
 });
 
 test('izin v0.13.1: kotak terbuka + prompt di dalam + ringkasan jawaban, nol baris bocor', async () => {
@@ -393,7 +393,8 @@ test('header v0.24.5: kotak melengkung semua terpusat, nol baris dobel/sesi-0', 
     const top = box[0].trim().match(/^╭(─+) (.+?) (─+)╮$/);
     assert.ok(top, `judul di border atas ${w}: ${box[0]}`);
     assert.ok(Math.abs(top[1].length - top[3].length) <= 1, `judul terpusat ${w}: ${box[0]}`);
-    assert.ok(top[2].startsWith('model-x · prov · mode ask'), `judul model·provider·mode ${w}: ${top[2]}`);
+    assert.ok(top[2].startsWith('model-x · prov · ○'), `judul model·provider·status ${w}: ${top[2]}`);
+    assert.ok(top[2].includes('mode ask'), `judul mode ${w}: ${top[2]}`);
     assert.match(box[box.length - 1].trim(), /^╰─+╯$/);
     // Isi petunjuk utuh (wrap di sempit), terpusat ±1.
     const body = box.slice(1, -1).map(l => l.trim().match(/^│( +)(.+?)( +)│$/));
@@ -462,11 +463,11 @@ print(clean)
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
   const lines = out.split('\n').map(l => l.replace(/\r$/, ''));
-  const iTop = lines.findIndex(l => /╭─+ model-x · prov · mode ask/.test(l));
+  const iTop = lines.findIndex(l => /╭─+ model-x · prov · ○ belum diketahui · mode ask/.test(l));
   assert.ok(iTop >= 0, 'kotak header tidak ditemukan:\n' + out);
   const iBot = lines.findIndex((l, i) => i > iTop && /^\s*╰─+╯\s*$/.test(l));
   const top = lines[iTop], mid = lines[iTop + 1], bot = lines[iBot];
-  const tm = top.trim().match(/^╭(─+) (model-x · prov · mode ask[^─]*) (─+)╮$/);
+  const tm = top.trim().match(/^╭(─+) (model-x · prov · ○ belum diketahui · mode ask[^─]*) (─+)╮$/);
   assert.ok(tm, top);
   assert.ok(Math.abs(tm[1].length - tm[3].length) <= 1, 'judul terpusat: ' + top);
   const mm = mid.trim().match(/^│( +)(.+?)( +)│$/);
@@ -476,7 +477,9 @@ print(clean)
   const padL = top.length - top.trimStart().length;
   assert.ok(Math.abs(padL - (72 - ui.visLen(top))) <= 1, 'kotak terpusat: ' + top);
   assert.ok(!out.includes('sesi 0') && !out.includes('total 0 tok'), 'nol status sesi-0:\n' + out);
-  assert.strictEqual((out.match(/mode ask/g) || []).length, 1, 'mode sekali:\n' + out);
+  // Probe startup ke provider mati (127.0.0.1:9): header ringkas
+  // satu baris sesudah banner menyebut titik merah gagal (v0.35.0).
+  assert.ok(out.includes('model-x · prov · ● gagal · mode ask'), 'header ringkas probe:\n' + out);
   // Banner logo + baris versi terpusat (v0.24.6, kasus pengguna): frame
   // animasi terakhir tiap baris logo berindent sama (blok utuh),
   // baris versi terpusat terhadap lebar 72.

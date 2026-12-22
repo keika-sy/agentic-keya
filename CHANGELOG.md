@@ -2,6 +2,32 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.35.0** — tampilan: status provider, tema warna, header
+  ringkas. Titik status provider di header mode simpel + dashboard
+  (judul kotak banner, header ringkas, status bar/line, header +
+  panel monitoring dashboard): `● sehat` hijau, `● lambat` kuning
+  (respons pertama lambat, HTTP 429, atau berhasil sesudah retry),
+  `● gagal` merah (jaringan putus/HTTP error), `○ belum diketahui`
+  redup bila belum ada bukti atau bukti terakhir basi > 30 menit —
+  tidak pernah hijau palsu, label teks selalu menyertai titik.
+  Sumbernya hasil request nyata terakhir (chat, daftar model, probe
+  antre offline); satu probe hemat `GET /models` di latar saat
+  startup/ganti provider (dedupe + throttle 1/menit, timeout 5
+  detik, tanpa polling) mengisi titik sebelum request pertama,
+  dimatikan dengan `"providerProbe": false` di config atau
+  `KEYA_PROVIDER_PROBE=0`. Tema warna baru `/theme`: `mint`, `ungu`,
+  `oranye`, `merah-muda` (alias `pink`; `bawaan` = `default`,
+  `purple`/`orange` juga diterima) di samping `default`/`matrix`/
+  `mono`/`sunset` lama; picker berlabel, argumen langsung/nomor,
+  tersimpan di config, seluruh aksen mengikuti (banner, kotak, tree,
+  picker, separator kotak selesai, dashboard, syntax highlighting),
+  diff tetap hanya simbol `−`/`+` berwarna semantik, `NO_COLOR`
+  dihormati. Banner besar hanya di awal sesi (tampilkan lagi:
+  `/banner`); header berikutnya sesudah ganti provider/model/mode/
+  tema, `/clear`, dan hasil probe startup adalah satu baris tipis
+  terpusat `model · provider · ● status · mode` (juga `/header`),
+  tidak mengulang kotak besar tiap giliran/resize. Mode simpel
+  tetap bawaan.
 - **v0.34.0** — todo persisten + MCP OAuth. Tool `todo` dan slash
   baru `/todo` (`tambah`/`mulai`/`selesai`/`buka`/`hapus`/`bersih`)
   berbagi daftar yang sama, tersimpan per project di
