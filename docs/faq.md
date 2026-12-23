@@ -35,4 +35,11 @@ otomatis statis.
 Bisa: `/syntax off` di REPL (tersimpan di config) atau `KEYA_SYNTAX=0`.
 Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
+**Bisa kerja paralel pakai subagent otomatis?**
+Bisa: nyalakan mode swarm dengan `/swarm on` (atau `/swarm <2-10>`
+untuk maks lane paralel, bawaan 5). Tugas besar/terbagi dibagi
+koordinator jadi lane `spawn_agent` yang jalan paralel lalu
+disintesis; tugas kecil tetap dikerjakan langsung supaya tidak boros
+token. Matikan dengan `/swarm off`. Detail: [fitur](fitur.md).
+
 

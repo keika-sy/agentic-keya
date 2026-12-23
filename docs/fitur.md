@@ -593,6 +593,37 @@ jadi konteks induk tetap ramping.
 - **Biaya** — tokens anak masuk `/cost` sebagai baris terpisah berlabel
   `subagent:<nama>`, persisten per sesi seperti baris induk.
 
+### Mode swarm otomatis (`/swarm`)
+
+`/swarm on` menyalakan mode swarm (tersimpan di config sebagai
+`"swarm": {"enabled": true, "maxAgents": 5}`; `/swarm <2-10>`
+mengatur maks lane paralel, bawaan 5; `/swarm off` mematikan; env
+`KEYA_SWARM=0|1` dan `KEYA_SWARM_MAX_AGENTS` menang saat start).
+Header/status menampilkan `swarm ≤N` selama aktif.
+
+Saat aktif, tiap tugas dinilai dari prompt-nya:
+
+- **Tugas besar/terbagi** (daftar bernomor, banyak bidang disebut,
+  audit/analisis menyeluruh, prompt panjang multi-bagian) — Keya
+  berperan **koordinator**: membagi tugas jadi lane yang tidak
+  tumpang tindih (kontrak file/bidang jelas per lane), memanggil
+  `spawn_agent` untuk semua lane **sekaligus dalam satu respons**
+  sehingga lane dieksekusi **paralel** (maks `maxAgents` bersamaan,
+  sisanya antre), lalu menyintesis hasilnya dan memverifikasi klaim
+  penting sendiri sebelum laporan akhir. Progres tiap lane tampil
+  ringkas (`swarm lane <nama>: mulai/selesai/gagal`); prompt izin
+  lane diserialisasi satu per satu dengan label `[lane <nama>]`;
+  gate/mode sama dengan induk; **Ctrl+C membatalkan semua lane**;
+  **budget token sesi berlaku gabungan** semua lane; lane yang
+  gagal dilaporkan apa adanya dan tidak membunuh lane lain.
+- **Tugas kecil** — dikerjakan langsung tanpa subagent supaya tidak
+  boros token, dan itu dinyatakan di awal giliran.
+
+Tanpa definisi `.keya/agents` pun lane generik tetap jalan; agent
+terdefinisi dipakai bila cocok dengan bidang lane. Beberapa
+`spawn_agent` dalam satu respons model juga dieksekusi paralel di
+mode ini (argumen `lane` memberi nama lane-nya).
+
 ### Hooks
 
 Perintah shell yang jalan pada event sesi, didefinisikan di

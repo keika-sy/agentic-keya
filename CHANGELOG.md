@@ -2,6 +2,24 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.36.0** — mode swarm otomatis (`/swarm`). Saklar sesi
+  `/swarm [on|off|<2-10>]` tersimpan di config
+  `swarm:{enabled,maxAgents}` (bawaan mati, maks lane paralel 5;
+  env `KEYA_SWARM`/`KEYA_SWARM_MAX_AGENTS` menang saat start);
+  header/status/dashboard menampilkan `swarm ≤N` selama aktif.
+  Tugas besar/terbagi (heuristik prompt: daftar bernomor, banyak
+  bidang, audit/analisis menyeluruh) dikerjakan koordinator: lane
+  `spawn_agent` tidak tumpang tindih dipanggil sekaligus dalam satu
+  respons dan dieksekusi **paralel** sungguhan (maks `maxAgents`
+  bersamaan, sisanya antre), progres per lane tampil ringkas,
+  prompt izin lane diserialisasi berlabel `[lane <nama>]` dengan
+  gate/mode yang sama, Ctrl+C membatalkan semua lane, budget token
+  sesi berlaku gabungan, lane gagal dilaporkan apa adanya tanpa
+  membunuh lane lain, lalu hasil disintesis + diverifikasi
+  koordinator. Tugas kecil dikerjakan langsung tanpa subagent
+  (dinyatakan di awal giliran) supaya tidak boros token. Lane
+  generik jalan tanpa `.keya/agents`; agent terdefinisi dipakai
+  bila cocok. Tool `spawn_agent` mendapat argumen opsional `lane`.
 - **v0.35.0** — tampilan: status provider, tema warna, header
   ringkas. Titik status provider di header mode simpel + dashboard
   (judul kotak banner, header ringkas, status bar/line, header +
