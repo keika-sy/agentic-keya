@@ -50,7 +50,9 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 - **Tema warna** `/theme`: `default` (bawaan) / `mint` / `ungu` /
   `oranye` / `merah-muda` (alias `pink`) / `matrix` / `mono` / `sunset`,
   tersimpan di config; seluruh aksen mengikuti (banner, kotak, tree,
-  picker, separator kotak selesai, dashboard, syntax highlighting),
+  picker, separator kotak selesai, dashboard, syntax highlighting,
+  teks bantuan `keya --help` + `/help`, doctor, daftar
+  provider/skill, `/todo`, `/trust`, `/swarm`),
   diff tetap hanya simbol `−`/`+` yang berwarna, `NO_COLOR` dihormati.
   Judul gradasi, logo startup, status bar nempel di terminal biasa dan
   status line mengalir di Termux (scroll region memang tidak dipakai

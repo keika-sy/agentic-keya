@@ -2,6 +2,17 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.40.0** — teks bantuan berwarna mengikuti tema. `keya --help`
+  di TTY: judul + judul kelompok tebal aksen tema, perintah aksen,
+  variabel env tebal aksen, nilai bawaan dibedakan, peringatan
+  kuning; tema dibaca dari `KEYA_THEME`/config tanpa memuat config
+  penuh. Permukaan sekeluarga konsisten: `/help`, doctor
+  (✓ hijau/⚠ kuning/✗ merah), daftar provider/skill, `/todo`,
+  `/trust`, `/swarm`, pesan sukses/peringatan/error. Pipa,
+  `NO_COLOR`, dan `TERM=dumb` tetap nol ANSI dengan teks identik;
+  hasil tool ke model tetap polos. Sekalian memperbaiki warna yang
+  bocor lewat spasi pemisah saat wrap.
+
 - **v0.39.0** — memory-lite adaptasi ECC (affaan-m/ECC +
   AgentShield, MIT; pola ditulis ulang, nol kode/script mereka
   dijalankan). Secret scrubber bersama (`scrubSecrets`) sebelum
