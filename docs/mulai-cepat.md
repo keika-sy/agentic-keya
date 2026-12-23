@@ -167,7 +167,8 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/branch [nama]` | Fork sesi jadi sesi baru (asal utuh), lanjut di branch |
 | `/goal <kondisi> [--check "<perintah>"] [--max N]` | Loop sampai `GOAL_DONE` + check kode keluar 0 (bawaan maks 10 iterasi) |
 | `/goal` · `/goal clear` | Status goal / batalkan goal |
-| `/review [provider/model]` | Review read-only git diff staged+unstaged |
+| `/review [--thermos] [provider/model]` | Review read-only git diff staged+unstaged; `--thermos` dua rubrik paralel + sintesis |
+| `/advisor <pertanyaan>` | Checkpoint konsultasi read-only ke provider/model kedua; verdict proceed/proceed-with-changes/stop |
 | `/mcp` | Daftar server MCP + tool + status trust/OAuth |
 | `/mcp login <nama> [url-redirect\|kode]` | Login OAuth server MCP HTTP (`"oauth": true` di config): URL otorisasi dibuka/ditampilkan, redirect loopback atau tempel manual |
 | `/mcp logout <nama>` | Cabut token OAuth server MCP (revokasi + hapus lokal) |

@@ -43,5 +43,5 @@
     "test:coverage": "node --experimental-test-coverage --test test/*.test.js"
   },
   "type": "commonjs",
-  "version": "0.36.0"
+  "version": "0.37.0"
 }

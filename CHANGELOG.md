@@ -2,6 +2,29 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.37.0** — kontrak handoff lane swarm, `/advisor`, dan
+  `/review --thermos`. Adaptasi protokol dari plugin resmi
+  cursor/plugins (MIT; rubrik thermos diadaptasi dari skill
+  thermo-nuclear-review + thermo-nuclear-code-quality-review).
+  Lane swarm kini wajib handoff `Verification:
+  <live-verified|test-verified|typecheck-only|blocked|failed>`
+  + `Evidence:` untuk kategori tertinggi (tanpa bukti diturunkan,
+  `phone-verified` ditolak dari lane — hanya hak user), koordinator
+  menampilkan kategori efektif per lane dan tidak mengklaim lebih
+  tinggi. Angka lane (`Measure: label = nilai | cmd: perintah`)
+  diverifikasi ulang hanya untuk perintah ukur read-only allowlist
+  yang lolos gate izin bash; drift ditandai. Kegagalan lane
+  diklasifikasi (timeout/provider-error/tool-error/
+  context-exhausted/permission-denied/unknown) dengan saran retry
+  baku — retry otomatis sengaja tidak ada, keputusan tetap di
+  koordinator/user. `/advisor <pertanyaan>`: konsultasi read-only
+  opt-in ke provider/model kedua (label jujur bila satu provider),
+  briefing verbatim + verdict proceed/proceed-with-changes/stop +
+  confidence, tidak menyala sendiri. `/review --thermos`: dua
+  reviewer paralel (kebenaran/keamanan: devex-breaking,
+  feature-flag leak, intended-breakage; code-quality: file >1k
+  baris presumptive blocker, spaghetti, code-judo) lalu sintesis
+  dedupe; `/review` biasa tidak berubah.
 - **v0.36.0** — mode swarm otomatis (`/swarm`). Saklar sesi
   `/swarm [on|off|<2-10>]` tersimpan di config
   `swarm:{enabled,maxAgents}` (bawaan mati, maks lane paralel 5;

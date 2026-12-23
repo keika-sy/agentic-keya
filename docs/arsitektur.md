@@ -76,7 +76,9 @@ lib/agents.js          Definisi subagent .keya/agents (frontmatter + allowlist)
 lib/hooks.js           Hooks .keya/hooks.json (event, matcher, blokir PreToolUse)
 lib/sessions.js        Format sesi v2 + snapshot per giliran (/rewind, /branch) + cari/ekspor sesi
 lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/tokens)
-lib/review.js          /review read-only git diff (target cross-model, potong diff)
+lib/review.js          /review read-only git diff (target cross-model, potong diff, rubrik --thermos)
+lib/advisor.js         /advisor: briefing konsultasi read-only + format verdict
+lib/lane-handoff.js    Kontrak handoff lane swarm: kategori Verification, failure taxonomy, measurements terverifikasi
 lib/mcp.js             MCP client stdio + streamable HTTP (.keya/mcp.json, trust, gate, timeout)
 lib/mcp-oauth.js       OAuth 2.1 MCP HTTP: discovery PRM/AS, registrasi client, PKCE, refresh, revokasi, token ~/.keya/mcp-oauth.json
 lib/todo.js            Todo persisten per project (~/.keya/todos, atomik + lock antar-proses) untuk tool todo + /todo

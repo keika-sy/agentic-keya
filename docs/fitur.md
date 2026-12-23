@@ -332,8 +332,17 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 - **`/goal <kondisi>`** — loop giliran sampai model menyatakan selesai
   (baris `GOAL_DONE`) dan perintah `--check` (bila ada) kode keluar 0, dengan
   batas iterasi + budget tokens.
-- **`/review [provider/model]`** — review read-only `git diff`
-  (staged + unstaged) oleh provider/model kedua dari config bila ada.
+- **`/review [--thermos] [provider/model]`** — review read-only
+  `git diff` (staged + unstaged) oleh provider/model kedua dari
+  config bila ada. `--thermos` menjalankan dua reviewer paralel
+  (rubrik kebenaran/keamanan: devex-breaking, feature-flag leak,
+  intended-breakage; rubrik code-quality: file >1k baris
+  presumptive blocker, spaghetti, code-judo) lalu sintesis dedupe.
+- **`/advisor <pertanyaan>`** — checkpoint konsultasi read-only
+  opt-in ke provider/model kedua sebelum keputusan besar atau saat
+  stuck: briefing verbatim, verdict
+  proceed/proceed-with-changes/stop + confidence. Tidak menyala
+  sendiri; verdict tidak mengikat.
 - Riwayat input persisten (panah ↑/↓ antar sesi), Tab melengkapi slash
   command, baris yang diketik di tengah giliran diantrekan rapi.
 - Notifikasi Termux saat giliran selesai (bila `termux-notification` ada),
@@ -618,6 +627,18 @@ Saat aktif, tiap tugas dinilai dari prompt-nya:
   gagal dilaporkan apa adanya dan tidak membunuh lane lain.
 - **Tugas kecil** — dikerjakan langsung tanpa subagent supaya tidak
   boros token, dan itu dinyatakan di awal giliran.
+
+Kontrak handoff lane: laporan akhir lane wajib baris
+`Verification: <live-verified|test-verified|typecheck-only|blocked|failed>`
+plus `Evidence:` (perintah -> output) untuk kategori tertinggi —
+tanpa bukti diturunkan, `phone-verified` ditolak dari lane (hanya
+hak user), dan laporan koordinator tidak mengklaim lebih tinggi
+dari kategori lane. Angka lane ditulis `Measure: label = nilai |
+cmd: perintah ukur` dan diverifikasi ulang hanya bila perintahnya
+read-only allowlist dan lolos gate izin bash; drift ditandai.
+Kegagalan lane diklasifikasi (timeout/provider-error/tool-error/
+context-exhausted/permission-denied/unknown) dengan saran retry
+baku; retry otomatis sengaja tidak ada.
 
 Tanpa definisi `.keya/agents` pun lane generik tetap jalan; agent
 terdefinisi dipakai bila cocok dengan bidang lane. Beberapa
