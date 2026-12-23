@@ -166,7 +166,7 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   (checkpoint konsultasi read-only sebelum keputusan besar).
   Mode swarm (`/swarm`) membagi tugas besar ke lane subagent
   paralel dengan kontrak handoff terverifikasi: kategori bukti
-  per lane, angka lane dicek ulang, kegagalan diklasifikasi.
+  per lane, angka lane dicek ulang, kegagalan diklasifikasi. Memory-lite opt-in: `/summary`, `/learn`, `/compact-advisor`.
 - Bisa diperluas tanpa mengubah kode: skills, custom commands,
   rules, subagent, hooks, dan server MCP (stdio + streamable HTTP).
 - `multi_edit` atomik beberapa file satu izin, tool `todo`
@@ -213,7 +213,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.38.0, suite test 578 hijau. Keya dipakai harian di Termux dan
+Versi 0.39.0, suite test 582 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk

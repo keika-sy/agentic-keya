@@ -157,6 +157,9 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/diff` | Daftar file berubah sesi ini |
 | `/revert <nomor\|path>` | Kembalikan file ke isi sebelum sesi ini |
 | `/compact` | Ringkas riwayat sesi (hemat konteks) |
+| `/learn [<trigger> => <pelajaran>\|list\|hapus <nomor>]` | Instinct project eksplisit, tidak auto-inject |
+| `/summary [on\|off\|hapus]` | Ringkasan sesi project maks 8000 char, opt-in |
+| `/compact-advisor [on\|off]` | Saran `/compact` manual di ambang tool-call/token |
 | `/copy` | Salin jawaban terakhir ke clipboard |
 | `/notify [on\|off]` | Notifikasi Termux sesudah giliran |
 | `/save` | Simpan sesi |
@@ -267,6 +270,7 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 | `tokenBudget` | Budget token sesi mode hemat kuota (angka; tidak diatur = mati; atur `/budget <angka>`; env `KEYA_TOKEN_BUDGET` menang, `0` = mati) |
 | `offlineQueue` | Boolean antre prompt saat jaringan putus di REPL (bawaan nyala; `false` mematikan; env `KEYA_OFFLINE_QUEUE` menang) |
 | `providerProbe` | Boolean probe hemat status provider: satu `GET /models` saat startup/ganti provider untuk titik status header (bawaan nyala; `false` = titik dari request nyata saja; env `KEYA_PROVIDER_PROBE` menang) |
+| `memoryLite` | Memory-lite `{summary, compactAdvisor}` (summary opt-in mati bawaan; atur `/summary`, `/compact-advisor`) |
 | `swarm` | Mode swarm otomatis `{enabled, maxAgents}` (bawaan mati, maks lane paralel 5, rentang 2–10; atur `/swarm on\|off\|<2-10>`; env `KEYA_SWARM`/`KEYA_SWARM_MAX_AGENTS` menang) |
 
 Kunci per provider di dalam `providers.<nama>`:

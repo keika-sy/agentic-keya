@@ -79,6 +79,7 @@ lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/tokens)
 lib/review.js          /review read-only git diff (target cross-model, potong diff, rubrik --thermos)
 lib/advisor.js         /advisor: briefing konsultasi read-only + format verdict
 lib/lane-handoff.js    Kontrak handoff lane swarm: kategori Verification, failure taxonomy, measurements terverifikasi
+lib/memory-lite.js     Session summary opt-in cap 8000 + instinct /learn + compact advisor (adaptasi ECC, MIT)
 lib/mcp.js             MCP client stdio + streamable HTTP (.keya/mcp.json, trust, gate, timeout)
 lib/mcp-oauth.js       OAuth 2.1 MCP HTTP: discovery PRM/AS, registrasi client, PKCE, refresh, revokasi, token ~/.keya/mcp-oauth.json
 lib/todo.js            Todo persisten per project (~/.keya/todos, atomik + lock antar-proses) untuk tool todo + /todo

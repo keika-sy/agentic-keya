@@ -2,6 +2,20 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.39.0** — memory-lite adaptasi ECC (affaan-m/ECC +
+  AgentShield, MIT; pola ditulis ulang, nol kode/script mereka
+  dijalankan). Secret scrubber bersama (`scrubSecrets`) sebelum
+  persist apa pun: pola API key/token/password/private key/cookie/
+  Bearer/JWT/URL userinfo jadi `[REDACTED]`. `/summary on|off|hapus`:
+  ringkasan sesi per project maks 8000 char, opt-in (mati bawaan),
+  dimuat sesi berikut hanya bila aktif, secret di-scrub.
+  `/learn [<trigger> => <pelajaran>|list|hapus <nomor>]`: instinct
+  atomik eksplisit (confidence awal 0.3, scope project, evidence,
+  tanggal) — tidak auto-inject/auto-approve, tidak ada observer.
+  `/compact-advisor on|off`: saran `/compact` manual di ambang
+  50 tool-call lalu tiap 25 + ambang token sadar jendela, re-arm;
+  tidak pernah memadatkan sendiri.
+
 - **v0.38.0** — audit tampilan menyeluruh + perapihan. `keya --help`
   ditulis ulang terstruktur: berkelompok (Pakai/Contoh/Provider/
   Skill/Mode/REPL/Config), env satu baris per variabel berkelompok,
