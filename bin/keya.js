@@ -19,7 +19,7 @@ const argv = process.argv.slice(2);
 if (argv[0] === '--version' || argv[0] === '-v') {
   console.log(require('../package.json').version);
 } else if (argv[0] === '--help' || argv[0] === '-h') {
-  console.log(require('../lib/cli-help').HELP);
+  console.log(require('../lib/cli-help').helpText());
 } else {
   main(argv).catch(e => { console.error('✗ ' + e.message); process.exit(1); });
 }

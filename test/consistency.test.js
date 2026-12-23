@@ -100,12 +100,11 @@ test('43+51: env kode = tabel README = HELP, semantik 0|1 disebut', () => {
   }
   const envSec = docs['docs/mulai-cepat.md'].split('### Environment variable')[1];
   const doc = new Set([...envSec.matchAll(/KEYA_[A-Z_]+/g)].map(m => m[0]));
-  const helpLine = binSrc.split('\n').find(l => l.startsWith('Env override:'));
-  const help = new Set([...helpLine.matchAll(/KEYA_[A-Z_]+/g)].map(m => m[0]));
+  const help = new Set(require('../lib/cli-help').HELP_ENV.flatMap(g => g[1].map(v => v[0])));
   assert.deepStrictEqual([...code].sort(), [...doc].sort(), 'kode vs README');
   assert.deepStrictEqual([...code].sort(), [...help].sort(), 'kode vs HELP');
   assert.match(allDocs, /hanya menerima persis `1`[\s\S]{0,80}nilai lain diabaikan/);
-  assert.match(helpLine, /nilai lain diabaikan/);
+  assert.match(require('../lib/cli-help').helpText(80), /nilai lain diabaikan/);
 });
 
 test('44+46+47: CLI + signature slash terdokumentasi di README dan HELP', () => {
@@ -115,8 +114,7 @@ test('44+46+47: CLI + signature slash terdokumentasi di README dan HELP', () => 
   });
   const help = stripAnsi(r.stdout);
   for (const s of ['keya provider list', 'keya skill ', '-h', '-v',
-    '/checkpoint hapus <nomor|id>', '/theme [nama|nomor]',
-    '/trust [matikan|nyalakan|ketat|bawaan|semua|<jenis>/<nama>]', '/revert <nomor|path>', '/quit']) {
+    '/theme', '/trust', '/doctor', '/exit']) {
     assert.ok(help.includes(s), 'HELP memuat ' + s);
   }
   for (const s of ['`keya provider list`', '`keya skill`', '`keya -h`', '`keya -v`',

@@ -152,7 +152,7 @@ test('15+44: dashboard diff tersembunyi + status gagal tidak berlabel selesai', 
 test('20+47: HELP berkelompok muat HP; slash tak dikenal memberi saran', () => {
   const bin = path.join(__dirname, '..', 'bin', 'keya.js');
   const help = execFileSync(process.execPath, [bin, '--help'], { encoding: 'utf8' });
-  for (const cat of ['Mulai:', 'Provider dan model:', 'Skill:', 'Mode dan opsi sesi:', 'Config dan env:']) {
+  for (const cat of ['Pakai:', 'Contoh:', 'Provider dan model:', 'Skill:', 'Mode dan opsi sesi:', 'Config dan env:']) {
     assert.ok(help.includes(cat), cat);
   }
   assert.ok(help.includes('belum ada provider terkonfigurasi') || help.includes('Belum ada provider'), help);

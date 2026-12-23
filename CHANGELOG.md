@@ -2,6 +2,19 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.38.0** — audit tampilan menyeluruh + perapihan. `keya --help`
+  ditulis ulang terstruktur: berkelompok (Pakai/Contoh/Provider/
+  Skill/Mode/REPL/Config), env satu baris per variabel berkelompok,
+  ter-wrap per lebar terminal (40/50/80 kolom, `COLUMNS` dihormati
+  di pipa), tanpa judul menggantung dan dinding paragraf; detail
+  panjang dirujuk ke docs. `/help` REPL tidak lagi wrap ganda.
+  Output slash ter-wrap hanging-indent di semua jalur dan
+  disanitasi dari escape file project; `NO_COLOR` kosong dan
+  `TERM=dumb` dihormati. `/context` dua baris per kategori,
+  legenda simbol `/todo`, waktu checkpoint lokal, doctor tidak
+  mengulang frasa, dashboard sempit menampilkan mode/yolo/swarm
+  dan header memprioritaskan status di atas nama model.
+
 - **v0.37.0** — kontrak handoff lane swarm, `/advisor`, dan
   `/review --thermos`. Adaptasi protokol dari plugin resmi
   cursor/plugins (MIT; rubrik thermos diadaptasi dari skill
