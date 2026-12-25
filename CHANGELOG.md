@@ -2,6 +2,19 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.41.0** — indikator fase menunggu provider. Spinner/status
+  tidak lagi cuma `berpikir…`: `menghubungi provider…` (request
+  terkirim, belum byte), `menunggu provider…` (belum teks tampil;
+  reasoning tersaring tetap menunggu dengan catatan `model
+  berpikir`), `menjawab…` sejak teks pertama, timer per fase di
+  kotak + status bar + dashboard, kembali menghubungi sesudah
+  tool. Retry/failover disebut generik (`coba lagi 2/3`, `provider
+  cadangan`) tanpa nama provider. Tunggu >15 dtk: petunjuk sekali
+  per giliran `provider lambat — Ctrl+C batal, /models ganti
+  model`. Kotak selesai menyebut rincian tunggu bila dominan
+  (>=5 dtk dan >= separuh durasi), muat lebar HP. Pipa/`NO_COLOR`
+  nol frame/hint. Timeout diam provider tetap 60 dtk.
+
 - **v0.40.0** — teks bantuan berwarna mengikuti tema. `keya --help`
   di TTY: judul + judul kelompok tebal aksen tema, perintah aksen,
   variabel env tebal aksen, nilai bawaan dibedakan, peringatan

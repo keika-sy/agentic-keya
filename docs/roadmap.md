@@ -4,8 +4,8 @@ Kembali ke [README](../README.md).
 
 ## Status
 
-Agentic Keya dipakai harian di Termux dan Linux, versi 0.40.0, suite
-test 587 hijau. Fitur di [docs/fitur.md](fitur.md) adalah yang sudah
+Agentic Keya dipakai harian di Termux dan Linux, versi 0.41.0, suite
+test 593 hijau. Fitur di [docs/fitur.md](fitur.md) adalah yang sudah
 jalan dan teruji; yang belum terbukti di HP pengguna tidak diklaim
 selesai.
 

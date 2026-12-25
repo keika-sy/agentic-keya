@@ -44,7 +44,19 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   benar saat streaming. Matikan dengan `/syntax off` atau
   `KEYA_SYNTAX=0`; bahasa asing tampil polos apa adanya.
 - **Animasi menulis kode** — pena + penghitung baris saat `write_file` /
-  `edit_file` berjalan; spinner fase berpikir/menulis disapu gradasi tema.
+  `edit_file` berjalan; spinner fase provider disapu gradasi tema.
+- **Indikator fase provider** — spinner/status jujur membedakan
+  `menghubungi provider…` (request terkirim, belum ada byte),
+  `menunggu provider…` (belum ada teks jawaban; reasoning yang
+  disaring tetap fase ini, diberi catatan `model berpikir`), dan
+  `menjawab…` sejak teks pertama tampil, masing-masing dengan timer
+  fase; sesudah tool selesai request berikutnya kembali
+  menghubungi. Tunggu lewat 15 detik menampilkan petunjuk sekali
+  per giliran (`provider lambat — Ctrl+C batal, /models ganti
+  model`), dan kotak selesai menyebut rincian tunggu bila dominan,
+  mis. `selesai · 33,5 dtk (tunggu provider 31,0 dtk) · 1 langkah`.
+  Berlaku di mode simpel, status bar, dan dashboard; pipa/
+  `NO_COLOR` bersih tanpa frame animasi.
 - **Diff izin yang jujur** — preview diff berwarna sebelum kamu menyetujui
   perubahan; di terminal ≥ 100 kolom berdampingan kiri-merah kanan-hijau.
 - **Tema warna** `/theme`: `default` (bawaan) / `mint` / `ungu` /
