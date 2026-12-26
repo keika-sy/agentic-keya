@@ -2,6 +2,18 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.46.0** — mode bebas/kompatibilitas provider (`/bebas`).
+  Untuk provider/model yang sudah membawa prompt bawaannya sendiri:
+  system prompt Keya diganti satu baris netral, tanpa injeksi
+  instruksi project/skill/rules/todo/ringkasan sesi/pengingat swarm,
+  auto-compact tidak jalan sendiri, dan hanya tool inti coding yang
+  ditawarkan — prompt bawaan model itu yang bekerja, Keya hanya
+  menjalankan tool + gate izin. Tersimpan per provider
+  (`"bebas": true`), env `KEYA_BEBAS=0|1` menang sesi ini, header
+  berpenanda `bebas`, dan `/context` membandingkan ukuran konteks
+  bebas vs system + injeksi mode normal yang tidak dikirim. Mode
+  normal tidak berubah.
+
 - **v0.45.0** — tempelan tanpa bracketed paste tidak lagi terkirim
   per baris. Terminal yang tidak mendukung penanda tempelan mengirim
   newline tempelan sebagai Enter mentah, sehingga kata/baris pertama

@@ -176,6 +176,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/mcp login <nama> [url-redirect\|kode]` | Login OAuth server MCP HTTP (`"oauth": true` di config): URL otorisasi dibuka/ditampilkan, redirect loopback atau tempel manual |
 | `/mcp logout <nama>` | Cabut token OAuth server MCP (revokasi + hapus lokal) |
 | `/todo [tambah <teks>\|mulai\|selesai\|buka\|hapus <nomor>\|bersih]` | Todo persisten per project (`~/.keya/todos`, di luar repo), selamat antar sesi |
+| `/bebas [on\|off]` | Mode bebas provider berprompt bawaan: system Keya satu baris netral, tanpa injeksi konteks, hanya tool inti; tersimpan per provider |
 | `/swarm [on\|off\|<2-10>]` | Mode swarm otomatis: tugas besar dibagi koordinator ke lane subagent paralel (maks lane, bawaan 5), tugas kecil dikerjakan langsung; tersimpan di config |
 | `/worktree [new <nama>\|list\|rm <nama> [--force] [--branch]]` | Git worktree Keya di `.keya/worktrees/<nama>` |
 | `/clear` | Bersihkan sesi |
@@ -286,6 +287,7 @@ Kunci per provider di dalam `providers.<nama>`:
 | `temperature` | Parameter generasi provider (0–2), diteruskan ke `chat/completions` |
 | `maxTokens` | Batas tokens jawaban provider (1–1000000; alias `max_tokens` diterima) |
 | `topP` | Parameter generasi provider (0–1; alias `top_p` diterima) |
+| `bebas` | Mode bebas/kompatibilitas provider berprompt bawaan (`true` = system Keya satu baris netral, tanpa injeksi konteks, hanya tool inti; atur `/bebas on\|off`) |
 
 Tidak diisi = window tidak diketahui, persen tidak dikarang.
 Config lama tanpa kunci-kunci ini tetap valid apa adanya, dan kunci
@@ -329,6 +331,7 @@ dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_OFFLINE_QUEUE=0\|1` | `0` = matikan antre prompt offline REPL |
 | `KEYA_OFFLINE_PROBE_MS` | Jeda awal probe koneksi antre offline (bawaan 5000 ms, backoff berlipat maks 60 detik) |
 | `KEYA_PROVIDER_PROBE=0\|1` | `0` = matikan probe hemat status provider saat startup/ganti provider |
+| `KEYA_BEBAS=0\|1` | Mode bebas/kompatibilitas provider sesi ini (menang atas `bebas` per provider) |
 | `KEYA_SWARM=0\|1` | Mode swarm otomatis sesi ini (menang atas config `swarm`) |
 | `KEYA_SWARM_MAX_AGENTS` | Maks lane paralel swarm (2–10, bawaan 5) |
 

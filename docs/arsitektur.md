@@ -53,6 +53,7 @@ lib/agent-subagent.js  Spawn subagent (runTurn disuntikkan, anti sirkular)
 lib/agent-swarm.js     Eksekusi lane swarm paralel (semaphore, prompt izin terserialisasi)
 lib/agent-compact.js   Compact/auto-compact riwayat + persen konteks
 lib/swarm.js           Mode swarm otomatis: config/env, heuristik tugas besar, instruksi koordinator
+lib/bebas.js           Mode bebas provider berprompt bawaan: system netral, tool inti, env KEYA_BEBAS
 lib/width.js           Lebar visual terminal (CJK/emoji/ZWJ/VS)
 lib/glob.js            Satu semantik glob + .gitignore dasar
 lib/brief.js           Ringkasan argumen tool (tree + dashboard)
