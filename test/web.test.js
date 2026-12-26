@@ -195,7 +195,7 @@ test('web: KEYA_WEB_SEARCH=0 / config webSearch false -> tool hilang + prompt ta
   assert.ok(!names(toolDefsFor({ webSearch: false })).includes('web_fetch'));
   assert.ok(WEB_TOOLS.has('web_search') && WEB_TOOLS.has('web_fetch'));
   const cwd = tmp('keya-web-');
-  assert.match(systemPrompt(cwd, null), /PUNYA akses internet.*web_search/);
+  assert.match(systemPrompt(cwd, null), /web_search.*tersedia/);
   assert.ok(!/web_search/.test(systemPrompt(cwd, null, { webSearch: false })));
   // config: env override
   const cfgLib = require('../lib/config');

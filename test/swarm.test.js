@@ -108,7 +108,7 @@ test('swarm: tugas besar -> lane spawn_agent paralel bersamaan lalu sintesis', a
     };
     const stats = { total: 0, byKey: {} };
     const messages = [
-      { role: 'system', content: 'Kamu Agentic Keya.' },
+      { role: 'system', content: 'Kerja di direktori project saat ini.' },
       { role: 'user', content: 'audit keamanan, cek konsistensi, cek microcopy, dan analisis performa seluruh repo ini' },
     ];
     await runTurn(cfgFor(base, { swarm: { enabled: true, maxAgents: 5 } }), messages, {
@@ -142,7 +142,7 @@ test('swarm: tugas kecil dikerjakan langsung tanpa spawn; swarm off perilaku lam
       usageDelta() {}, async usage() {}, note(t) { notes.push(t); }, flushTree() {},
     };
     const messages = [
-      { role: 'system', content: 'Kamu Agentic Keya.' },
+      { role: 'system', content: 'Kerja di direktori project saat ini.' },
       { role: 'user', content: 'halo' },
     ];
     await runTurn(cfgFor(base, { swarm: { enabled: true, maxAgents: 5 } }), messages, {
@@ -154,7 +154,7 @@ test('swarm: tugas kecil dikerjakan langsung tanpa spawn; swarm off perilaku lam
     // Swarm off: tidak ada instruksi koordinator sama sekali.
     sawSwarmInstruction = false;
     const messages2 = [
-      { role: 'system', content: 'Kamu Agentic Keya.' },
+      { role: 'system', content: 'Kerja di direktori project saat ini.' },
       { role: 'user', content: 'audit keamanan, cek konsistensi, cek microcopy, dan analisis performa seluruh repo ini' },
     ];
     await runTurn(cfgFor(base, { swarm: { enabled: false, maxAgents: 5 } }), messages2, {
@@ -181,7 +181,7 @@ test('swarm: lane gagal tidak membunuh lane lain; laporan menyebut kegagalan', a
   }));
   try {
     const messages = [
-      { role: 'system', content: 'Kamu Agentic Keya.' },
+      { role: 'system', content: 'Kerja di direktori project saat ini.' },
       { role: 'user', content: 'audit keamanan, cek konsistensi, cek microcopy, dan analisis performa seluruh repo ini' },
     ];
     await runTurn(cfgFor(base, { swarm: { enabled: true, maxAgents: 5 } }), messages, {
@@ -216,7 +216,7 @@ test('swarm: Ctrl+C membatalkan semua lane', async () => {
   try {
     const ctrl = new AbortController();
     const messages = [
-      { role: 'system', content: 'Kamu Agentic Keya.' },
+      { role: 'system', content: 'Kerja di direktori project saat ini.' },
       { role: 'user', content: 'audit keamanan, cek konsistensi, cek microcopy, dan analisis performa seluruh repo ini' },
     ];
     const turn = runTurn(cfgFor(base, { swarm: { enabled: true, maxAgents: 5 } }), messages, {
@@ -255,7 +255,7 @@ test('swarm: budget token gabungan menghentikan lane berikut', async () => {
   try {
     const stats = { total: 0, byKey: {} };
     const messages = [
-      { role: 'system', content: 'Kamu Agentic Keya.' },
+      { role: 'system', content: 'Kerja di direktori project saat ini.' },
       { role: 'user', content: 'audit keamanan, cek konsistensi, cek microcopy, dan analisis performa seluruh repo ini' },
     ];
     // Budget 1000: koordinator 990, lane pertama +60 melewati batas,

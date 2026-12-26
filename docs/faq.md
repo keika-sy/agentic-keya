@@ -8,15 +8,6 @@ Apa pun yang menyediakan endpoint chat OpenAI-compatible (`/chat/completions`
 sendiri, atau server lokal. Isi `baseURL`, API key, dan nama modelnya —
 selesai.
 
-**Provider saya sudah punya prompt bawaan, tapi di Keya konteksnya ngaco?**
-Nyalakan `/bebas on` untuk provider itu. Mode bebas membuat Keya
-seminimal mungkin ikut campur: system prompt Keya diganti satu baris
-netral, tanpa injeksi instruksi project/skill/rules/todo/ringkasan/
-pengingat, dan hanya tool inti coding yang ditawarkan — prompt
-bawaan model itu yang bekerja. Tersimpan per provider; `/bebas off`
-kembali normal. Batasnya: perilaku agent sepenuhnya dari model itu,
-Keya hanya menjalankan tool + gate izin. Detail: [fitur](fitur.md).
-
 **Kenapa di Termux statusnya tidak nempel di bawah layar?**
 Sticky bar memakai scroll region terminal; di keluarga Termux itu
 berinteraksi buruk dengan resize saat keyboard buka-tutup dan bisa

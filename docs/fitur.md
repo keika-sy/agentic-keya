@@ -643,42 +643,6 @@ jadi konteks induk tetap ramping.
 - **Biaya** — tokens anak masuk `/cost` sebagai baris terpisah berlabel
   `subagent:<nama>`, persisten per sesi seperti baris induk.
 
-### Mode bebas/kompatibilitas provider (`/bebas`)
-
-Untuk provider/model yang **sudah membawa prompt bawaannya sendiri**:
-`/bebas on` membuat Keya seminimal mungkin ikut campur konteks,
-supaya prompt bawaan model itu yang bekerja. Tersimpan **per
-provider** (`"bebas": true` di objek provider config; `/bebas off`
-menghapusnya; env `KEYA_BEBAS=0|1` menang sesi ini). Header/status
-menampilkan penanda `bebas` selama aktif.
-
-Saat aktif, tiap request hanya berisi:
-
-- **System prompt satu baris netral** ("You are a helpful assistant.
-  Use the available tools when needed.") — bukan system prompt Keya.
-  Satu baris ini dipertahankan karena sebagian provider menolak
-  request tanpa pesan system sama sekali.
-- **Tanpa injeksi konteks Keya**: instruksi project
-  (`AGENTS.md`/`KEYA.md`), indeks skill, rules (termasuk rule
-  path-scoped ke hasil tool), todo persisten, ringkasan sesi lama,
-  dan pengingat swarm tidak dikirim. Auto-compact juga tidak jalan
-  sendiri di mode ini (riwayat tidak diubah diam-diam; `/compact`
-  manual tetap pilihanmu).
-- **Hanya tool inti coding**: `read_file`, `write_file`, `edit_file`,
-  `multi_edit`, `list_dir`, `glob`, `grep_search`, `bash`,
-  `git_status`, `git_diff`. Tool khas Keya (todo, skill,
-  `spawn_agent`, `ask_user`, web, MCP) tidak ditawarkan.
-- **Riwayat percakapan sesi ini apa adanya** (user/assistant/tool
-  berurutan standar). Riwayat lama dari sebelum `/bebas on` tetap
-  ikut — `/clear` bila mau konteks yang benar-benar bersih.
-
-Batasnya jujur: tanpa system prompt Keya, **perilaku agent
-sepenuhnya dari prompt bawaan model itu** — gaya jawab, disiplin
-baca-sebelum-edit, dan pemakaian tool tidak lagi diarahkan Keya.
-Yang tetap dijaga Keya: gate izin tool, batas path project, dan
-tampilan progres. `/context` menunjukkan rincian token mode bebas
-dibandingkan ukuran system + injeksi mode normal yang tidak dikirim.
-
 ### Mode swarm otomatis (`/swarm`)
 
 `/swarm on` menyalakan mode swarm (tersimpan di config sebagai
