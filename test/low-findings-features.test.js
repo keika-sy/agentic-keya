@@ -56,10 +56,13 @@ test('rendah: multiline chunk besar linear + perilaku utuh', () => {
   const big = 'x'.repeat(400000);
   const t0 = Date.now();
   const out = t.feed(big);
-  assert.strictEqual(out.length, big.length);
+  // Chunk raksasa tanpa penanda diringkas token tempelan (v0.45.0),
+  // isi utuh saat restore.
+  assert.strictEqual(out, '[tempelan 1 baris #1]');
+  assert.strictEqual(t.restore(out).length, big.length);
   assert.ok(Date.now() - t0 < 2000, 'chunk 400k tidak kuadratik');
   const t2 = new InputTransformer();
-  assert.strictEqual(t2.feed('halo\r\nbaris'), 'halo\rbaris');
+  assert.strictEqual(t2.feed('halo\r\nbaris'), 'halo' + NL + 'baris');
   assert.strictEqual(t2.feed('a\nb'), 'a' + NL + 'b');
   const t3 = new InputTransformer();
   assert.strictEqual(t3.feed('\x1b[200~tempel\ndua\x1b[201~ akhir'), 'tempel' + NL + 'dua akhir');

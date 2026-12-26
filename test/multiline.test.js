@@ -90,6 +90,76 @@ test('menu lain aktif (enabled=false): tidak ada yang diteruskan ke readline', (
   assert.strictEqual(tr.pastes.size, 0, 'tempelan saat menu tidak disimpan');
 });
 
+// ---------- tempelan tanpa bracketed paste (v0.45.0) ----------
+// Bug HP 26 Des: terminal tanpa DECSET 2004 mengirim newline tempelan
+// sebagai '\r' — kata/baris pertama terkirim, sisanya menyusul chat.
+test('paste tanpa penanda, newline \\r: satu input utuh, tidak terkirim', () => {
+  const tr = new InputTransformer({ onFlush: () => {} });
+  const out = tr.feed('halo\rbaris kedua\rbaris ketiga');
+  assert.ok(!out.includes('\r'), 'tidak ada Enter yang lolos: ' + JSON.stringify(out));
+  assert.strictEqual(tr.restore(out), 'halo\nbaris kedua\nbaris ketiga');
+});
+
+test('paste tanpa penanda CRLF + emoji/unicode utuh', () => {
+  const tr = new InputTransformer({ onFlush: () => {} });
+  const out = tr.feed('héllo 🌍\r\nbaris kedua é\r\nketiga');
+  assert.strictEqual(tr.restore(out), 'héllo 🌍\nbaris kedua é\nketiga');
+});
+
+test('paste kata-per-kata cepat: Enter antar kata jadi baris baru', async () => {
+  const flushed = [];
+  const tr = new InputTransformer({ onFlush: (s) => flushed.push(s) });
+  let out = tr.feed('kata\r');            // kata pertama TIDAK terkirim
+  out += tr.feed('kedua kata\r');
+  out += tr.feed('ketiga');
+  assert.ok(!out.includes('\r'), JSON.stringify(out));
+  assert.strictEqual(tr.restore(out), 'kata\nkedua kata\nketiga');
+  await new Promise(r => setTimeout(r, 250)); // jendela sunyi lewat
+  assert.strictEqual(tr.feed('\r'), '\r', 'Enter eksplisit sesudah tempelan = kirim');
+  assert.deepStrictEqual(flushed, []);
+});
+
+test('satu chunk kalimat + Enter: terkirim utuh sekali, tidak terpecah', async () => {
+  const flushed = [];
+  const tr = new InputTransformer({ onFlush: (s) => flushed.push(s) });
+  const out = tr.feed('ini pesan tempelan yang cukup panjang sekali\r');
+  assert.strictEqual(out, 'ini pesan tempelan yang cukup panjang sekali');
+  await new Promise(r => setTimeout(r, 180));
+  assert.deepStrictEqual(flushed, ['\r'], 'Enter diteruskan utuh sesudah hold');
+});
+
+test('paste besar tanpa penanda: token ringkasan, isi utuh', () => {
+  const tr = new InputTransformer({ onFlush: () => {} });
+  const isi = Array.from({ length: 20 }, (_, i) => 'baris ' + (i + 1)).join('\r');
+  const out = tr.feed(isi);
+  assert.strictEqual(out, '[tempelan 20 baris #1]');
+  assert.strictEqual(tr.restore(out), isi.replace(/\r/g, '\n'));
+});
+
+test('ketikan manusia: Enter tetap kirim (ditahan 100 ms saja)', async () => {
+  const flushed = [];
+  const tr = new InputTransformer({ onFlush: (s) => flushed.push(s) });
+  assert.strictEqual(tr.feed('halo'), 'halo');
+  assert.strictEqual(tr.feed('\r'), '', 'Enter ditahan sebentar');
+  await new Promise(r => setTimeout(r, 180));
+  assert.deepStrictEqual(flushed, ['\r'], 'sunyi = Enter diteruskan');
+  // Jawaban izin pendek tidak ditahan sama sekali.
+  const tr2 = new InputTransformer({ onFlush: () => {} });
+  tr2.multiline = false;
+  assert.strictEqual(tr2.feed('y\r'), 'y\r');
+});
+
+test('paste saat prompt izin: satu baris, tidak menjawab berkali-kali', () => {
+  const tr = new InputTransformer({ onFlush: () => {} });
+  tr.multiline = false;
+  const out = tr.feed('y\rbaris lain\ry');
+  assert.ok(!out.includes('\r'), JSON.stringify(out));
+  assert.strictEqual(out, 'y baris lain y');
+  const tr2 = new InputTransformer({ onFlush: () => {} });
+  tr2.multiline = false;
+  assert.strictEqual(tr2.feed(PS + 'y\nn' + PE), 'y n');
+});
+
 // ---------- dashboard ----------
 test('dashboard: paste multi-baris + Alt+Enter + Ctrl+J satu pesan, riwayat utuh', async () => {
   const got = [];
@@ -115,6 +185,22 @@ test('dashboard: paste multi-baris + Alt+Enter + Ctrl+J satu pesan, riwayat utuh
   assert.strictEqual(tui.input, 'satu\ndua\ntiga');
   tui.handleData(Buffer.from('\x1b[A'));
   assert.strictEqual(tui.input, 'python3 viewsource.py https://contoh.app\nerror: 401');
+});
+
+test('dashboard: paste tanpa penanda newline \\r satu pesan utuh', async () => {
+  const got = [];
+  const tui = new Tui({
+    version: '0.0.0', cfg: { provider: 'p', model: 'm' }, cwd: process.cwd(),
+    getMode: () => 'ask', onLine: async (l) => { got.push(l); },
+  });
+  tui.draw = () => {};
+  tui.handleData(Buffer.from('kata\rbaris kedua\rketiga'));
+  assert.strictEqual(tui.input, 'kata\nbaris kedua\nketiga');
+  assert.deepStrictEqual(got, [], 'belum terkirim');
+  await new Promise(r => setTimeout(r, 250));
+  tui.handleData(Buffer.from('\r'));
+  await new Promise(r => setTimeout(r, 30));
+  assert.deepStrictEqual(got, ['kata\nbaris kedua\nketiga']);
 });
 
 test('dashboard: paste terpotong chunk + penanda saat choice tidak memilih sendiri', async () => {

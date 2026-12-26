@@ -2,6 +2,19 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.45.0** — tempelan tanpa bracketed paste tidak lagi terkirim
+  per baris. Terminal yang tidak mendukung penanda tempelan mengirim
+  newline tempelan sebagai Enter mentah, sehingga kata/baris pertama
+  terkirim sebagai chat dan sisanya menyusul berurutan. Sekarang
+  heuristik burst input cepat (newline internal dalam satu chunk,
+  ≥16 karakter per 100 ms, Enter yang ditahan 100 ms sesudah ketikan
+  cepat) memperlakukan seluruh tempelan sebagai satu input utuh —
+  tempelan besar tetap diringkas `[tempelan N baris]`, dan pesan baru
+  terkirim sesudah Enter eksplisit. Berlaku di REPL simpel dan
+  dashboard; tempelan saat prompt izin/picker masuk satu baris dan
+  tidak menjawab/memilih sendiri. Ketikan manusia normal tetap
+  Enter = kirim.
+
 - **v0.44.0** — progres eksekusi live kembali terlihat satu-satu.
   Sejak v0.42.0 cabang tool selesai ditahan di buffer sampai
   teks/akhir giliran demi pengelompokan ringkas, sehingga sesudah

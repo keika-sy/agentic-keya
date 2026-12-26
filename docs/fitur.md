@@ -109,7 +109,11 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   input) lewat `--dashboard`; default tetap tampilan simpel linear.
 - **Input multi-baris** — tempel teks multi-baris apa adanya (bracketed
   paste): newline tempelan tidak mengirim, seluruh teks jadi satu pesan
-  saat Enter. Tempelan kecil tampil inline dengan penanda `⏎`,
+  saat Enter. Terminal tanpa bracketed paste (newline tempelan tiba
+  sebagai Enter mentah) dikenali lewat heuristik burst input cepat:
+  seluruh tempelan tetap masuk sebagai satu input utuh dan baru
+  terkirim sesudah Enter eksplisit; ketikan manusia normal tidak
+  berubah. Tempelan kecil tampil inline dengan penanda `⏎`,
   tempelan besar diringkas `[tempelan N baris]` di baris input (isi
   tetap utuh terkirim). <kbd>Alt</kbd>+<kbd>Enter</kbd> / <kbd>Ctrl</kbd>+<kbd>J</kbd> menyisipkan baris
   baru tanpa mengirim; Enter biasa mengirim. Kotak `You` menampilkan

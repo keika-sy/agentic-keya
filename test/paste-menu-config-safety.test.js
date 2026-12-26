@@ -70,6 +70,19 @@ test('12: "a\\r\\nb" — b masuk field berikut, bukan Enter kedua', async () => 
   session.close();
 });
 
+test('paste tanpa penanda di field: newline tidak submit, satu baris utuh', async () => {
+  const { session, send } = fakeIO();
+  let done = false;
+  const p = session.textInput({ label: 'Satu' }).then(v => { done = true; return v; });
+  send('satu\rdua\rtiga');
+  await sleep(30);
+  assert.strictEqual(done, false, 'tempelan tidak submit sendiri');
+  await sleep(200); // jendela burst lewat
+  send('\r');
+  assert.strictEqual(await p, 'satu dua tiga');
+  session.close();
+});
+
 // ---------- 12: bracketed paste di menu/wizard dibuang utuh ----------
 test('12: paste berisi "y\\n" tidak memilih menu', async () => {
   const { session, send } = fakeIO();
