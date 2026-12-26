@@ -2,6 +2,17 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.44.0** — progres eksekusi live kembali terlihat satu-satu.
+  Sejak v0.42.0 cabang tool selesai ditahan di buffer sampai
+  teks/akhir giliran demi pengelompokan ringkas, sehingga sesudah
+  izin bash layar hanya animasi berpikir dan eksekusi tidak tampil.
+  Sekarang tiap tool muncul saat mulai (baris jalan + timer), cabang
+  selesai `✓`/`✗` + durasi + cuplikan hasil tercetak permanen saat
+  itu juga dan tetap terlihat di atas spinner menunggu provider;
+  pengelompokan kelompok tidak lagi menyembunyikan/menahan langkah
+  live (ringkasan hanya replay `/resume` dan pipa), cabang terakhir
+  segmen tetap jadi `╰─`, detail utuh di `/expand langkah`.
+
 - **v0.43.0** — batas token bermakna pertama. Model reasoning yang
   mengirim chunk reasoning/keepalive terus tidak lagi bisa menahan
   giliran tanpa kepastian (timeout diam selalu tereset): per request

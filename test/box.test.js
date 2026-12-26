@@ -9,9 +9,32 @@ const { spawn, spawnSync } = require('child_process');
 const ui = require('../lib/ui');
 const { LinearRenderer } = require('../lib/agent');
 
+// Emulasi terminal mini: text() = layar akhir (redraw cabang terakhir
+// ├─ -> ╰─ diterapkan), bukan aliran chunk mentah.
+function screenText(raw) {
+  const lines = [''];
+  let row = 0;
+  const s = ui.strip(String(raw));
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\x1b') {
+      const m = s.slice(i).match(/^\x1b\[([0-9]*)([AK])/);
+      if (m) {
+        if (m[2] === 'A') row = Math.max(0, row - (Number(m[1]) || 1));
+        else lines[row] = '';
+        i += m[0].length - 1;
+      }
+      continue;
+    }
+    if (ch === '\r') continue;
+    if (ch === '\n') { row++; if (lines[row] == null) lines[row] = ''; continue; }
+    lines[row] = (lines[row] || '') + ch;
+  }
+  return lines.join('\n');
+}
 const fakeOut = (columns, isTTY = true) => {
   const chunks = [];
-  return { isTTY, columns, rows: 24, chunks, write(s) { chunks.push(String(s)); }, text() { return ui.strip(chunks.join('')); } };
+  return { isTTY, columns, rows: 24, chunks, write(s) { chunks.push(String(s)); }, text() { return screenText(chunks.join('')); } };
 };
 
 test('wrap: teks panjang terwrap sadar kata, tidak melebihi lebar', () => {

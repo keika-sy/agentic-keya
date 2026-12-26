@@ -26,6 +26,30 @@ function readBody(req) {
   });
 }
 const sse = (obj) => 'data: ' + JSON.stringify(obj) + '\n\n';
+// Emulator terminal mini: terapkan \r, \n, ESC[K, ESC[nA ke baris-baris
+// layar, supaya tes progres live menilai layar AKHIR (redraw di tempat
+// tidak dihitung dobel), bukan aliran chunk mentah.
+function screenText(raw) {
+  const lines = [''];
+  let row = 0;
+  const s = String(raw).replace(/\x1b\[[0-9;]*m/g, '');
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\x1b') {
+      const m = s.slice(i).match(/^\x1b\[([0-9]*)([AK])/);
+      if (m) {
+        if (m[2] === 'A') row = Math.max(0, row - (Number(m[1]) || 1));
+        else lines[row] = '';
+        i += m[0].length - 1;
+      }
+      continue;
+    }
+    if (ch === '\r') continue;
+    if (ch === '\n') { row++; if (lines[row] == null) lines[row] = ''; continue; }
+    lines[row] = (lines[row] || '') + ch;
+  }
+  return lines.join('\n');
+}
 const mockCfg = (base, extra = {}) => ({ baseURL: base, apiKey: '', model: 'mock', provider: 'mock', retryBaseMs: 1, ...extra });
 
 test('fase transport: menghubungi -> menunggu -> menunggu(reasoning), teks sesudahnya', async () => {
@@ -277,7 +301,7 @@ test('renderer v0.42: retry satu baris status diperbarui, tidak bertumpuk', () =
   assert.match(strip(pipeChunks.join('')), /\[provider gangguan sementara \(HTTP 429\) — coba lagi 1\/3/);
 });
 
-test('tree v0.42: 17 bash diringkas satu cabang, detail utuh di expand langkah', () => {
+test('tree live: 17 bash tampil individual satu-satu, detail utuh di expand langkah', () => {
   const { LinearRenderer } = require('../lib/agent-render');
   const { strip, } = require('../lib/ui');
   const { briefArgs } = require('../lib/brief');
@@ -294,11 +318,14 @@ test('tree v0.42: 17 bash diringkas satu cabang, detail utuh di expand langkah',
     r.toolResult('bash', '(tidak ada output)', false, { command: `cek-${i} --semua` }, {});
   }
   r.flushTree(true);
-  const text = strip(chunks.join(''));
-  assert.match(text, /17 perintah bash/);
-  assert.match(text, /total .* dtk/);
-  assert.match(text, /\/expand langkah untuk detail/);
-  assert.strictEqual((text.match(/Jalankan perintah/g) || []).length, 0, text);
+  // Layar akhir: 17 cabang individual terlihat berurutan (pengelompokan
+  // tidak menyembunyikan langkah live), tidak ada yang dobel/hilang.
+  const text = screenText(chunks.join(''));
+  assert.strictEqual((text.match(/Jalankan perintah/g) || []).length, 17, text);
+  for (let i = 1; i <= 17; i++) {
+    assert.strictEqual((text.match(new RegExp('cek-' + i + '(?![0-9])', 'g')) || []).length, 1, text);
+  }
+  assert.ok(!/17 perintah bash/.test(text), text);
   assert.ok(Array.isArray(store.lastTree) && store.lastTree.length >= 17,
     JSON.stringify(store.lastTree));
   const detail = store.lastTree.join('\n');
@@ -319,4 +346,41 @@ test('error provider v0.42: kuota 429 ringkas manusiawi tanpa JSON/request_id', 
   const generic = copy.providerErrorText(500,
     JSON.stringify({ error: { message: 'boom', request_id: 'req_x' } }));
   assert.ok(!/[{}]|request_id|req_x/.test(generic), generic);
+});
+
+test('progres live: tool jalan tampil, selesai tetap di atas spinner menunggu', () => {
+  const { LinearRenderer } = require('../lib/agent-render');
+  let now = 7000000;
+  const chunks = [];
+  const out = { isTTY: true, columns: 50, rows: 24, write: (t) => chunks.push(String(t)) };
+  const r = new LinearRenderer(out, null, { box: true, env: {}, anim: true, now: () => now });
+  r.setStatus('berpikir');
+  r.beginResponse();
+  // Tool lambat: baris jalan tampil SEBELUM hasil datang.
+  r.toolStart('bash', { command: 'wc -c -l data.json' }, {});
+  let screen = screenText(chunks.join(''));
+  assert.match(screen, /Jalankan perintah wc -c -l data\.json/, screen);
+  assert.ok(!screen.includes('✓'), 'belum selesai, belum ada centang: ' + screen);
+  // Selesai: cabang ✓ + durasi + cuplikan hasil langsung tampil,
+  // tanpa menunggu teks model/akhir giliran.
+  r.toolResult('bash', '1234 data.json', false, { command: 'wc -c -l data.json' }, {});
+  screen = screenText(chunks.join(''));
+  assert.match(screen, /Jalankan perintah wc -c -l.*✓/, screen);
+  // Menunggu provider sesudah tool: langkah selesai tetap terlihat
+  // di atas spinner fase, bukan cuma animasi berpikir.
+  r.beginResponse();
+  now += 4000;
+  r.providerPhase('menunggu', { reasoning: true });
+  r._phaseTick();
+  screen = screenText(chunks.join(''));
+  const stepAt = screen.indexOf('Jalankan perintah');
+  const waitAt = screen.indexOf('menunggu provider');
+  assert.ok(stepAt >= 0 && waitAt > stepAt, screen);
+  // Finalisasi: langkah yang sama tidak dobel di layar akhir.
+  r.text('beres\n');
+  r.endResponse();
+  screen = screenText(chunks.join(''));
+  assert.strictEqual((screen.match(/Jalankan perintah/g) || []).length, 1, screen);
+  assert.match(screen, /╰─ .*Jalankan perintah/, screen);
+  r._stopPhase();
 });

@@ -16,11 +16,14 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 
 - **Kotak per giliran** — kotak `You` dan satu kotak `keya` per giliran,
   border membulat, wrap sadar lebar terminal dan ANSI.
-- **Tree eksekusi satu pohon** — tool tampil sebagai cabang `├─`/`╰─`
-  dengan anak ringkasan hasil (`+n −n baris`, output terakhir, hitungan
-  cocok), bukan baris lepas. Run langkah sejenis berurutan diringkas
-  satu cabang (mis. `17 perintah bash · total 1,2 dtk`), detail utuh
-  lewat `/expand langkah`; label perintah mengupas pembungkus
+- **Tree eksekusi live satu pohon** — tiap tool muncul saat mulai
+  (baris jalan + timer), lalu cabangnya `├─`/`╰─` tercetak permanen
+  saat selesai dengan `✓`/`✗`, durasi, dan anak ringkasan hasil
+  (`+n −n baris`, output terakhir, hitungan cocok): langkah terlihat
+  bertambah satu-satu selama giliran berjalan dan tetap terlihat di
+  atas spinner menunggu provider, tidak ditahan/dilipat demi
+  ringkasan kelompok. Detail utuh juga lewat `/expand langkah`;
+  label perintah mengupas pembungkus
   `bash -c 'echo …; …'` jadi perintah sebenarnya, cuplikan hasil satu
   baris bersih (output panjang = hitungan baris). Sesudah `write_file`/`edit_file` berhasil,
   isi baris yang berubah ikut tampil sebagai mini-diff di bawah hitungan
