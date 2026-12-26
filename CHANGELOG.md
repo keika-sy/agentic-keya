@@ -2,6 +2,24 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.43.0** — batas token bermakna pertama. Model reasoning yang
+  mengirim chunk reasoning/keepalive terus tidak lagi bisa menahan
+  giliran tanpa kepastian (timeout diam selalu tereset): per request
+  ada batas 60 detik sejak request terkirim sampai teks tampil atau
+  delta tool-call pertama (`KEYA_FIRST_TOKEN_TIMEOUT_MS`, `0` =
+  mati). Indikator menunggu menyebut lama request + batasnya, mis.
+  `menunggu provider… 45,0 dtk (batas 60 dtk)`. Lewat batas di REPL
+  interaktif request dihentikan dan ditanya: lanjut menunggu (kirim
+  ulang request yang sama), ganti model (`/models`), atau batalkan
+  giliran — tool yang sudah selesai tercatat dan tidak diulang.
+  Non-interaktif/pipa: error manusiawi, atau failover ke provider
+  cadangan bila terkonfigurasi. Replay `/resume` ikut dirapihkan:
+  run tool-call berurutan diringkas satu kotak tree berkelompok
+  (mis. `12 perintah bash · /expand langkah untuk detail`, label
+  terkupas `bash -c`/echo) — tidak lagi belasan kotak berisi JSON
+  argumen mentah; pesan teks tetap kotak masing-masing, detail
+  utuh langkah di `/expand langkah`.
+
 - **v0.42.0** — penghalusan indikator + kerapihan giliran panjang.
   Label fase tenang `berpikir…` selama request <3 dtk (tidak lagi
   berganti menghubungi/menunggu/menyusun tool tiap langkah), lewat

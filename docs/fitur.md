@@ -64,7 +64,16 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   baru tiap percobaan; di pipa tetap tercatat ringkas. Error
   provider manusiawi pendek (sebab + tindakan, mis. kuota habis →
   ganti model/provider lewat `/models`), tanpa JSON mentah atau
-  request_id di layar utama. Kotak selesai menyebut rincian tunggu
+  request_id di layar utama. Batas token bermakna pertama 60 detik
+  per request (`KEYA_FIRST_TOKEN_TIMEOUT_MS`, `0` = mati): chunk
+  reasoning/keepalive tidak meresetnya, indikator menyebut
+  `menunggu provider… 45,0 dtk (batas 60 dtk)`, dan lewat batas
+  REPL interaktif menanyakan lanjut menunggu / ganti model
+  (`/models`) / batalkan giliran (tool yang sudah selesai tidak
+  diulang); pipa gagal jujur atau failover ke provider cadangan.
+  Replay `/resume` merangkum run tool-call berurutan jadi satu
+  kotak tree berkelompok tanpa JSON mentah (detail di
+  `/expand langkah`); pesan teks tetap kotak masing-masing. Kotak selesai menyebut rincian tunggu
   bila dominan, mis. `selesai · 33,5 dtk (tunggu provider 31,0 dtk)
   · 1 langkah`. Berlaku di mode simpel, status bar, dan dashboard;
   pipa/`NO_COLOR` bersih tanpa frame animasi.

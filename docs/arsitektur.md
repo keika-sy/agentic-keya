@@ -39,6 +39,7 @@ lib/cli-help.js        Teks bantuan + slash builtin
 lib/cli-project.js     Konteks project: system prompt, trust, MCP sesi, delegasi
 lib/cli-provider.js    Subcommand provider + skill
 lib/cli-session.js     Sesi, riwayat input, completer, resume
+lib/history-replay.js  Replay /resume: run tool-call diringkas satu kotak tree
 lib/cli-model.js       Provider/model/tema sesi + picker model
 lib/cli-slash.js       Slash command + /trust + /goal + /review
 lib/cli-run.js         Mode sekali jalan (keya run, --json, prompt stdin)

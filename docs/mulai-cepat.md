@@ -318,6 +318,7 @@ dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_CONTEXT_WINDOW` | Override context window untuk `/context` (angka tokens) |
 | `KEYA_GOAL_TOKEN_BUDGET` | Budget tokens loop `/goal` (default 200000) |
 | `KEYA_IDLE_TIMEOUT_MS` | Timeout diam provider (default 60000) |
+| `KEYA_FIRST_TOKEN_TIMEOUT_MS` | Batas teks/tool pertama per request (default 60000, `0` = mati); chunk reasoning/keepalive tidak meresetnya — lewat batas, REPL interaktif menanyakan lanjut/ganti model/batal, pipa gagal jujur atau failover ke provider cadangan |
 | `KEYA_STREAM_TIMEOUT_MS` | Timeout absolut satu respons streaming provider (default 900000) |
 | `KEYA_RETRY_MAX` | Retry otomatis kegagalan provider transien 408/425/429/5xx/jaringan (default 3, maks 5; `Retry-After` dihormati; 4xx permanen tidak di-retry) |
 | `KEYA_RETRY_BASE_MS` | Jeda dasar backoff retry provider (default 500 ms) |
