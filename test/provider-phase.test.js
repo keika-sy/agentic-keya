@@ -130,8 +130,9 @@ test('renderer: petunjuk provider lambat sekali per giliran, label fase + timer'
   assert.strictEqual(text.split('provider lambat').length - 1, 1, text);
   // Di 44 kolom catatan fase dibuang dari kotak supaya timer utuh;
   // status bar tetap membawa catatan + timer fase menunggu.
-  assert.match(text, /menunggu provider… 10,0 dtk/);
-  assert.match(bar.phase, /menunggu provider \(model berpikir\) 10,0 dtk/);
+  // Timer tampil = timer giliran stabil (26 dtk), bukan per fase.
+  assert.match(text, /menunggu provider… 26,0 dtk/);
+  assert.match(bar.phase, /menunggu provider \(model berpikir\) 26,0 dtk/);
   r.text('halo\n');
   assert.strictEqual(r._phaseKind, 'menjawab');
   assert.ok(r._waitTotalMs() >= 26000, 'akumulasi tunggu: ' + r._waitTotalMs());
@@ -180,4 +181,142 @@ test('renderer pipa/NO_COLOR: nol frame fase, nol hint', () => {
   assert.ok(!text.includes('provider lambat'), text);
   assert.ok(!text.includes('menunggu provider'), text);
   assert.ok(!/\x1b\[/.test(text), JSON.stringify(text));
+});
+
+
+test('renderer v0.42: request pendek label tenang berpikir, lewat 3 dtk menunggu', () => {
+  const { LinearRenderer } = require('../lib/agent-render');
+  const { strip } = require('../lib/ui');
+  let now = 5000000;
+  const chunks = [];
+  const out = { isTTY: true, columns: 50, write: (t) => chunks.push(String(t)) };
+  const bar = { active: true, info: {}, phase: null,
+    setPhase(p) { this.phase = p; }, update() {}, draw() {} };
+  const r = new LinearRenderer(out, bar, { box: true, env: {}, anim: true, now: () => now });
+  r.setStatus('berpikir');
+  r.beginResponse();
+  now += 800;
+  r.providerPhase('menunggu', { composingTool: true });
+  r._phaseTick();
+  let text = strip(chunks.join(''));
+  assert.match(text, /berpikir\.+ 0,8 dtk/);
+  assert.ok(!/menghubungi|menunggu provider|menyusun tool/.test(text), text);
+  assert.match(bar.phase, /^berpikir /);
+  // Langkah tool selesai, request pendek berikutnya: tetap tenang,
+  // timer giliran tidak reset ke nol.
+  r.toolStart('bash', { command: 'ls' }, {});
+  r.toolResult('bash', 'a.txt', false, { command: 'ls' }, {});
+  r.beginResponse();
+  now += 500;
+  r.providerPhase('menunggu', { composingTool: true });
+  r._phaseTick();
+  text = strip(chunks.join(''));
+  assert.ok(!/menghubungi|menunggu provider/.test(text), text);
+  assert.match(bar.phase, /^berpikir 1,3 dtk/);
+  // Request ini lewat 3 dtk tanpa teks: label jujur menunggu.
+  now += 2600;
+  r._phaseTick();
+  text = strip(chunks.join(''));
+  assert.match(text, /menunggu provider\.+ 3,9 dtk/);
+  r._stopPhase();
+});
+
+test('renderer v0.42: hint lambat tidak di tengah tree, lahir sesudah tree', () => {
+  const { LinearRenderer } = require('../lib/agent-render');
+  const { strip } = require('../lib/ui');
+  let now = 6000000;
+  const chunks = [];
+  const out = { isTTY: true, columns: 50, write: (t) => chunks.push(String(t)) };
+  const bar = { active: true, info: {}, phase: null,
+    setPhase(p) { this.phase = p; }, update() {}, draw() {} };
+  const r = new LinearRenderer(out, bar, { box: true, env: {}, anim: true, now: () => now, slowHintMs: 15000 });
+  r.setStatus('berpikir');
+  r.beginResponse();
+  r.toolStart('bash', { command: 'ls' }, {});
+  r.toolResult('bash', 'a.txt', false, { command: 'ls' }, {});
+  r.beginResponse();
+  now += 16000;
+  r.providerPhase('menunggu', { reasoning: true });
+  r._phaseTick();
+  let text = strip(chunks.join(''));
+  assert.ok(!text.includes('provider lambat'), 'hint permanen belum lahir di tengah tree: ' + text);
+  assert.match(bar.phase, /provider lambat/, 'hint pendamping di status bar');
+  r.text('halo\n');
+  text = strip(chunks.join(''));
+  const treeAt = text.indexOf('╰─');
+  const hintAt = text.indexOf('provider lambat');
+  assert.ok(treeAt >= 0 && hintAt > treeAt, text);
+  assert.strictEqual(text.split('provider lambat').length - 1, 1, text);
+  r.endResponse();
+  r._stopPhase();
+});
+
+test('renderer v0.42: retry satu baris status diperbarui, tidak bertumpuk', () => {
+  const { LinearRenderer } = require('../lib/agent-render');
+  const { strip } = require('../lib/ui');
+  const chunks = [];
+  const out = { isTTY: true, columns: 50, write: (t) => chunks.push(String(t)) };
+  const bar = { active: true, info: {}, phase: null,
+    setPhase(p) { this.phase = p; }, update() {}, draw() {} };
+  const r = new LinearRenderer(out, bar, { box: true, env: {}, anim: true });
+  r.setStatus('berpikir');
+  r.beginResponse();
+  for (let i = 1; i <= 3; i++) {
+    r.retryNote({ attempt: i, maxRetries: 3, delayMs: 500, status: 429 });
+  }
+  const text = strip(chunks.join(''));
+  assert.ok(!text.includes('gangguan sementara'), text);
+  assert.match(bar.phase, /coba lagi 3\/3/);
+  r._stopPhase();
+  // Pipa: tetap tercatat ringkas per percobaan.
+  const pipeChunks = [];
+  const pipe = new LinearRenderer(
+    { isTTY: false, columns: 80, write: (t) => pipeChunks.push(String(t)) },
+    null, { box: false, env: { NO_COLOR: '' } });
+  pipe.retryNote({ attempt: 1, maxRetries: 3, delayMs: 500, status: 429 });
+  assert.match(strip(pipeChunks.join('')), /\[provider gangguan sementara \(HTTP 429\) — coba lagi 1\/3/);
+});
+
+test('tree v0.42: 17 bash diringkas satu cabang, detail utuh di expand langkah', () => {
+  const { LinearRenderer } = require('../lib/agent-render');
+  const { strip, } = require('../lib/ui');
+  const { briefArgs } = require('../lib/brief');
+  assert.strictEqual(
+    briefArgs('bash', { command: "bash -c 'echo === audit ===; ls -la src'" }),
+    'ls -la src');
+  const chunks = [];
+  const out = { isTTY: true, columns: 50, write: (t) => chunks.push(String(t)) };
+  const store = { lastDiffs: [] };
+  const r = new LinearRenderer(out, null, { box: true, env: {}, anim: true, diffStore: store });
+  r.setStatus('berpikir');
+  for (let i = 1; i <= 17; i++) {
+    r.toolStart('bash', { command: `cek-${i} --semua` }, {});
+    r.toolResult('bash', '(tidak ada output)', false, { command: `cek-${i} --semua` }, {});
+  }
+  r.flushTree(true);
+  const text = strip(chunks.join(''));
+  assert.match(text, /17 perintah bash/);
+  assert.match(text, /total .* dtk/);
+  assert.match(text, /\/expand langkah untuk detail/);
+  assert.strictEqual((text.match(/Jalankan perintah/g) || []).length, 0, text);
+  assert.ok(Array.isArray(store.lastTree) && store.lastTree.length >= 17,
+    JSON.stringify(store.lastTree));
+  const detail = store.lastTree.join('\n');
+  for (let i = 1; i <= 17; i++) assert.ok(detail.includes(`cek-${i}`), detail);
+  r._stopPhase();
+});
+
+test('error provider v0.42: kuota 429 ringkas manusiawi tanpa JSON/request_id', () => {
+  const copy = require('../lib/copy');
+  const raw = JSON.stringify({ error: {
+    code: 'insufficient_credits', type: 'billing_error',
+    message: 'Your credit balance is too low', request_id: 'req_rahasia123',
+  } });
+  const text = copy.providerErrorText(429, raw);
+  assert.match(text, /Kuota\/kredit provider habis \(HTTP 429\)/);
+  assert.match(text, /\/models/);
+  assert.ok(!/[{}]|request_id|insufficient_credits|req_rahasia/.test(text), text);
+  const generic = copy.providerErrorText(500,
+    JSON.stringify({ error: { message: 'boom', request_id: 'req_x' } }));
+  assert.ok(!/[{}]|request_id|req_x/.test(generic), generic);
 });

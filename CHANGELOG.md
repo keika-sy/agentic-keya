@@ -2,6 +2,22 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.42.0** — penghalusan indikator + kerapihan giliran panjang.
+  Label fase tenang `berpikir…` selama request <3 dtk (tidak lagi
+  berganti menghubungi/menunggu/menyusun tool tiap langkah), lewat
+  3 dtk baru `menunggu provider…`; timer tampil = timer giliran
+  stabil. Petunjuk provider lambat tidak lagi menyelinap di tengah
+  tree (pendamping status bar, baris permanen sesudah tree selesai).
+  Tree langkah berulang sejenis diringkas satu cabang (mis.
+  `17 perintah bash · total 1,2 dtk`), detail utuh `/expand
+  langkah`; label perintah mengupas `bash -c 'echo …; …'`, cuplikan
+  hasil satu baris bersih. Retry provider satu baris status yang
+  diperbarui, bukan baris bertumpuk (pipa tetap tercatat ringkas).
+  Error provider manusiawi pendek sebab+tindakan (kuota habis →
+  `/models`), tanpa JSON mentah/request_id di layar utama; detail
+  teknis hanya di `err.providerDetail` untuk debug. Separator
+  rincian tunggu tetap seperti v0.41.0.
+
 - **v0.41.0** — indikator fase menunggu provider. Spinner/status
   tidak lagi cuma `berpikir…`: `menghubungi provider…` (request
   terkirim, belum byte), `menunggu provider…` (belum teks tampil;

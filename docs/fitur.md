@@ -18,7 +18,11 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   border membulat, wrap sadar lebar terminal dan ANSI.
 - **Tree eksekusi satu pohon** — tool tampil sebagai cabang `├─`/`╰─`
   dengan anak ringkasan hasil (`+n −n baris`, output terakhir, hitungan
-  cocok), bukan baris lepas. Sesudah `write_file`/`edit_file` berhasil,
+  cocok), bukan baris lepas. Run langkah sejenis berurutan diringkas
+  satu cabang (mis. `17 perintah bash · total 1,2 dtk`), detail utuh
+  lewat `/expand langkah`; label perintah mengupas pembungkus
+  `bash -c 'echo …; …'` jadi perintah sebenarnya, cuplikan hasil satu
+  baris bersih (output panjang = hitungan baris). Sesudah `write_file`/`edit_file` berhasil,
   isi baris yang berubah ikut tampil sebagai mini-diff di bawah hitungan
   itu (maks 10 baris, sisanya diringkas `… +N baris lain · /expand untuk
   full`; baris panjang dipotong elipsis; yang berwarna hanya simbol
@@ -45,18 +49,25 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   `KEYA_SYNTAX=0`; bahasa asing tampil polos apa adanya.
 - **Animasi menulis kode** — pena + penghitung baris saat `write_file` /
   `edit_file` berjalan; spinner fase provider disapu gradasi tema.
-- **Indikator fase provider** — spinner/status jujur membedakan
-  `menghubungi provider…` (request terkirim, belum ada byte),
+- **Indikator fase provider** — label tampil tenang `berpikir…`
+  selama satu request berjalan di bawah 3 detik (tidak berganti
+  menghubungi/menunggu tiap langkah tool), lewat itu baru jujur
   `menunggu provider…` (belum ada teks jawaban; reasoning yang
   disaring tetap fase ini, diberi catatan `model berpikir`), dan
-  `menjawab…` sejak teks pertama tampil, masing-masing dengan timer
-  fase; sesudah tool selesai request berikutnya kembali
-  menghubungi. Tunggu lewat 15 detik menampilkan petunjuk sekali
-  per giliran (`provider lambat — Ctrl+C batal, /models ganti
-  model`), dan kotak selesai menyebut rincian tunggu bila dominan,
-  mis. `selesai · 33,5 dtk (tunggu provider 31,0 dtk) · 1 langkah`.
-  Berlaku di mode simpel, status bar, dan dashboard; pipa/
-  `NO_COLOR` bersih tanpa frame animasi.
+  `menjawab…` sejak teks pertama tampil. Timer yang tampil adalah
+  timer giliran yang stabil, tidak reset tiap request. Tunggu lewat
+  15 detik menampilkan petunjuk sekali per giliran (`provider
+  lambat — Ctrl+C batal, /models ganti model`) sebagai pendamping
+  status bar selama tree berjalan, baris permanennya sesudah tree
+  selesai — tidak pernah menyelinap di tengah tree. Retry provider
+  satu baris status yang diperbarui (`coba lagi n/m`), bukan baris
+  baru tiap percobaan; di pipa tetap tercatat ringkas. Error
+  provider manusiawi pendek (sebab + tindakan, mis. kuota habis →
+  ganti model/provider lewat `/models`), tanpa JSON mentah atau
+  request_id di layar utama. Kotak selesai menyebut rincian tunggu
+  bila dominan, mis. `selesai · 33,5 dtk (tunggu provider 31,0 dtk)
+  · 1 langkah`. Berlaku di mode simpel, status bar, dan dashboard;
+  pipa/`NO_COLOR` bersih tanpa frame animasi.
 - **Diff izin yang jujur** — preview diff berwarna sebelum kamu menyetujui
   perubahan; di terminal ≥ 100 kolom berdampingan kiri-merah kanan-hijau.
 - **Tema warna** `/theme`: `default` (bawaan) / `mint` / `ungu` /
