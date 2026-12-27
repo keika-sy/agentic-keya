@@ -164,7 +164,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/copy` | Salin jawaban terakhir ke clipboard |
 | `/notify [on\|off]` | Notifikasi Termux sesudah giliran |
 | `/save` | Simpan sesi |
-| `/resume` · `/sessions` | Pilih & muat sesi tersimpan (di picker: `d<nomor>` hapus sesi) |
+| `/resume` · `/sessions` | Picker sesi tersimpan: panah + ketik filter, Enter buka, Ctrl+D hapus, Esc batal |
 | `/sessions cari <kata>` | Cari sesi tersimpan dari isinya |
 | `/sessions hapus <nomor\|id\|semua>` | Hapus sesi tersimpan (konfirmasi y/n; sesi aktif tidak bisa dihapus) |
 | `/sessions ekspor [md\|json] [path]` | Ekspor sesi aktif ke file project (markdown/json) |

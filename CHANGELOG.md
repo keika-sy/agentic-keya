@@ -2,6 +2,14 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.59.0** — `/sessions` dan `/resume` tanpa argumen di terminal
+  interaktif langsung membuka picker sesi (menu panah + ketik
+  filter, pola `/models`): Enter membuka sesi terpilih, Ctrl+D atau
+  Delete menghapus sesi terpilih sesudah konfirmasi picker yang
+  menyebut judul + tanggal lalu daftar refresh di tempat, Esc
+  batal. Berlaku mode simpel dan dashboard. Sub-perintah
+  `cari`/`ekspor`/`hapus` tidak berubah; pipa/non-TTY tetap daftar
+  teks bernomor berpaging dengan `d<nomor>` hapus.
 - **v0.58.0** — opsi hapus sesi tersimpan. Di picker `/resume`,
   `d<nomor>` (atau `hapus <nomor>`) menghapus sesi itu sesudah
   konfirmasi satu langkah yang menyebut judul + tanggal; daftar

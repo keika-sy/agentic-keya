@@ -402,11 +402,13 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   tidak mengirim skema). Bila `contextWindow` diisi di config provider (atau
   `contextWindows` per model), persen terhadap window + peringatan
   kisaran 40%/60% ikut tampil; tanpa itu persen tidak dikarang.
-- Sesi tersimpan otomatis, `/resume` memilih sesi lama dari picker
-  berpaging (8 per halaman, `n`/`p` pindah halaman, nomor global
-  tetap bisa diketik langsung). Di picker, `d<nomor>` menghapus sesi
-  itu sesudah konfirmasi satu langkah (judul + tanggal disebut),
-  lalu daftar refresh di tempat. Dari slash: `/sessions hapus
+- Sesi tersimpan otomatis, `/sessions` dan `/resume` tanpa argumen
+  di terminal interaktif langsung membuka picker sesi (menu panah +
+  ketik filter, pola `/models`): Enter membuka sesi terpilih,
+  Ctrl+D/Delete menghapusnya sesudah konfirmasi picker (judul +
+  tanggal disebut) lalu daftar refresh di tempat, Esc batal. Di
+  pipa/non-TTY keduanya tetap daftar teks bernomor berpaging (8 per
+  halaman, `n`/`p` pindah halaman, `d<nomor>` hapus). Dari slash: `/sessions hapus
   <nomor|id>` atau `/sessions hapus semua` (konfirmasi y/n, jalan
   juga di pipa). Sesi yang sedang aktif tidak bisa dihapus dari
   dalam dirinya; file sesi + sidecar `.meta`/`.cost` benar-benar
