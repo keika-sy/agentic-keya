@@ -795,7 +795,9 @@ mode `plan` tetap boleh menjalankan review.
   (nama model sering mengandung `/`).
 - Repo bersih dilaporkan "tidak ada diff" tanpa memanggil model;
   bukan repo git ditolak jujur. File untracked tidak masuk diff dan
-  disebut. Diff besar dipotong (maks 60.000 karakter) dengan catatan.
+  disebut; file rahasia (`.env`/kunci) dikecualikan dari diff dan
+  disebut, isinya tidak dikirim ke provider reviewer. Diff besar
+  dipotong (maks 60.000 karakter) dengan catatan.
 - Temuan bernomor tingkat keparahan `[TINGGI]`/`[SEDANG]`/`[RENDAH]`,
   masuk riwayat sebagai pesan assistant supaya giliran berikut bisa
   menindaklanjutinya; biaya masuk `/cost` berlabel `review`.

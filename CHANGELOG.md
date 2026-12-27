@@ -2,6 +2,26 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.48.0** — perbaikan audit tahap 1 (temuan 1–3). (1) Diff git
+  tidak lagi membocorkan file rahasia: `git_diff` dan `/review`
+  (termasuk `--thermos` dan briefing `/advisor`) mengecualikan path
+  rahasia (`.env`/kunci/kredensial, termasuk rename rahasia ke nama
+  netral) dari diff dengan catatan jujur file apa yang dikecualikan
+  — isinya tidak terkirim ke provider (review: provider kedua)
+  tanpa izin kategori rahasia, di semua mode termasuk `plan`; baca
+  eksplisit tetap lewat `read_file` berizin rahasia, `.env.example`
+  tetap tampil. (2) Measurement swarm tidak lagi menjalankan perintah
+  ukur lewat shell tanpa hardening: spawn array tanpa shell, env
+  tersaring, git memakai hardening yang sama dengan
+  `git_status`/`git_diff` (`core.fsmonitor` repo asing tidak
+  dieksekusi walau auto bash), diff ukur ikut mengecualikan file
+  rahasia, dan `git show` polos/`--patch` ditolak allowlist ukur.
+  (3) Failover provider di mode interaktif hidup lagi: error
+  transien (429/5xx/jaringan) failover ke provider cadangan seperti
+  pipa; yang ditahan hanya batas token pertama, yang tetap bertanya
+  lanjut/ganti model/batal sebelum pindah. Eksekusi tool tetap
+  terlihat live, konteks model tetap tanpa persona.
+
 - **v0.47.0** — persona dicabut dari konteks model, mode bebas
   dicabut. System prompt dan pengingat (subagent, swarm, compact,
   advisor/review) tidak lagi memuat identitas/bahasa/gaya persona —

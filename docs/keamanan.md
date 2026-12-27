@@ -40,8 +40,11 @@ Model izin dan batas keamanan Agentic Keya. Kembali ke [README](../README.md).
   tidak dibaca diam-diam: `read_file`/`grep_search` ke file itu minta
   izin kategori **rahasia** sendiri (mode `plan` ikut minta, pipa
   menolak, `--yolo` langsung jalan), grep umum melewatinya dengan
-  catatan, dan lampiran `@.env` ditolak. Isi yang kamu izinkan tetap
-  terkirim ke provider — izin itu keputusanmu.
+  catatan, lampiran `@.env` ditolak, dan diff git (`git_diff`,
+  `/review`, measurement swarm) mengecualikan file rahasia dari
+  diff-nya dengan catatan — isinya tidak terkirim diam-diam,
+  termasuk rename rahasia ke nama netral. Isi yang kamu izinkan
+  tetap terkirim ke provider — izin itu keputusanmu.
 - **Preview sebelum setuju** — gate izin menampilkan diff perubahan
   (maks 200 baris, dengan peringatan jujur bila terpotong).
 - **Config terproteksi** — `~/.keya/config.json` ditulis mode `0600`,
