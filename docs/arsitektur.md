@@ -75,7 +75,7 @@ lib/commands.js        Custom commands .keya/commands (template + placeholder)
 lib/rules.js           Rules selalu-aktif + path-scoped (glob, suntik sekali/sesi)
 lib/agents.js          Definisi subagent .keya/agents (frontmatter + allowlist)
 lib/hooks.js           Hooks .keya/hooks.json (event, matcher, blokir PreToolUse)
-lib/sessions.js        Format sesi v2 + snapshot per giliran (/rewind, /branch) + cari/ekspor sesi
+lib/sessions.js        Format sesi v3 (snapshot offset/delta) per giliran (/rewind, /branch) + cari/ekspor sesi
 lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/tokens)
 lib/review.js          /review read-only git diff (target cross-model, potong diff, rubrik --thermos)
 lib/advisor.js         /advisor: briefing konsultasi read-only + format verdict

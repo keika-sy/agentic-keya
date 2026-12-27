@@ -739,8 +739,11 @@ keduanya jalan, global dulu lalu project:
 ### `/rewind [n] [--files]` dan `/branch [nama]`
 
 File sesi (`~/.keya/sessions/*.json`) menyimpan snapshot riwayat pesan
-per giliran user (format v2: `{version, messages, snapshots, branch?}`,
-maks 50 snapshot terakhir). Sesi format lama (array pesan polos) tetap
+per giliran user (format v3: `{version, messages, snapshots, branch?}`
+dengan snapshot berupa offset ke riwayat, bukan salinan utuh — ukuran
+file ~ukuran riwayat; maks 50 snapshot terakhir). Daftar sesi dibaca
+dari sidecar `.meta` tanpa mem-parse penuh tiap file. Sesi format lama
+(v2 dan array pesan polos) tetap
 bisa di-`/resume` — snapshotnya diturunkan dari batas pesan user, lalu
 termigrasi aditif saat disimpan lagi.
 

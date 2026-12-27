@@ -341,8 +341,10 @@ test('budget: peringatan 80% sekali + kompresi agresif saat menipis', async () =
   });
   try {
     const { runTurn } = require('../lib/agent');
-    const cfg = { baseURL: good.base, apiKey: '', model: 'mock', provider: 'mock', retryBaseMs: 1, tokenBudget: 1000 };
-    const stats = { total: 850, byKey: {} };
+    // v0.49.0: biaya compact ikut tercatat, jadi fixture budget
+    // diperbesar supaya tetap di zona peringatan 85%, bukan habis.
+    const cfg = { baseURL: good.base, apiKey: '', model: 'mock', provider: 'mock', retryBaseMs: 1, tokenBudget: 4000 };
+    const stats = { total: 3400, byKey: {} };
     const messages = longHistory();
     const r = new FakeRenderer();
     await runTurn(cfg, messages, {

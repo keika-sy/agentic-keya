@@ -152,14 +152,14 @@ test('audit2-5: AGENTS.md/KEYA.md hanya masuk system prompt sesudah trust', () =
     .includes('ISI-OVERRIDE'));
 });
 
-test('audit2-5: AGENTS.md terpercaya >64KB dipotong dengan penanda jujur', () => {
+test('audit2-5: AGENTS.md terpercaya besar dipotong anggaran total 16KB dengan penanda jujur (v0.49.0)', () => {
   const home = tmp('keya-a2-home-'); const proj = tmp('keya-a2-proj-');
   const big = writeFile(proj, 'AGENTS.md', 'AWAL-UNIK\n' + 'x'.repeat(100 * 1024) + '\nEKOR-TIDAK-DIMUAT\n');
   trustFile(big, home);
   const sp = systemPrompt(proj, null, { home });
   assert.ok(sp.includes('AWAL-UNIK'));
   assert.ok(!sp.includes('EKOR-TIDAK-DIMUAT'), 'kelebihan tidak dimuat');
-  assert.match(sp, /AGENTS\.md dipotong di 64KB/);
+  assert.match(sp, /AGENTS\.md dipotong di 16KB dari 100KB \(anggaran total instruksi 16KB\)/);
 });
 
 // ---------- temuan 6: install_skill transport git ----------

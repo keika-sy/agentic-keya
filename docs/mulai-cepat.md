@@ -261,7 +261,7 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 | `treeDiffLines` | Maks baris mini-diff (0–100, bawaan 10; 0 = mati) |
 | `checkpointAuto` | Boolean checkpoint otomatis giliran edit besar (bawaan nyala) |
 | `trustProject` | Boolean trust dua lapis (bawaan nyala = item prompt project langsung aktif, hook/MCP tetap wajib izin per hash; `false` = mode ketat semua item wajib `/trust` per hash) |
-| `autoCompact` | Boolean ringkas riwayat otomatis saat konteks mendekati batas (≥85% window yang diketahui) atau ditolak provider karena penuh, sekali per giliran lalu dilanjut dengan catatan + backup sesi (bawaan nyala; `false` mematikan) |
+| `autoCompact` | Boolean ringkas riwayat otomatis saat konteks mendekati batas (≥75% window yang diketahui — config atau terdeteksi dari `/models`) atau ditolak provider karena penuh, maks 2x per giliran, dengan pemberitahuan mulai+hasil token dan backup sesi (bawaan nyala; `false` mematikan) |
 | `retryMax` | Retry provider transien 408/425/429/5xx/jaringan (0–5, bawaan 3; env `KEYA_RETRY_MAX` menang) |
 | `retryBaseMs` | Jeda dasar backoff retry dalam ms (0–30000, bawaan 500; env `KEYA_RETRY_BASE_MS` menang) |
 | `envAllow` | Nama env tambahan yang boleh diteruskan ke proses anak walau berpola rahasia: array nama atau string pisah koma; digabung dengan `KEYA_ENV_ALLOW` |

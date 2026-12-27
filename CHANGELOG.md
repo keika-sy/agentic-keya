@@ -2,6 +2,32 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.49.0** — perbaikan audit tahap 2 (temuan 4–8, hemat token).
+  (4) File sesi format v3: snapshot per giliran kini offset/delta ke
+  riwayat, bukan salinan utuh per snapshot (fixture 169 pesan:
+  4,9 MB → 146 KB, save ±263 ms → ±3 ms); format lama v2/array polos
+  tetap terbaca dan termigrasi saat disimpan, `/resume`/`/rewind`
+  utuh, daftar `/sessions` dibaca dari sidecar meta tanpa parse
+  penuh. (5) Anggaran total injeksi system prompt 24KB: instruksi
+  project gabungan maks 16KB, rules selalu-aktif total 8KB, indeks
+  skill 8KB, indeks agent maks 50 (deskripsi 160 char), skema MCP
+  dicap (deskripsi 500 char, skema >4KB dipotong longgar) — yang
+  terpotong ditandai jujur di prompt dan dilaporkan di `/context`.
+  (6) Auto-compact lebih awal dan terlihat: ambang 75% (dari 85%),
+  boleh ulang maks 2x per giliran, pemberitahuan mulai + hasil
+  ("konteks dipadatkan ~X → ~Y token"), transkrip ringkasan dicap
+  total 60KB, ringkasan dibatasi `max_tokens` 2048, dan context
+  window terdeteksi dari respons `/models` provider bila config
+  tidak mengisi (config user tetap menang). (7) Akuntansi token
+  jujur: estimasi fallback menghitung skema tool + tool_calls +
+  gambar, biaya compact/retry/failover tercatat sebagai baris
+  terpisah di `/cost`, dan budget memakai reservasi in-flight
+  supaya lane paralel tidak lolos cek yang sama bersamaan.
+  (8) Swarm dibatasi kode: total lane per giliran maks `maxAgents`
+  (kelebihan ditolak jujur ke model, termasuk spawn berurutan),
+  laporan lane masuk riwayat induk dicap 12KB. Eksekusi tool tetap
+  terlihat live, konteks model tetap tanpa persona.
+
 - **v0.48.0** — perbaikan audit tahap 1 (temuan 1–3). (1) Diff git
   tidak lagi membocorkan file rahasia: `git_diff` dan `/review`
   (termasuk `--thermos` dan briefing `/advisor`) mengecualikan path

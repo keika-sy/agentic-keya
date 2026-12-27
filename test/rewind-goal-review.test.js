@@ -110,7 +110,7 @@ test('sessions: format lama array + format baru objek, snapshot per giliran', ()
   assert.deepStrictEqual(parsed.snapshots[1].messages.map(m => m.content), ['sys', 'satu', 'jawab satu']);
 
   const data = S.serializeSession({ messages: legacy, snapshots: parsed.snapshots, branch: { name: 'coba', from: 'asal.json' } });
-  assert.strictEqual(data.version, 2);
+  assert.strictEqual(data.version, 3);
   const again = S.parseSessionData(JSON.parse(JSON.stringify(data)));
   assert.strictEqual(again.legacy, false);
   assert.deepStrictEqual(again.messages, legacy);
@@ -331,7 +331,7 @@ test('pipa: sesi format lama bisa resume lalu termigrasi aditif', async () => {
     const files = sessionFiles(home);
     assert.strictEqual(files.length, 1, 'resume lanjut ke file yang sama');
     const data = JSON.parse(fs.readFileSync(files[0], 'utf8'));
-    assert.strictEqual(data.version, 2, 'termigrasi ke format baru saat disimpan');
+    assert.strictEqual(data.version, 3, 'termigrasi ke format baru saat disimpan');
     assert.ok(data.messages.some(m => m.content === 'pesan lama'));
     assert.ok(data.messages.some(m => m.content === 'pesan baru'));
     assert.deepStrictEqual(data.snapshots.map(s => s.turn), [0, 1, 2]);
