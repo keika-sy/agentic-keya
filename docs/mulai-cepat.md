@@ -110,7 +110,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 
 | Opsi | Fungsi |
 |:---:|---|
-| `--plan` | Mode read-only (write/edit/bash ditolak; web minta izin) |
+| `--plan` | Project tidak diubah (write/edit/bash/`todo` ditolak; web + baca file rahasia minta izin, non-interaktif ditolak) |
 | `--yolo` | Lewati semua gate izin (shell penuh — baca peringatan di bawah) |
 | `--dashboard` | Dashboard TUI full-screen |
 | `--model <nama>` | Override model untuk sesi ini |

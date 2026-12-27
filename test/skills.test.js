@@ -227,7 +227,7 @@ const skillMd = (name, desc) => `---\nname: ${name}\ndescription: ${desc}\n---\n
 test('skills: add git https satu skill + banyak skill pilih nama + tanpa pilihan error jelas', async () => {
   const g = tmp('keya-sk-dest-');
   const one = await makeRepo({ 'SKILL.md': skillMd('dari-git', 'Dari git.') });
-  const installed = await skills.installSkill(one, { globalDir: g });
+  const installed = await skills.installSkill(one, { globalDir: g, allowPrivateClone: true });
   assert.strictEqual(installed.name, 'dari-git');
   assert.ok(fs.existsSync(path.join(g, 'dari-git', 'SKILL.md')));
   assert.ok(!fs.existsSync(path.join(g, 'dari-git', '.git')));
@@ -236,11 +236,11 @@ test('skills: add git https satu skill + banyak skill pilih nama + tanpa pilihan
     'alpha/SKILL.md': skillMd('alpha', 'Alpha.'),
     'beta/SKILL.md': skillMd('beta', 'Beta.'),
   });
-  await assert.rejects(() => skills.installSkill(many, { globalDir: g }), /berisi 2 skill \(alpha, beta\)/);
-  const picked = await skills.installSkill(many, { globalDir: g, pickName: 'beta' });
+  await assert.rejects(() => skills.installSkill(many, { globalDir: g, allowPrivateClone: true }), /berisi 2 skill \(alpha, beta\)/);
+  const picked = await skills.installSkill(many, { globalDir: g, pickName: 'beta', allowPrivateClone: true });
   assert.strictEqual(picked.name, 'beta');
   // choose callback (menu panah CLI) juga jalan.
-  const chosen = await skills.installSkill(many, { globalDir: g, choose: async (c) => c.find(x => x.name === 'alpha') });
+  const chosen = await skills.installSkill(many, { globalDir: g, allowPrivateClone: true, choose: async (c) => c.find(x => x.name === 'alpha') });
   assert.strictEqual(chosen.name, 'alpha');
   for (const srv of repoServers.splice(0)) srv.close();
 });
@@ -248,7 +248,7 @@ test('skills: add git https satu skill + banyak skill pilih nama + tanpa pilihan
 test('skills: clone gagal = error jujur, tidak ada sisa terpasang', async () => {
   const g = tmp('keya-sk-dest-');
   await assert.rejects(
-    () => skills.installSkill('https://127.0.0.1:9/repo-ini.git', { globalDir: g }),
+    () => skills.installSkill('https://127.0.0.1:9/repo-ini.git', { globalDir: g, allowPrivateClone: true }),
     /git clone gagal/);
   assert.deepStrictEqual(fs.readdirSync(g), []);
 });
@@ -361,7 +361,7 @@ test('skills: install_skill di mode plan ditolak, tidak terpasang', async () => 
       [{ role: 'system', content: 's' }, { role: 'user', content: 'pasang skill itu' }],
       { cwd: proj, gate, renderer: r, globalSkillsDir: g });
     const inst = r.toolResults.find(t => t.name === 'install_skill');
-    assert.ok(inst && /Ditolak: mode plan \(hanya baca\)/.test(inst.result), JSON.stringify(r.toolResults));
+    assert.ok(inst && /Ditolak: mode plan \(project tidak diubah\)/.test(inst.result), JSON.stringify(r.toolResults));
     assert.ok(!fs.existsSync(path.join(g, 'baru')));
   } finally { server.close(); }
 });

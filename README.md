@@ -112,7 +112,7 @@ bahasa sehari-hari, misalnya "audit script ini, jangan ubah apa-apa,
 aku cuma mau review".
 
 Mode izinnya tiga: `ask` minta izin tiap aksi yang mengubah sesuatu
-(bawaan), `plan` hanya membaca dan merencanakan, `yolo` tanpa gate.
+(bawaan), `plan` tidak mengubah project (tulis/edit/bash/`todo` ditolak; web + baca file rahasia tetap minta izin), `yolo` tanpa gate.
 Sekali jalan tanpa REPL juga bisa:
 
 ```sh
@@ -213,7 +213,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.51.0, suite test 658 hijau. Keya dipakai harian di Termux dan
+Versi 0.52.0, suite test 669 hijau. Keya dipakai harian di Termux dan
 Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk

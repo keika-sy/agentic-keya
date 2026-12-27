@@ -286,7 +286,7 @@ test('audit3a-10: pipa yolo menampilkan konflik + pengaman; plan ditolak tanpa p
   // Mode plan: ditolak, tidak berubah, tidak ada pengaman.
   const cpDir = path.join(home, '.keya', 'checkpoints');
   out = runPipe(home, proj, '/rollback\n/exit\n', ['--plan']);
-  assert.match(out, /ditolak: mode plan \(hanya baca\)/);
+  assert.match(out, /ditolak: mode plan \(project tidak diubah\)/);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'edit manual\n');
   assert.strictEqual(fs.readdirSync(cpDir).length, 1, 'plan tidak membuat pengaman');
 

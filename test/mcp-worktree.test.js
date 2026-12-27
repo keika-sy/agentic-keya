@@ -215,7 +215,7 @@ test('mcp gate: plan menolak, ask prompt, yolo lolos, non-interaktif menolak', a
   const { checkPermission } = require('../lib/agent');
   const name = 'mcp__dummy__sapa';
   const plan = await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'y' }, name, { nama: 'A' }, '/tmp');
-  assert.match(String(plan), /mode plan \(hanya baca\)/, 'plan menolak tool MCP: ' + plan);
+  assert.match(String(plan), /mode plan \(project tidak diubah\)/, 'plan menolak tool MCP: ' + plan);
   let summary = '';
   const askNo = await checkPermission(
     { mode: 'ask', interactive: true, auto: false, ask: async (s) => { summary = s; return 'n'; } },
@@ -409,7 +409,7 @@ test('spawn_agent isolation: plan menolak, nilai asing ditolak, tool def memuat 
   await assert.rejects(
     () => spawnSubagent({ cfg, cwd: proj, home, task: 'x', isolation: 'worktree',
       gate: { mode: 'plan', interactive: false, auto: false, ask: async () => 'n' } }),
-    /mode plan \(hanya baca\)/, 'plan menolak membuat worktree');
+    /mode plan \(project tidak diubah\)/, 'plan menolak membuat worktree');
   await assert.rejects(
     () => spawnSubagent({ cfg, cwd: proj, home, task: 'x', isolation: 'kotak-pasir', gate: gateYolo() }),
     /isolation/, 'nilai isolation asing ditolak jujur');

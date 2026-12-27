@@ -269,7 +269,7 @@ test('/bg + /jobs + /job lewat pipa mode yolo; plan ditolak', async () => {
   assert.match(out, /#1 \[(jalan|selesai)\]/);
 
   const outPlan = runPipe(home, proj, '/bg echo x\n/exit\n', ['--plan']);
-  assert.match(outPlan, /mode plan \(hanya baca\)/);
+  assert.match(outPlan, /mode plan \(project tidak diubah\)/);
 });
 
 test('tool bash background:true lewat chat mock', async () => {

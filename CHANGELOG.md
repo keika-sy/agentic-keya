@@ -2,6 +2,36 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.52.0** — perbaikan audit tahap 4b (temuan SEDANG 21–29,
+  keamanan). (21) `SKILL.md` symlink ditolak di jalur pasang/intip/
+  kandidat tanpa membaca targetnya — symlink ke `.env` tidak lagi
+  membocorkan baris pertamanya sebagai deskripsi ke model.
+  (22) Clone `install_skill` memakai guard anti-SSRF yang sama
+  dengan `web_fetch`: host privat/lokal dan hostname yang resolve
+  ke alamat privat ditolak sebelum git dipanggil. (23) Definisi
+  agent project ber-`multi_edit` (dan `todo`) kini tool berbahaya —
+  wajib gate spawn eksplisit per hash, diturunkan dari daftar tool
+  tulis supaya tidak drift. (24) Tool `todo` punya kategori izin
+  sendiri: mode `ask` minta izin (`[a]` auto todo saja, ringkasan
+  menyebut isi tugas), mode `plan` menolak mutasi persisten, dan
+  teks todo disanitasi satu baris bersih (newline/escape terminal
+  dibuang) saat disimpan, ditampilkan, dan disuntikkan ke prompt
+  sesi berikut. (25) Label auto bash jujur: shell penuh yang bisa
+  membaca file rahasia, menulis di luar project, dan mengubah
+  hook/config — bukan lagi "kategori bash saja". (26) Env scrub
+  proses anak diperluas: `PGPASSWORD`, `*_PAT`, `*_PASS`, `*_PWD`,
+  URI database berawalan apa pun, dan proxy berkredensial dibuang;
+  `PWD` dan proxy tanpa kredensial tetap diteruskan. (27)
+  Klasifikasi file rahasia menambah `.git/config`,
+  `.git-credentials`, `auth.json`, `*.ppk`/`*.ovpn`,
+  `.docker/config.json`, dan `.kube/config` (`.env.example` dkk
+  tetap bebas). (28) Worktree: `.keya`/`worktrees` symlink keluar
+  project ditolak lewat realpath check di buat/daftar/hapus, dan
+  dest symlink tidak dihapus isinya. (29) Gloss mode `plan`
+  disamakan dengan perilaku nyata di UI/docs: project tidak diubah,
+  web + baca file rahasia minta izin, `todo` ditolak. Eksekusi
+  tool tetap terlihat live, konteks model tetap tanpa persona,
+  pipa/`NO_COLOR`/`TERM=dumb` tetap tanpa ANSI.
 - **v0.51.0** — perbaikan audit tahap 4a (temuan SEDANG 13–20).
   (13) Parser SSE tidak lagi rapuh: `content` array part dibaca
   teksnya (bukan `[object Object]`), `tool_calls` bukan array

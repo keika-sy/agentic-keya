@@ -18,7 +18,7 @@ test('2: auto eksplisit cakupan+durasi; sekali-jalan tanpa [a]', () => {
   assert.strictEqual(copy.autoScopeText('tulis'),
     '— [a] auto sesi ini: kategori tulis saja (menulis/mengedit file) tanpa tanya lagi sampai keya keluar; kategori lain tetap ditanya');
   assert.strictEqual(copy.autoScopeText('bash'),
-    '— [a] auto sesi ini: kategori bash saja (menjalankan perintah shell (tool bash, /bg, dan cek /goal)) tanpa tanya lagi sampai keya keluar; kategori lain tetap ditanya');
+    '— [a] auto sesi ini: kategori bash (shell penuh (tool bash, /bg, dan cek /goal) — bisa membaca file rahasia, menulis di luar project, dan mengubah hook/config) tanpa tanya lagi sampai keya keluar; kategori lain tetap ditanya, tapi shell penuh bisa menembusnya');
   assert.strictEqual(copy.onceOnlyText(),
     '— izin sekali ini saja; tidak ada auto untuk konfirmasi ini');
   assert.strictEqual(copy.permissionPromptText({ width: 80, allowAuto: false }),
@@ -164,7 +164,7 @@ test('20+47: HELP berkelompok muat HP; slash tak dikenal memberi saran', () => {
 
 test('21+48: gloss mode/trust tidak bertabrakan', () => {
   assert.strictEqual(copy.modeLabel('ask'), 'mode ask (tanya dulu sebelum aksi yang mengubah sesuatu)');
-  assert.strictEqual(copy.modeLabel('plan'), 'mode plan (baca saja, tidak mengubah apa pun)');
+  assert.strictEqual(copy.modeLabel('plan'), 'mode plan (project tidak diubah; web + baca file rahasia minta izin, todo ditolak)');
   assert.strictEqual(copy.modeLabel('yolo'), 'mode yolo (tanpa izin, shell penuh)');
   assert.match(copy.trustStatusText(false), /mode bawaan.*hash \(sidik isi/);
   assert.match(copy.trustStatusText(true), /mode ketat/);

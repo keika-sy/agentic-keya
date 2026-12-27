@@ -146,7 +146,12 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   project pindah folder berarti daftar baru). Kelola manual lewat
   `/todo` (`tambah <teks>`, `mulai|selesai|buka|hapus <nomor>`,
   `bersih` menghapus yang selesai, `hapus semua`); daftar yang sama
-  dipakai tool `todo` model. Yang belum tuntas tampil ringkas satu
+  dipakai tool `todo` model. Tool `todo` tunduk gate izin kategori
+  **todo** sendiri (mode `ask` minta izin, `[a]` auto todo saja;
+  mode `plan` menolak karena mutasi persisten; `/todo` manual olehmu
+  tidak lewat gate). Teks todo selalu satu baris bersih — newline
+  dan escape terminal dibuang saat disimpan/ditampilkan/disuntikkan
+  ke prompt sesi berikut. Yang belum tuntas tampil ringkas satu
   baris saat startup dan ikut system prompt sesi berikut. File todo
   rusak dicadangkan sebelum ditimpa. Subagent memakai daftar
   sesaat, tidak menimpa daftar utama. Sesudah `write_file`/`edit_file`/`multi_edit`, file
@@ -438,7 +443,11 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
   Sumber git hanya `https://…`, `ssh://…`, atau `git@host:path` —
   skema lain (`http://`, `git://`, `file://`, transport helper
   `ext::…`) dan awalan `-` ditolak sebelum git dipanggil; folder lokal
-  tetap boleh. Clone dibatasi **selama unduhan**: maks 50MB dan
+  tetap boleh. Host clone wajib **publik** (anti-SSRF yang sama
+  dengan `web_fetch`): alamat privat/lokal dan hostname yang
+  resolve ke alamat privat ditolak sebelum git dipanggil.
+  `SKILL.md` berupa symlink ditolak tanpa membaca targetnya.
+  Clone dibatasi **selama unduhan**: maks 50MB dan
   120 detik — melewati batas, proses git dibunuh dan folder
   sementara dibersihkan, tidak ada skill setengah terpasang.
 - **Disuruh pasang sendiri** — di dalam sesi kamu juga bisa menyuruh keya
@@ -638,8 +647,10 @@ jadi konteks induk tetap ramping.
   tetap minta izin (berlabel `[subagent <nama>]`). Agent project
   bawaan aktif sebagai prompt (dimatikan/belum dipercaya di mode
   ketat ditolak), tetapi definisi project yang mengalihkan
-  provider/model atau membawa tool berbahaya wajib izin sekali per
-  hash saat spawn, dengan tujuan ditampilkan. Global tanpa trust.
+  provider/model atau membawa tool berbahaya (`bash`, `write_file`,
+  `edit_file`, `multi_edit`, `install_skill`, `todo`, tool MCP)
+  wajib izin sekali per hash saat spawn, dengan tujuan ditampilkan.
+  Global tanpa trust.
 - **Biaya** — tokens anak masuk `/cost` sebagai baris terpisah berlabel
   `subagent:<nama>`, persisten per sesi seperti baris induk.
 
@@ -908,7 +919,9 @@ izin per hash dikelola di `/trust`):
   `--force`; branch hanya dihapus dengan `--branch` eksplisit
   (`git branch -d` — branch belum merge dipertahankan + dilaporkan,
   tidak dipaksa). Mode `plan` menolak `new`/`rm`. Sesi utama tidak
-  pernah berpindah folder.
+  pernah berpindah folder. `.keya`/`worktrees` berupa symlink
+  (menunjuk keluar project) ditolak di `new`/`list`/`rm` — worktree
+  hanya di `.keya/worktrees` di dalam project.
 - **Isolasi subagent**: tool `spawn_agent` dengan
   `isolation: "worktree"` menjalankan anak di worktree baru
   (`.keya/worktrees/sub-<agent>-<acak>`, branch `keya/...`): cwd anak

@@ -303,7 +303,7 @@ test('izin v0.13.1: prompt sempit pakai label pendek; ringkasan n/a benar', () =
   const n = ui.strip(ui.permissionResultLine('n', 50));
   assert.ok(n.startsWith('│ ✗ ditolak') && n.endsWith('│') && ui.visLen(n) === 50, n);
   const a = ui.strip(ui.permissionResultLine('a', 50, { autoCategory: 'bash' }));
-  assert.ok(a.includes('✓ auto sesi ini aktif: kategori bash saja') && ui.visLen(a) === 50, a);
+  assert.ok(a.includes('✓ auto sesi ini aktif: kategori bash (shell') && ui.visLen(a) === 50, a);
   // Kotak terbuka: tidak ada border bawah, lebar tepat.
   const open = ui.strip(ui.permissionBox('bash: ls', 50, { open: true })).split('\n');
   assert.ok(!open.some(l => l.startsWith('╰')), open.join('\n'));

@@ -217,7 +217,7 @@ test('audit2: mode plan web minta izin seperti ask; plan non-interaktif ditolak 
   assert.match(
     await checkPermission({ mode: 'plan', interactive: true, ask: async () => { writeAsked++; return 'y'; } },
       'write_file', { path: 'a.txt', content: 'x' }, cwd),
-    /mode plan \(hanya baca\)/);
+    /mode plan \(project tidak diubah\)/);
   assert.strictEqual(writeAsked, 0);
 });
 
@@ -276,9 +276,9 @@ test('audit7: jawab a hanya menyalakan kategori tool itu; ringkasan menyebut cak
   assert.strictEqual(await checkPermission(gate, 'write_file', { path: 'a.txt', content: 'x' }, cwd), true);
   assert.strictEqual(asked.length, 2);
   assert.match(asked[1], /\[a\] auto sesi ini: kategori tulis saja/);
-  // bash ditanya -> 'a': kategori bash saja.
+  // bash ditanya -> 'a': label jujur shell penuh (temuan 25).
   assert.strictEqual(await checkPermission(gate, 'bash', { command: 'ls' }, cwd), true);
-  assert.match(asked[2], /\[a\] auto sesi ini: kategori bash saja/);
+  assert.match(asked[2], /\[a\] auto sesi ini: kategori bash \(shell penuh.*shell penuh bisa menembusnya/);
   assert.strictEqual(await checkPermission(gate, 'bash', { command: 'pwd' }, cwd), true);
   assert.strictEqual(asked.length, 3, 'bash kedua tidak ditanya');
   // write + install tetap ditanya masing-masing.
