@@ -2,6 +2,16 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.58.0** — opsi hapus sesi tersimpan. Di picker `/resume`,
+  `d<nomor>` (atau `hapus <nomor>`) menghapus sesi itu sesudah
+  konfirmasi satu langkah yang menyebut judul + tanggal; daftar
+  refresh di tempat dan hint hapus selalu tampil di lebar HP. Dari
+  slash: `/sessions hapus <nomor|id>` dan `/sessions hapus semua`,
+  konfirmasi y/n di baris berikut sehingga jalan juga di pipa.
+  Sesi yang sedang aktif tidak bisa dihapus dari dalam dirinya
+  (pesan jelas, penanda `• aktif` di picker); file sesi + sidecar
+  `.meta`/`.cost` benar-benar terhapus dari disk, dan hanya file
+  `.json` langsung di folder sesi yang boleh dihapus.
 - **v0.57.0** — todo lama tidak lagi muncul di sesi baru. Sesi baru
   (`/clear`, start baru, `keya run`) tidak menampilkan ringkasan
   todo saat startup dan tidak menyuntikkan daftar lama ke konteks

@@ -177,7 +177,8 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   refresh otomatis; token di `~/.keya/mcp-oauth.json` 0600,
   cabut dengan `/mcp logout <nama>`). Headless:
   `keya run --json` + prompt stdin. Sesi bisa dicari dari isinya
-  (`/sessions cari`) dan diekspor (`/sessions ekspor md|json`).
+  (`/sessions cari`), diekspor (`/sessions ekspor md|json`), dan dihapus
+  (`d<nomor>` di picker `/resume`, `/sessions hapus <nomor|id|semua>`).
 - Tahan jaringan putus: failover otomatis ke provider cadangan
   (`/fallback`), prompt offline diantre persisten dan terkirim saat
   koneksi balik (`/queue`, `/lanjut` tanpa mengulang tool), budget
@@ -213,7 +214,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.57.0, suite test 718 hijau. Keya dipakai harian di Termux dan Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
+Versi 0.58.0, suite test 722 hijau. Keya dipakai harian di Termux dan Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
 diff, dicatat di [docs/roadmap.md](docs/roadmap.md).

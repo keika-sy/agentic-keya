@@ -404,7 +404,13 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   kisaran 40%/60% ikut tampil; tanpa itu persen tidak dikarang.
 - Sesi tersimpan otomatis, `/resume` memilih sesi lama dari picker
   berpaging (8 per halaman, `n`/`p` pindah halaman, nomor global
-  tetap bisa diketik langsung).
+  tetap bisa diketik langsung). Di picker, `d<nomor>` menghapus sesi
+  itu sesudah konfirmasi satu langkah (judul + tanggal disebut),
+  lalu daftar refresh di tempat. Dari slash: `/sessions hapus
+  <nomor|id>` atau `/sessions hapus semua` (konfirmasi y/n, jalan
+  juga di pipa). Sesi yang sedang aktif tidak bisa dihapus dari
+  dalam dirinya; file sesi + sidecar `.meta`/`.cost` benar-benar
+  terhapus dari disk.
   `/sessions cari <kata>` (atau `/sessions <kata>`) menyaring sesi
   tersimpan dari isinya; `/sessions ekspor [md|json] [path]`
   mengekspor sesi aktif ke file project (markdown terbaca atau JSON
