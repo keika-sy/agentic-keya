@@ -454,7 +454,7 @@ print(clean)
   assert.ok(out.includes('Pilih skill untuk dimuat'), out);
   assert.ok(out.includes('demo'), out);
   assert.ok(/skill demo dimuat/.test(out), out);
-  assert.ok(out.includes('Muat skill demo ✓'), out);
+  assert.ok(out.includes('memuat skill demo ✓'), out);
   assert.ok(/demo · \d+ baris/.test(out), out);
   assert.ok(out.includes('Jawaban memakai DEMO-MARKER.'), out);
 });

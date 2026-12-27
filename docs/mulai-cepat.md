@@ -133,6 +133,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/markdown [on\|off]` | Render markdown penuh di jawaban — tersimpan di config |
 | `/syntax [on\|off]` | Syntax highlighting blok kode + diff — tersimpan di config |
 | `/treediff [on\|off]` | Mini-diff isi baris berubah di tree eksekusi — tersimpan di config |
+| `/live [on\|off]` | Live Trace: aktivitas real-time (membaca/mengedit/menjalankan/pindah folder + output mengalir) — tersimpan di config |
 | `/expand [file]` · `/full [file]` | Diff perubahan terakhir tampil penuh (hanya sesi ini) |
 | `/doctor` | Cek kesehatan config/provider/skills/agent/hook/MCP/Node/git/folder project (tidak mengubah file; menghubungi provider) |
 | `/checkpoint [nama\|file…]` | Snapshot file untuk `/rollback` |
@@ -259,6 +260,7 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 | `syntaxHighlight` | Boolean highlighting blok kode + diff (bawaan nyala) |
 | `treeDiff` | Boolean mini-diff isi baris berubah di tree (bawaan nyala) |
 | `treeDiffLines` | Maks baris mini-diff (0–100, bawaan 10; 0 = mati) |
+| `liveTrace` | Boolean Live Trace aktivitas real-time (bawaan nyala di TTY) |
 | `checkpointAuto` | Boolean checkpoint otomatis giliran edit besar (bawaan nyala) |
 | `trustProject` | Boolean trust dua lapis (bawaan nyala = item prompt project langsung aktif, hook/MCP tetap wajib izin per hash; `false` = mode ketat semua item wajib `/trust` per hash) |
 | `autoCompact` | Boolean ringkas riwayat otomatis saat konteks mendekati batas (≥75% window yang diketahui — config atau terdeteksi dari `/models`) atau ditolak provider karena penuh, maks 2x per giliran, dengan pemberitahuan mulai+hasil token dan backup sesi (bawaan nyala; `false` mematikan) |
@@ -310,6 +312,7 @@ dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_MARKDOWN=0\|1` | `0` = matikan render markdown (pipa selalu markdown mentah untuk skrip/file; render hanya di terminal interaktif) |
 | `KEYA_SYNTAX=0\|1` | `0` = matikan syntax highlighting (kode tampil polos) |
 | `KEYA_TREE_DIFF=0\|1` | `0` = matikan mini-diff isi baris berubah di tree (hitungan saja) |
+| `KEYA_LIVE=0\|1` | `0` = matikan Live Trace (aktivitas real-time; tampilan ringkas) |
 | `KEYA_MAX_STEPS` | Batas langkah tool per giliran (berhenti = laporan efek tool terakhir + 1 langkah penutup tanpa tool) |
 | `KEYA_STRIP_REASONING=0\|1` | `0` = jangan saring blok `<think>` yang bocor ke jawaban |
 | `KEYA_WEB_SEARCH=0\|1` | `0` = matikan tool `web_search`/`web_fetch` |

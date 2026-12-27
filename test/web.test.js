@@ -294,7 +294,7 @@ test('web: runTurn mock — tree web_search tampil, jawaban mengutip URL sumber'
       });
   } finally { server.close(); }
   const screen = stripAnsi(chunks.join(''));
-  assert.match(screen, /Cari di internet "caveman skill github"/);
+  assert.match(screen, /mencari di internet caveman skill github/);
   assert.match(screen, /2 hasil/);
   assert.match(screen, /https:\/\/github\.com\/JuliusBrussee\/caveman/);
   // hasil tool masuk riwayat dengan URL asli

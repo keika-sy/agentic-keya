@@ -168,7 +168,7 @@ test('giliran kotak: border atas -> teks -> tree di dalam -> teks -> border bawa
   const idx = (re) => lines.findIndex(l => re.test(l));
   const iTop = idx(/^╭─ keya ─+╮$/);
   const iText1 = idx(/Siap, aku kerjakan\./);
-  const iTree = idx(/╰─ ⚙ Tulis file a\.txt ✓/);
+  const iTree = idx(/╰─ ⚙ menulis a\.txt ✓/);
   const iChild = idx(/╰─ \+1 −0 baris/);
   const iText2 = idx(/Beres, file sudah dibuat\./);
   const iBot = idx(/^╰─+╯$/);

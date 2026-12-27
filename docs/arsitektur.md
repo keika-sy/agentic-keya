@@ -56,6 +56,7 @@ lib/swarm.js           Mode swarm otomatis: config/env, heuristik tugas besar, i
 lib/width.js           Lebar visual terminal (CJK/emoji/ZWJ/VS)
 lib/glob.js            Satu semantik glob + .gitignore dasar
 lib/brief.js           Ringkasan argumen tool (tree + dashboard)
+lib/live-trace.js      Live Trace: label kata kerja, deteksi cd, tail output bash
 lib/themes.js          Satu sumber daftar tema + palet + gradasi
 lib/provider-status.js Status kesehatan provider (titik header) + probe hemat
 lib/compat.js          Shim Node 13 (fetch/AbortController/UUID/rmSync bila bawaan tidak ada)

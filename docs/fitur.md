@@ -37,6 +37,17 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   `✓`/`✗` + durasi tetap utuh di layar HP sempit.
   Matikan mini-diff dengan `/treediff off` atau `KEYA_TREE_DIFF=0`;
   output pipa selalu hitungan saja supaya log scripting bersih.
+- **Live Trace real-time** — aktivitas terlihat saat terjadi, bukan
+  laporan sesudahnya: tiap aksi tampil saat mulai dengan kata kerja
+  manusiawi + target (`membaca lib/agent.js`, `mengedit …`,
+  `menjalankan npm test`, `pindah folder lib` untuk `cd`, lane
+  subagent mulai/selesai), spinner + timer selama jalan, dan output
+  bash mengalir langsung (tail maks 12 baris per perintah, sisanya
+  diringkas) sebelum cabang `✓`/`✗` + durasi + hasil ringkas.
+  Langkah berurutan menumpuk terlihat, tidak ditahan/dikelompokkan.
+  Bawaan on di TTY; matikan dengan `/live off`, `liveTrace: false`
+  di config, atau `KEYA_LIVE=0` (kembali tampilan ringkas). Output
+  pipa selalu bersih satu baris per langkah.
 - **Render markdown penuh** — heading, bold/italic/coret, kode inline,
   blok kode berlabel bahasa, daftar bullet/nomor/checkbox bersarang,
   kutipan, garis pemisah, tautan, dan tabel yang kolomnya disejajarkan

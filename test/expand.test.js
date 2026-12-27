@@ -152,7 +152,7 @@ test('renderer kotak lebar 40/60/80/120: bash panjang + anak hash tidak tembus b
       }
     }
     assert.ok(lines.some(l => /✓ \d+,\d dtk\s+│$/.test(l)), out.text());
-    if (cols >= 60) assert.ok(out.text().includes('(di ~) ls'), 'folder cd ditandai jujur, program terbaca: ' + out.text());
+    if (cols >= 60) assert.ok(out.text().includes('pindah folder ~'), 'folder cd ditandai jujur, program terbaca: ' + out.text());
   }
 });
 

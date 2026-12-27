@@ -321,7 +321,7 @@ test('tree live: 17 bash tampil individual satu-satu, detail utuh di expand lang
   // Layar akhir: 17 cabang individual terlihat berurutan (pengelompokan
   // tidak menyembunyikan langkah live), tidak ada yang dobel/hilang.
   const text = screenText(chunks.join(''));
-  assert.strictEqual((text.match(/Jalankan perintah/g) || []).length, 17, text);
+  assert.strictEqual((text.match(/menjalankan/g) || []).length, 17, text);
   for (let i = 1; i <= 17; i++) {
     assert.strictEqual((text.match(new RegExp('cek-' + i + '(?![0-9])', 'g')) || []).length, 1, text);
   }
@@ -359,13 +359,13 @@ test('progres live: tool jalan tampil, selesai tetap di atas spinner menunggu', 
   // Tool lambat: baris jalan tampil SEBELUM hasil datang.
   r.toolStart('bash', { command: 'wc -c -l data.json' }, {});
   let screen = screenText(chunks.join(''));
-  assert.match(screen, /Jalankan perintah wc -c -l data\.json/, screen);
+  assert.match(screen, /menjalankan wc -c -l data\.json/, screen);
   assert.ok(!screen.includes('✓'), 'belum selesai, belum ada centang: ' + screen);
   // Selesai: cabang ✓ + durasi + cuplikan hasil langsung tampil,
   // tanpa menunggu teks model/akhir giliran.
   r.toolResult('bash', '1234 data.json', false, { command: 'wc -c -l data.json' }, {});
   screen = screenText(chunks.join(''));
-  assert.match(screen, /Jalankan perintah wc -c -l.*✓/, screen);
+  assert.match(screen, /menjalankan wc -c -l.*✓/, screen);
   // Menunggu provider sesudah tool: langkah selesai tetap terlihat
   // di atas spinner fase, bukan cuma animasi berpikir.
   r.beginResponse();
@@ -373,14 +373,14 @@ test('progres live: tool jalan tampil, selesai tetap di atas spinner menunggu', 
   r.providerPhase('menunggu', { reasoning: true });
   r._phaseTick();
   screen = screenText(chunks.join(''));
-  const stepAt = screen.indexOf('Jalankan perintah');
+  const stepAt = screen.indexOf('menjalankan');
   const waitAt = screen.indexOf('menunggu provider');
   assert.ok(stepAt >= 0 && waitAt > stepAt, screen);
   // Finalisasi: langkah yang sama tidak dobel di layar akhir.
   r.text('beres\n');
   r.endResponse();
   screen = screenText(chunks.join(''));
-  assert.strictEqual((screen.match(/Jalankan perintah/g) || []).length, 1, screen);
-  assert.match(screen, /╰─ .*Jalankan perintah/, screen);
+  assert.strictEqual((screen.match(/menjalankan/g) || []).length, 1, screen);
+  assert.match(screen, /╰─ .*menjalankan/, screen);
   r._stopPhase();
 });

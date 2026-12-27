@@ -2,6 +2,16 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.56.0** — Live Trace real-time: aktivitas agent terlihat saat
+  terjadi. Tiap aksi tampil saat mulai dengan kata kerja manusiawi +
+  target (membaca/mengedit/menulis/menjalankan/mencari/membuka,
+  `pindah folder <tujuan>` untuk `cd` di bash, lane subagent
+  mulai/selesai), spinner + timer per langkah, output bash mengalir
+  langsung (tail maks 12 baris per perintah, sisanya diringkas),
+  selesai `✓`/`✗` + durasi + hasil ringkas. Langkah menumpuk
+  terlihat, tidak ditahan/dikelompokkan di TTY. Saklar `/live
+  on|off` (bawaan on di TTY), config `liveTrace`, env `KEYA_LIVE`;
+  mati = tampilan ringkas sebelumnya, pipa selalu bersih.
 - **v0.55.0** — perbaikan audit tahap 4e (temuan RENDAH 42–49,
   penutup audit 49 temuan). (42) `/trust` menampilkan apa yang
   akan dipercaya sebelum setuju: perintah hook, command/URL MCP
