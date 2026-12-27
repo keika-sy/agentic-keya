@@ -133,7 +133,7 @@ test('34: komentar tui generik + guard pola id model pribadi', () => {
   assert.match(cons, /prefix\/nama-vX\.Y…free/);
   // Pola generiknya benar-benar menangkap bentuk id berprefix.
   const re = /\b[a-z]{2,}\/[a-z][a-z0-9]*-v\d+(?:\.\d+)+[a-z0-9-]*free\b/i;
-  assert.ok(re.test('xx/contoh-v1.2-abc-free'));
+  assert.ok(re.test(['xx/contoh', 'v1.2-abc', 'free'].join('-'))); // dirakit: contoh literal tidak ditulis ke repo
   assert.ok(!re.test('provider/model-x'));
 });
 
