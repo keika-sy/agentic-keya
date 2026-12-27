@@ -366,15 +366,15 @@ test('skills: install_skill di mode plan ditolak, tidak terpasang', async () => 
   } finally { server.close(); }
 });
 
-// ---------- slash /skills + /skill lewat pipa REPL ----------
-test('skills: /skills picker pipa + /skill manual masuk konteks', async () => {
+// ---------- slash /skills lewat pipa REPL ----------
+test('skills: /skills picker pipa + /skills <nama> manual masuk konteks', async () => {
   const home = tmp('keya-sk-home-'); const proj = tmp('keya-sk-proj-');
   writeSkill(path.join(home, '.keya', 'skills'), 'demo', { description: 'Demo pipa.', body: 'Isi demo pipa.' });
   const bin = path.join(__dirname, '..', 'bin', 'keya.js');
   const r = spawnSync('node', [bin], {
     cwd: proj,
     env: { ...process.env, HOME: home, KEYA_NO_ANIM: '1' },
-    input: '/skills\n1\n/skill demo\n/skill ngawur\n/exit\n',
+    input: '/skills\n1\n/skills demo\n/skills ngawur\n/exit\n',
     encoding: 'utf8', timeout: 20000,
   });
   const out = stripAnsi(r.stdout + r.stderr);

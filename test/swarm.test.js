@@ -286,7 +286,7 @@ test('swarm: /swarm saklar tersimpan config + tampil di header; env menang', asy
       });
       return stripAnsi(r.stdout + r.stderr);
     };
-    let out = run('/swarm\n/swarm on\n/swarm\n/header\n/exit\n');
+    let out = run('/swarm\n/swarm on\n/swarm\n/tampilan header\n/exit\n');
     assert.match(out, /\[swarm\] mati/i);
     assert.match(out, /\[swarm\] aktif.*maks 5/i);
     assert.match(out, /swarm.*5/i, 'header menyebut swarm aktif + maks');

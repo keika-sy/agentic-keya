@@ -32,7 +32,7 @@ Bisa: `KEYA_NO_ANIM=1`. `NO_COLOR`, `TERM=dumb`, dan output non-TTY juga
 otomatis statis.
 
 **Syntax highlighting bisa dimatikan?**
-Bisa: `/syntax off` di REPL (tersimpan di config) atau `KEYA_SYNTAX=0`.
+Bisa: `/tampilan syntax off` di REPL (tersimpan di config) atau `KEYA_SYNTAX=0`.
 Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
 
 **Bisa kerja paralel pakai subagent otomatis?**

@@ -2,6 +2,19 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.63.0** — penyederhanaan slash gelombang 1 (62 → 51 slash):
+  `/header`, `/markdown`, `/syntax`, `/treediff`, `/full`, dan
+  `/notify` digabung jadi satu picker `/tampilan` (terminal: toggle
+  di picker; pipa: daftar status + `/tampilan markdown off` dan
+  sejenisnya; config tersimpan sama seperti sebelumnya:
+  `markdown`/`syntaxHighlight`/`treeDiff`/`notify`; aksi lama di
+  `/tampilan header` dan `/tampilan full`). Alias lama dihapus
+  bersih: `/skill` → `/skills [nama]`, `/job` → `/jobs [id|stop
+  <id>]`, `/checkpoints` → `/checkpoint daftar`. `/compact-advisor`
+  gabung `/compact` (saran advisor tampil di output `/compact`,
+  saklar `/compact advisor on|off`). `/lanjut` gabung `/queue
+  lanjut`. `/save` dicabut — sesi tersimpan otomatis sesudah tiap
+  giliran. Slash lama tidak dikenal lagi (tidak ada alias diam-diam).
 - **v0.62.0** — combo models: `/combo` picker buat/edit/hapus
   combo bernama lintas provider + strategi, slash pipa
   `daftar|buat|hapus|pakai|strategi`, combo muncul di `/models`

@@ -142,7 +142,7 @@ test('slash checkpoint/rollback lewat pipa (mode yolo tanpa konfirmasi)', () => 
   const proj = tmp('keya-cp2-proj-');
   writeConfig(home, 'https://api.example.com/v1');
   fs.writeFileSync(path.join(proj, 'a.txt'), 'awal\n');
-  let out = runPipe(home, proj, '/checkpoint a.txt titik-aman\n/checkpoints\n/exit\n');
+  let out = runPipe(home, proj, '/checkpoint a.txt titik-aman\n/checkpoint daftar\n/exit\n');
   assert.match(out, /\[checkpoint [\w-]+\] 1 file tersimpan \(snapshot untuk \/rollback\) · titik-aman/);
   assert.match(out, /titik-aman/);
   fs.writeFileSync(path.join(proj, 'a.txt'), 'berubah\n');
@@ -260,7 +260,7 @@ test('jobs: jalan, selesai, output, stop, killAll', async () => {
   assert.strictEqual(await jm.killAll(), 1); // killAll async: menunggu proses mati (audit fase 3a)
 });
 
-test('/bg + /jobs + /job lewat pipa mode yolo; plan ditolak', async () => {
+test('/bg + /jobs + /jobs <id> lewat pipa mode yolo; plan ditolak', async () => {
   const home = tmp('keya-bg-home-');
   const proj = tmp('keya-bg-proj-');
   writeConfig(home, 'https://api.example.com/v1');
@@ -317,7 +317,7 @@ test('checkpoint otomatis sesudah giliran mengubah >3 file', async () => {
     const home = tmp('keya-autocp-home-');
     const proj = tmp('keya-autocp-proj-');
     writeConfig(home, base);
-    const out = await runPipeAsync(home, proj, 'buat empat file\n/checkpoints\n/exit\n', ['--yolo']);
+    const out = await runPipeAsync(home, proj, 'buat empat file\n/checkpoint daftar\n/exit\n', ['--yolo']);
     assert.match(out, /checkpoint otomatis/);
     assert.match(out, /otomatis · 4 file/);
     // rollback checkpoint otomatis menghapus keempat file baru

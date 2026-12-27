@@ -213,13 +213,13 @@ function runPipe(home, proj, input, args = []) {
   return { out: stripAnsi(r.stdout + r.stderr), status: r.status };
 }
 
-test('audit2-5 pipa: /trust memuat skill + instruksi; /skills & /skill jujur; trust semua jalan', () => {
+test('audit2-5 pipa: /trust memuat skill + instruksi; /skills jujur; trust semua jalan', () => {
   const home = tmp('keya-a2-home-'); const proj = tmp('keya-a2-proj-');
   writeConfig(home, 'http://127.0.0.1:9/v1');
   writeFile(proj, 'AGENTS.md', 'aturan project\n');
   writeSkill(path.join(proj, '.keya', 'skills'), 'demo', { description: 'Skill project' });
   const { out } = runPipe(home, proj,
-    '/trust\n/skills\n/skill demo\n/trust skills/demo\n/trust agents-md\n/trust\n/exit\n');
+    '/trust\n/skills\n/skills demo\n/trust skills/demo\n/trust agents-md\n/trust\n/exit\n');
   assert.match(out, /skills\/demo/, 'skill project muncul di daftar trust');
   assert.match(out, /instruksi\/AGENTS\.md/, 'AGENTS.md muncul di daftar trust');
   assert.match(out, /demo \[project\] — belum dipercaya/, '/skills menampilkan status');

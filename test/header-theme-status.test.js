@@ -2,7 +2,7 @@
 // v0.35.0 kelompok tampilan: ikon status provider (titik
 // hijau/kuning/merah/redup dari request nyata + probe hemat),
 // tema warna /theme (bawaan/mint/ungu/oranye/merah-muda + lama),
-// header ringkas sesudah banner + /banner + /header.
+// header ringkas sesudah banner + /banner + /tampilan header.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -236,8 +236,8 @@ test('header ringkas: satu baris terpusat model · provider · status · mode', 
   assert.ok(bar.includes('prov · ● sehat · mode ask'), bar);
 });
 
-// ---------- Slash /theme /banner /header ----------
-test('slash: /theme alias tersimpan, /banner besar, /header ringkas', async () => {
+// ---------- Slash /theme /banner /tampilan header ----------
+test('slash: /theme alias tersimpan, /banner besar, /tampilan header ringkas', async () => {
   const home = tmp('keya-theme-home-');
   const prevHome = process.env.HOME;
   process.env.HOME = home;
@@ -266,7 +266,7 @@ test('slash: /theme alias tersimpan, /banner besar, /header ringkas', async () =
         const pink = await processSlash('/theme pink', ctx);
         const saved = JSON.parse(fs.readFileSync(path.join(process.env.HOME, '.keya', 'config.json'), 'utf8'));
         const banner = await processSlash('/banner', ctx);
-        const header = await processSlash('/header', ctx);
+        const header = await processSlash('/tampilan header', ctx);
         const bad = await processSlash('/theme pelangi', ctx);
         process.stdout.write(JSON.stringify({
           list: list.output, pink: pink.output, pinkCompact: !!pink.compactHeader,

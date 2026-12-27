@@ -124,28 +124,23 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/provider [nama]` | Pilih/ganti provider aktif (menu panah; pipa: picker bernomor) — tersimpan di config |
 | `/model [nama]` | Pilih model semua provider berkelompok (filter nama model/provider); nama di provider lain memindah sekalian, ambigu ditolak, bentuk `<provider>/<model>` diterima bila tidak bentrok — tersimpan di config |
 | `/models` | Alias `/model`: picker model lintas provider (pipa: daftar bernomor berkelompok; refresh per provider di dalam picker) |
-| `/skills` | Picker skill terpasang (panah + ketik filter, Enter = detail lalu muat/isi penuh, Ctrl+D = hapus skill global) |
-| `/skill [nama]` | Muat skill manual untuk giliran berikut |
+| `/skills [nama]` | Picker skill terpasang (panah + ketik filter, Enter = detail lalu muat/isi penuh, Ctrl+D = hapus skill global); dengan nama: muat skill manual untuk giliran berikut |
 | `/theme [nama\|nomor]` | Tema warna: `default` (bawaan) / `mint` / `ungu` / `oranye` / `merah-muda` (alias `pink`) / `matrix` / `mono` / `sunset` (tanpa argumen di terminal: picker pratinjau warna langsung, Enter terapkan, Esc batal; pipa: pilih nomor/nama) — tersimpan di config, `NO_COLOR` dihormati |
 | `/banner` | Tampilkan lagi banner besar awal sesi |
-| `/header` | Header ringkas satu baris: model · provider · titik status provider · mode |
 | `/steps [n]` | Batas langkah tool per giliran (default 50, 1–500; mentok ditanya lanjut, berhenti = laporan efek tool terakhir + 1 langkah penutup tanpa tool) — tersimpan di config |
-| `/markdown [on\|off]` | Render markdown penuh di jawaban — tersimpan di config |
-| `/syntax [on\|off]` | Syntax highlighting blok kode + diff — tersimpan di config |
-| `/treediff [on\|off]` | Mini-diff isi baris berubah di tree eksekusi — tersimpan di config |
+| `/tampilan [header\|markdown\|syntax\|treediff\|notify on\|off\|full [file]]` | Satu picker tampilan: header ringkas, toggle markdown/syntax/treediff/notify, diff penuh (terminal: picker toggle; pipa: daftar status + argumen) — tersimpan di config |
 | `/live [on\|off]` | Live Trace: aktivitas real-time (membaca/mengedit/menjalankan/pindah folder + output mengalir) — tersimpan di config |
-| `/expand [file]` · `/full [file]` | Diff perubahan terakhir tampil penuh (hanya sesi ini) |
+| `/expand [file]` | Diff perubahan terakhir tampil penuh (hanya sesi ini; sama seperti `/tampilan full`) |
 | `/doctor` | Cek kesehatan config/provider/skills/agent/hook/MCP/Node/git/folder project (tidak mengubah file; menghubungi provider) |
 | `/checkpoint [nama\|file…]` | Snapshot file untuk `/rollback` |
-| `/checkpoints` | Picker titik rollback checkpoint file (terminal; pipa: daftar tersimpan) |
+| `/checkpoint daftar` | Picker titik rollback checkpoint file (terminal; pipa: daftar tersimpan) |
 | `/checkpoint hapus <nomor\|id>` | Hapus checkpoint (argumen wajib) |
 | `/rollback [id]` | Balikkan file ke checkpoint (tanpa argumen di terminal: picker titik + konfirmasi; pipa default terakhir) |
 | `/cost` | Rincian tokens sesi per model+provider (subagent berlabel `subagent:<nama>`) |
 | `/budget [angka\|off]` | Budget tokens sesi mode hemat kuota (mati bila belum diatur; peringatan 80% + kompresi agresif, habis ditanya/berhenti) |
 | `/fallback [nama1,nama2\|off]` | Urutan provider cadangan failover otomatis (tanpa argumen di terminal: picker tambah/hapus/naik-turun; provider aktif config tidak berubah; tidak dipakai selama combo aktif) |
 | `/combo` | Picker combo models lintas provider: buat/edit/hapus + strategi fallback/rotasi/vote (vote biaya tokens berlipat, disebut sebelum jalan); pipa: `/combo daftar\|buat <nama> <strategi> <provider/model,...>\|hapus <nama>\|pakai <nama\|off>\|strategi <nama> <strategi>` |
-| `/queue [batal <nomor\|id\|semua>\|kirim]` | Antre prompt offline (tanpa argumen di terminal: picker detail/Ctrl+D batalkan; coba kirim sekarang `/queue kirim`) |
-| `/lanjut` | Lanjutkan giliran terputus tanpa mengulang tool yang hasilnya tercatat |
+| `/queue [lanjut\|batal <nomor\|id\|semua>\|kirim]` | Antre prompt offline (tanpa argumen di terminal: picker detail/Ctrl+D batalkan; coba kirim sekarang `/queue kirim`); `lanjut` melanjutkan giliran terputus tanpa mengulang tool yang hasilnya tercatat |
 | `/context` | Estimasi konteks per kategori + persen window bila diketahui |
 | `/commands` | Picker custom command + status trust/bentrok (Enter menjalankan; argumen ditanya bila command membutuhkannya) |
 | `/rules` | Daftar rules + status aktif |
@@ -154,17 +149,14 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/trust [matikan\|nyalakan\|ketat\|bawaan\|semua\|<jenis>/<nama>]` | Pengaturan trust project dua lapis: prompt bawaan aktif, hook/MCP wajib izin per hash; tanpa argumen di terminal picker item aktif untuk cabut izin (konfirmasi berisi detail hook/MCP), di pipa daftar + status; matikan/nyalakan per item atau semua, `ketat` = semua item wajib izin per hash, `bawaan` = kembali ke dua lapis (alias lama `longgar` juga diterima) |
 | `/<nama> [argumen]` | Custom command dari `.keya/commands/<nama>.md` |
 | `/bg <perintah>` | Jalankan perintah bash di background |
-| `/jobs` · `/job <id>` · `/job stop <id>` | Picker (terminal) / output / hentikan tugas background; Enter detail, Ctrl+D hentikan |
+| `/jobs` · `/jobs <id>` · `/jobs stop <id>` | Picker (terminal) / output / hentikan tugas background; Enter detail, Ctrl+D hentikan |
 | `/undo` | Pulihkan perubahan file terakhir |
 | `/diff` | Daftar file berubah sesi ini |
 | `/revert <nomor\|path>` | Kembalikan file ke isi sebelum sesi ini |
-| `/compact` | Ringkas riwayat sesi (hemat konteks) |
+| `/compact [advisor on\|off]` | Ringkas riwayat sesi (hemat konteks); saran advisor tampil di output, saklarnya `advisor on\|off` |
 | `/learn [<trigger> => <pelajaran>\|list\|hapus <nomor>]` | Instinct project eksplisit, tidak auto-inject |
 | `/summary [on\|off\|hapus]` | Ringkasan sesi project maks 8000 char, opt-in |
-| `/compact-advisor [on\|off]` | Saran `/compact` manual di ambang tool-call/token |
 | `/copy` | Salin jawaban terakhir ke clipboard |
-| `/notify [on\|off]` | Notifikasi Termux sesudah giliran |
-| `/save` | Simpan sesi |
 | `/resume` · `/sessions` | Picker sesi tersimpan: panah + ketik filter, Enter buka, Ctrl+D hapus, Esc batal |
 | `/sessions cari <kata>` | Cari sesi tersimpan dari isinya |
 | `/sessions hapus <nomor\|id\|semua>` | Hapus sesi tersimpan (konfirmasi y/n; sesi aktif tidak bisa dihapus) |
@@ -185,8 +177,8 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/plan` · `/build` · `/yolo` | Ganti mode izin |
 | `/exit` · `/quit` | Keluar |
 
-Preferensi `/theme`, `/steps`, `/markdown`, `/syntax`, `/treediff`
-(plus `/notify`, `/provider`, `/model`) tersimpan di config; bila
+Preferensi `/theme`, `/steps`, `/tampilan` (markdown/syntax/treediff/notify)
+(plus `/provider`, `/model`) tersimpan di config; sesi tersimpan otomatis sesudah tiap giliran; bila
 tulis config gagal, hasilnya menyebut `⚠ tidak tersimpan` dan pilihan
 berlaku sesi ini saja — tidak diklaim tersimpan.
 
@@ -274,7 +266,7 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 | `tokenBudget` | Budget tokens sesi mode hemat kuota (angka; tidak diatur = mati; atur `/budget <angka>`; env `KEYA_TOKEN_BUDGET` menang, `0` = mati) |
 | `offlineQueue` | Boolean antre prompt saat jaringan putus di REPL (bawaan nyala; `false` mematikan; env `KEYA_OFFLINE_QUEUE` menang) |
 | `providerProbe` | Boolean probe hemat status provider: satu `GET /models` saat startup/ganti provider untuk titik status header (bawaan nyala; `false` = titik dari request nyata saja; env `KEYA_PROVIDER_PROBE` menang) |
-| `memoryLite` | Memory-lite `{summary, compactAdvisor}` (summary opt-in mati bawaan; atur `/summary`, `/compact-advisor`) |
+| `memoryLite` | Memory-lite `{summary, compactAdvisor}` (summary opt-in mati bawaan; atur `/summary`, `/compact advisor`) |
 | `combos` | Combo models bernama: peta nama → `{strategy, members}`; `strategy` = `fallback`/`rotasi`/`vote`, `members` = array `{provider, model}` boleh lintas provider (maks 20 combo, 8 anggota; atur lewat `/combo`) |
 | `activeCombo` | Nama combo yang aktif (harus ada di `combos`; atur `/combo pakai <nama|off>`; env `KEYA_MODEL`/`KEYA_PROVIDER` menang atas combo sesi itu) |
 | `swarm` | Mode swarm otomatis `{enabled, maxAgents}` (bawaan mati, maks lane paralel 5, rentang 2–10; atur `/swarm on\|off\|<2-10>`; env `KEYA_SWARM`/`KEYA_SWARM_MAX_AGENTS` menang) |

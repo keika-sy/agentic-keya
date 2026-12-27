@@ -66,7 +66,7 @@ eksekusi saat berjalan, bukan sesudah giliran selesai.
 - Mode swarm (`/swarm`): tugas besar dibagi koordinator ke lane
   subagent paralel dengan kontrak handoff terverifikasi; tugas
   kecil dikerjakan langsung. Memory-lite opt-in: `/summary`,
-  `/learn`, `/compact-advisor`.
+  `/learn`; saran compact di `/compact`.
 - Input multi-baris dan tempelan apa adanya (bracketed paste +
   tempelan per-baris): Enter di tengah tempelan tidak mengirim
   setengah pesan, dan tempelan tidak memilih/menjawab sendiri di
@@ -83,7 +83,7 @@ eksekusi saat berjalan, bukan sesudah giliran selesai.
   diagnostik sintaks sesudah edit,
   headless `keya run --json` + prompt stdin, cari/ekspor sesi.
 - Failover provider cadangan (`/fallback`), antre prompt offline
-  (`/queue` + `/lanjut`), budget tokens sesi (`/budget`).
+  (`/queue` + `/queue lanjut`), budget tokens sesi (`/budget`).
 - Combo models (`/combo`): daftar model bernama lintas provider,
   strategi fallback/rotasi/vote (vote biaya tokens berlipat,
   disebut sebelum jalan); muncul di `/models`, akuntansi per anggota.

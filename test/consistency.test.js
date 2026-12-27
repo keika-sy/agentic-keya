@@ -211,7 +211,7 @@ test('41: theme/steps/markdown/syntax/treediff tersimpan; gagal tulis = peringat
   const home = tmp('keya-cons-home-');
   const proj = tmp('keya-cons-proj-');
   writeConfig(home);
-  const input = '/theme mono\n/steps 7\n/markdown off\n/syntax off\n/treediff off\n/exit\n';
+  const input = '/theme mono\n/steps 7\n/tampilan markdown off\n/tampilan syntax off\n/tampilan treediff off\n/exit\n';
   const out = runPipe(home, proj, input);
   assert.strictEqual((out.match(/tersimpan di config/g) || []).length, 5, out);
   const cfg = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
@@ -240,11 +240,11 @@ test('51: env boolean nilai selain 0/1 diabaikan, catatan env jujur', () => {
   const home = tmp('keya-cons-home-');
   const proj = tmp('keya-cons-proj-');
   writeConfig(home);
-  const aneh = runPipe(home, proj, '/markdown\n/exit\n', { KEYA_MARKDOWN: 'banana' });
-  assert.match(aneh, /\[markdown\] aktif/);
+  const aneh = runPipe(home, proj, '/tampilan\n/exit\n', { KEYA_MARKDOWN: 'banana' });
+  assert.match(aneh, /markdown — render markdown penuh di jawaban terminal: aktif \(on\)/);
   assert.ok(!aneh.includes('(dari env KEYA_MARKDOWN)'), aneh);
-  const nol = runPipe(home, proj, '/markdown\n/exit\n', { KEYA_MARKDOWN: '0' });
-  assert.match(nol, /\[markdown\] mati — tampilan lama \(dari env KEYA_MARKDOWN\)/);
+  const nol = runPipe(home, proj, '/tampilan\n/exit\n', { KEYA_MARKDOWN: '0' });
+  assert.match(nol, /markdown — render markdown penuh di jawaban terminal: mati \(off\) \(dari env KEYA_MARKDOWN\)/);
 });
 
 test('54: error tampil pengguna berawalan ✗ Bahasa Indonesia', () => {

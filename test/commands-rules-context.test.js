@@ -15,11 +15,7 @@ const BIN = path.join(__dirname, '..', 'bin', 'keya.js');
 const stripAnsi = (s) => String(s).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const BUILTINS = ['help', 'provider', 'model', 'models', 'skills', 'skill', 'theme', 'steps',
-  'markdown', 'syntax', 'treediff', 'expand', 'full', 'doctor', 'checkpoint', 'checkpoints',
-  'rollback', 'cost', 'bg', 'jobs', 'job', 'undo', 'copy', 'clear', 'plan', 'build', 'yolo',
-  'diff', 'revert', 'compact', 'notify', 'save', 'resume', 'sessions', 'exit', 'quit',
-  'commands', 'rules', 'context', 'trust', 'agents', 'hooks', 'rewind', 'branch', 'goal', 'review'];
+const BUILTINS = require('../lib/cli-help').BUILTIN_SLASH;
 
 function writeFile(root, rel, content) {
   const p = path.join(root, rel);

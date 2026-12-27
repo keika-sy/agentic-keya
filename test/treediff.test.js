@@ -2,7 +2,7 @@
 // Test mini-diff isi baris berubah di tree eksekusi v0.21.0: data ops
 // (treeDiffData), render baris (miniDiffLines), formatTree childLines,
 // renderer linear berkotak/pipa/toggle/NO_COLOR, panel eksekusi
-// dashboard, config/env, dan PTY asli tugas edit + slash /treediff.
+// dashboard, config/env, dan PTY asli tugas edit + slash /tampilan treediff.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -288,7 +288,7 @@ test('config: env KEYA_TREE_DIFF + config treeDiff/treeDiffLines', () => {
 });
 
 // ---------- PTY asli: tugas edit, mini-diff tampil di tree + /treediff ----------
-test('PTY: edit_file -> mini-diff di tree berkotak, /treediff status + off', { timeout: 30000 }, async (t) => {
+test('PTY: edit_file -> mini-diff di tree berkotak, /tampilan treediff status + off', { timeout: 30000 }, async (t) => {
   if (spawnSync('python3', ['-c', 'import pty']).status !== 0) return t.skip('python3/pty tidak tersedia');
   const driver = `
 import os, pty, time, json, threading, tempfile, select, re, signal, fcntl, termios, struct
@@ -338,8 +338,8 @@ def drain(sec):
             out += d
 drain(1.5); os.write(master, b'ubah app.js\\r'); drain(2.5)
 os.write(master, b'y\\r'); drain(3.5)
-os.write(master, b'/treediff\\r'); drain(1.5)
-os.write(master, b'/treediff off\\r'); drain(1.5)
+os.write(master, b'/tampilan treediff\\r'); drain(1.5)
+os.write(master, b'/tampilan treediff off\\r'); drain(1.5)
 os.write(master, b'/exit\\r'); drain(1.0)
 try: os.kill(pid, signal.SIGKILL)
 except ProcessLookupError: pass
@@ -361,7 +361,7 @@ print('FILE_OK' if open(os.path.join(cwd, 'app.js')).read() == 'const baru = 2\\
   assert.ok(out.includes('+ const baru = 2'), out);          // isi baris tambah
   assert.ok(out.includes('+ console.log(baru)'), out);
   assert.ok(out.includes('RAW_SYM_OK'), out);                // simbol −/+ berwarna, nol latar diff
-  assert.ok(out.includes('[treediff] aktif'), out);             // slash status
-  assert.ok(out.includes('[treediff off]'), out);            // slash off tersimpan
+  assert.ok(out.includes('treediff — mini-diff'), out);          // slash status
+  assert.ok(out.includes('[tampilan] treediff off'), out);       // slash off tersimpan
   assert.ok(out.includes('FILE_OK'), out);
 });

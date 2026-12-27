@@ -141,14 +141,14 @@ test('audit3a-9: /checkpoint hapus tanpa argumen tidak menghapus; /rollback tanp
   const proj = tmp('keya-a3a-proj-');
   writeConfig(home, 'https://api.example.com/v1');
   fs.writeFileSync(path.join(proj, 'a.txt'), 'awal\n');
-  let out = runPipe(home, proj, '/checkpoint a.txt titik-aman\n/checkpoint hapus\n/checkpoints\n/exit\n');
+  let out = runPipe(home, proj, '/checkpoint a.txt titik-aman\n/checkpoint hapus\n/checkpoint daftar\n/exit\n');
   assert.match(out, /Pakai: \/checkpoint hapus <nomor\|id> — argumen wajib, tanpa argumen tidak ada yang dihapus/);
   assert.match(out, /titik-aman/, 'daftar singkat tampil dan checkpoint masih ada');
   const cpDir = path.join(home, '.keya', 'checkpoints');
   assert.strictEqual(fs.readdirSync(cpDir).length, 1, 'tidak ada checkpoint terhapus');
 
   // Dengan argumen tetap menghapus.
-  out = runPipe(home, proj, '/checkpoint hapus 1\n/checkpoints\n/exit\n');
+  out = runPipe(home, proj, '/checkpoint hapus 1\n/checkpoint daftar\n/exit\n');
   assert.match(out, /\[checkpoint [\w-]+ dihapus —/);
   assert.match(out, /belum ada/);
   assert.strictEqual(fs.readdirSync(cpDir).length, 0);
@@ -212,7 +212,7 @@ test('audit3a-10: plan menampilkan timpa/hapus, pengaman berisi edit manual, rol
     assert.ok(r.safety && r.safety.id, 'snapshot pengaman dibuat');
     assert.match(r.safety.name, new RegExp('^rollback-' + manifest.id + '-\\d{6}$'));
     const safetyManifest = cp.findCheckpoint(r.safety.id);
-    assert.ok(safetyManifest, 'pengaman terdaftar di /checkpoints');
+    assert.ok(safetyManifest, 'pengaman terdaftar di /checkpoint daftar');
 
     // Rollback ke pengaman mengembalikan edit manual + file baru.
     const r2 = cp.rollbackCheckpoint(proj, r.safety.id);
@@ -349,21 +349,21 @@ test('audit3a-11: killAll menunggu semua job bandel mati', async () => {
   assert.deepStrictEqual(jm.running(), []);
 });
 
-test('audit3a-11: pipa /job stop dan /exit menunggu job bandel mati', async () => {
+test('audit3a-11: pipa /jobs stop dan /exit menunggu job bandel mati', async () => {
   const home = tmp('keya-a3a-home-');
   const proj = tmp('keya-a3a-proj-');
   writeConfig(home, 'https://api.example.com/v1');
 
-  // /job stop: output hanya sesudah proses mati.
+  // /jobs stop: output hanya sesudah proses mati.
   // Pipa async: jeda antar baris memberi job waktu memasang trap +
   // menulis pid sebelum stop dikirim.
   let out = await runPipeAsync(home, proj,
-    `/bg ${STUBBORN}\n/job stop 1\n/jobs\n/exit\n`, ['--yolo']);
-  assert.match(out, /\[job #1\] dihentikan \(proses terkonfirmasi mati\)/);
+    `/bg ${STUBBORN}\n/jobs stop 1\n/jobs\n/exit\n`, ['--yolo']);
+  assert.match(out, /\[jobs #1\] dihentikan \(proses terkonfirmasi mati\)/);
   assert.match(out, /#1 \[dihentikan\]/);
   const induk = Number(fs.readFileSync(path.join(proj, 'induk.pid'), 'utf8'));
   const anak = Number(fs.readFileSync(path.join(proj, 'anak.pid'), 'utf8'));
-  assert.ok(!alive(induk) && !alive(anak), 'tidak ada orphan sesudah /job stop');
+  assert.ok(!alive(induk) && !alive(anak), 'tidak ada orphan sesudah /jobs stop');
 
   // /exit dengan job bandel masih jalan: keya menunggu (grace 1,5s)
   // lalu SIGKILL — proses anak mati sebelum keya benar-benar keluar.

@@ -30,12 +30,12 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   itu (maks 10 baris, sisanya diringkas `… +N baris lain · /expand untuk
   full`; baris panjang dipotong elipsis; yang berwarna hanya simbol
   `−`/`+`, kode ter-highlight normal tanpa latar). `/expand [file]`
-  (alias `/full`) menampilkan diff perubahan giliran terakhir secara
+  (atau `/tampilan full`) menampilkan diff perubahan giliran terakhir secara
   penuh — semua file yang berubah, atau satu file saja; data hanya
   tersimpan selama sesi berjalan. Baris tree (label tool + anak
   ringkasan) selalu dipotong elipsis selebar kotak/panel, status
   `✓`/`✗` + durasi tetap utuh di layar HP sempit.
-  Matikan mini-diff dengan `/treediff off` atau `KEYA_TREE_DIFF=0`;
+  Matikan mini-diff dengan `/tampilan treediff off` atau `KEYA_TREE_DIFF=0`;
   output pipa selalu hitungan saja supaya log scripting bersih.
 - **Live Trace real-time** — aktivitas terlihat saat terjadi, bukan
   laporan sesudahnya: tiap aksi tampil saat mulai dengan kata kerja
@@ -63,7 +63,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   berwarna mengikuti tema. Berlaku di blok kode jawaban (mode simpel +
   dashboard), preview diff izin (hanya simbol `−`/`+` berwarna,
   tanpa latar baris penuh), dan riwayat sesi. Komentar blok/template literal lintas baris tetap
-  benar saat streaming. Matikan dengan `/syntax off` atau
+  benar saat streaming. Matikan dengan `/tampilan syntax off` atau
   `KEYA_SYNTAX=0`; bahasa asing tampil polos apa adanya.
 - **Animasi menulis kode** — pena + penghitung baris saat `write_file` /
   `edit_file` berjalan; spinner fase provider disapu gradasi tema.
@@ -122,7 +122,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 - **Header ringkas**: banner besar hanya di awal sesi (atau `/banner`);
   header berikutnya — sesudah ganti provider/model/mode/tema, `/clear`,
   hasil probe startup — satu baris tipis terpusat
-  `model · provider · ● status · mode` (juga `/header`), tidak
+  `model · provider · ● status · mode` (juga `/tampilan header`), tidak
   mengulang kotak besar tiap giliran/resize. Mode simpel tetap bawaan.
   Di pipa/non-TTY banner tampil sebagai baris polos terbaca (bukan
   kotak lebar mengasumsikan terminal), dan model + provider berbagi
@@ -222,7 +222,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   sebelum sesi ini, dengan cek konflik hash.
 - **Checkpoint** — `/checkpoint [nama|file…]` men-snapshot file yang
   berubah sesi ini (atau file yang disebut) ke `~/.keya/checkpoints/`;
-  `/checkpoints` membuka picker titik rollback di terminal
+  `/checkpoint daftar` membuka picker titik rollback di terminal
   (pipa: daftar teks), `/rollback [id]` membalikkan semuanya
   sekaligus (default checkpoint terakhir; file yang dibuat sesudah
   checkpoint dihapus — daftar file yang ditimpa/dihapus/dibuat ulang
@@ -240,8 +240,8 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   bisa diajak ngobrol. `/jobs` di terminal membuka picker
   (status + durasi; Enter detail output, Ctrl+D menghentikan
   sesudah konfirmasi, job selesai ditandai dan tidak bisa
-  dibatalkan; pipa: daftar teks), `/job <id>`
-  output terakhir, `/job stop <id>` menghentikan (SIGTERM ke grup
+  dibatalkan; pipa: daftar teks), `/jobs <id>`
+  output terakhir, `/jobs stop <id>` menghentikan (SIGTERM ke grup
   proses, eskalasi SIGKILL bila diabaikan, dan ditunggu sampai
   proses benar-benar mati sebelum status `dihentikan`; keluar dari
   keya juga menunggu semua job mati, tidak meninggalkan orphan).
@@ -409,7 +409,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   antar restart, tapi prompt dari folder lain tidak dikirim
   otomatis dari folder yang salah. Giliran yang putus di tengah
   (tool sudah jalan) dilanjutkan otomatis dari riwayat tercatat —
-  tool selesai tidak dieksekusi ulang; manualnya `/lanjut`. Tool
+  tool selesai tidak dieksekusi ulang; manualnya `/queue lanjut`. Tool
   yang statusnya tidak diketahui (proses mati di tengah eksekusi)
   ditanyakan dulu lalu ditandai jujur di riwayat, tidak ditebak
   dan tidak diulang diam-diam. Batas jujur: prompt bergambar dan
@@ -545,7 +545,7 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
   Enter membuka detail berisi pratinjau isi, dari sana muat skill
   atau tampilkan isi penuh; Ctrl+D menghapus skill **global**
   sesudah konfirmasi berbawaan Batal — skill project tidak dihapus
-  dari picker) atau `/skill <nama>`.
+  dari picker) atau `/skills <nama>`.
 - **Pasang skill** — dari CLI:
 
   ```sh
@@ -893,7 +893,7 @@ termigrasi aditif saat disimpan lagi.
   folder ini; Enter memilih titik, lalu konfirmasi menyebut waktu
   titik + cakupan yang dikembalikan — percakapan saja atau sekalian
   rollback file — berbawaan Batal; batal tidak mengubah apa pun).
-  `/checkpoints` dan `/rollback` tanpa argumen membuka picker yang
+  `/checkpoint daftar` dan `/rollback` tanpa argumen membuka picker yang
   sama. Di pipa `/rewind` mundur 1 giliran; `/rewind 3` mundur 3
   giliran di mana pun. `n` tidak
   valid atau melewati awal sesi ditolak jujur, tidak ada yang diubah.

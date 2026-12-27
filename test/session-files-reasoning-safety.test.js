@@ -80,10 +80,19 @@ test('25: sesi/history 0600 + folder 0700 (folder lama 755 diperketat), tanpa tm
   fs.writeFileSync(path.join(home, '.keya', 'history'), 'lama\n');
   fs.chmodSync(path.join(home, '.keya', 'history'), 0o644);
 
-  const { child, exited } = spawnKeya({ home, cwd });
-  child.stdin.write('/save\n/exit\n');
+  const mock = await startMock((req, res) => {
+    if (!req.url.includes('chat/completions')) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end('{}');
+      return;
+    }
+    sse(res, [textEv('halo juga')]);
+  });
+  const { child, exited } = spawnKeya({ home, cwd, base: mock.base });
+  child.stdin.write('halo\n/exit\n');
   child.stdin.end();
   await exited;
+  mock.server.close();
 
   assert.strictEqual(modeOf(path.join(home, '.keya')), 0o700);
   assert.strictEqual(modeOf(sessionsDir), 0o700);

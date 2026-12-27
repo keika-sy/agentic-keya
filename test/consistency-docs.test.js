@@ -34,7 +34,7 @@ const stripAnsi = (s) => String(s).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 
 function builtinSlash() {
   const helpBlock = binSrc.split('const SLASH_HELP = [')[1].split('];')[0];
-  return [...new Set([...helpBlock.matchAll(/\['\/([a-z]+)/g)].map(m => m[1]).concat(['full', 'quit']))];
+  return [...new Set([...helpBlock.matchAll(/\['\/([a-z]+)/g)].map(m => m[1]).concat(['quit']))];
 }
 
 test('53: versi package = status README = demo = roadmap = changelog teratas; badge versi tidak dobel', () => {
