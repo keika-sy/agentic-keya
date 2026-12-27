@@ -159,7 +159,7 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   startup/ganti provider — tanpa polling. Banner besar hanya awal
   sesi; header berikutnya ringkas satu baris (`/banner`, `/header`).
 - Provider/model diganti di tengah sesi lewat menu panah + filter ketik (tersimpan di config);
-  picker yang sama untuk `/theme` (pratinjau langsung), `/skills`, `/agents`, `/commands`, `/trust`, `/mcp`, `/fallback`, `/rewind` + checkpoint, `/todo`, `/jobs`, `/queue`.
+  picker yang sama untuk `/theme` (pratinjau langsung), `/skills`, `/agents`, `/commands`, `/trust`, `/mcp`, `/fallback`, `/rewind` + checkpoint, `/todo`, `/jobs`, `/queue`, `/combo`.
 - Sesi bisa dimundurkan: checkpoint + `/rollback`, `/rewind`,
   `/branch`, `/undo`. Ada juga `/goal`, `/review` (termasuk
   `--thermos`: dua rubrik paralel + sintesis), dan `/advisor`
@@ -182,7 +182,7 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 - Tahan jaringan putus: failover otomatis ke provider cadangan
   (`/fallback`), prompt offline diantre persisten dan terkirim saat
   koneksi balik (`/queue`, `/lanjut` tanpa mengulang tool), budget
-  token sesi mode hemat kuota (`/budget`, mati bila belum diatur).
+  token sesi mode hemat kuota (`/budget`, mati bila belum diatur). Combo models (`/combo`): daftar model bernama lintas provider, strategi fallback/rotasi/vote (vote = suara mayoritas teks singkat tanpa tool, biaya tokens berlipat disebut sebelum jalan); muncul di `/models`, header combo + model aktif, `/cost` per anggota.
 - Jujur soal biaya dan konteks: `/cost` per model+provider,
   `/context` per kategori, `/doctor` cek kesehatan
   config/provider/skills/agent/hook/MCP/Node/git/folder project
@@ -214,7 +214,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.61.0, suite test 742 hijau. Keya dipakai harian di Termux dan Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
+Versi 0.62.0, suite test 754 hijau. Keya dipakai harian di Termux dan Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
 diff, dicatat di [docs/roadmap.md](docs/roadmap.md).

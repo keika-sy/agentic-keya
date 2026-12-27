@@ -84,6 +84,9 @@ eksekusi saat berjalan, bukan sesudah giliran selesai.
   headless `keya run --json` + prompt stdin, cari/ekspor sesi.
 - Failover provider cadangan (`/fallback`), antre prompt offline
   (`/queue` + `/lanjut`), budget tokens sesi (`/budget`).
+- Combo models (`/combo`): daftar model bernama lintas provider,
+  strategi fallback/rotasi/vote (vote biaya tokens berlipat,
+  disebut sebelum jalan); muncul di `/models`, akuntansi per anggota.
 - `/cost` per model+provider, `/context`, dan `/doctor` cek kesehatan
   config/provider/skills/agent/hook/MCP/Node/git/folder project
   (tidak mengubah file; menghubungi provider).

@@ -207,7 +207,7 @@ test('36: banner tidak membuang provider, penanda aktif sejajar', () => {
     version: '0.53.0', provider: 'providerpanjang',
     model: 'model-yang-panjang-sekali', mode: 'ask', cwd: '~/proj', width: 40,
   }));
-  assert.match(banner, /prov…/, 'provider tetap tampil terpotong:\n' + banner);
+  assert.match(banner, /provider…/, 'provider tetap tampil terpotong:\n' + banner);
   assert.strictEqual(copy.activeMarkColumn(true).length, copy.activeMarkColumn(false).length);
   const { modelPickerText } = require('../lib/cli-model');
   const { text } = modelPickerText([

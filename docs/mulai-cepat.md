@@ -142,7 +142,8 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/rollback [id]` | Balikkan file ke checkpoint (tanpa argumen di terminal: picker titik + konfirmasi; pipa default terakhir) |
 | `/cost` | Rincian tokens sesi per model+provider (subagent berlabel `subagent:<nama>`) |
 | `/budget [angka\|off]` | Budget tokens sesi mode hemat kuota (mati bila belum diatur; peringatan 80% + kompresi agresif, habis ditanya/berhenti) |
-| `/fallback [nama1,nama2\|off]` | Urutan provider cadangan failover otomatis (tanpa argumen di terminal: picker tambah/hapus/naik-turun; provider aktif config tidak berubah) |
+| `/fallback [nama1,nama2\|off]` | Urutan provider cadangan failover otomatis (tanpa argumen di terminal: picker tambah/hapus/naik-turun; provider aktif config tidak berubah; tidak dipakai selama combo aktif) |
+| `/combo` | Picker combo models lintas provider: buat/edit/hapus + strategi fallback/rotasi/vote (vote biaya tokens berlipat, disebut sebelum jalan); pipa: `/combo daftar\|buat <nama> <strategi> <provider/model,...>\|hapus <nama>\|pakai <nama\|off>\|strategi <nama> <strategi>` |
 | `/queue [batal <nomor\|id\|semua>\|kirim]` | Antre prompt offline (tanpa argumen di terminal: picker detail/Ctrl+D batalkan; coba kirim sekarang `/queue kirim`) |
 | `/lanjut` | Lanjutkan giliran terputus tanpa mengulang tool yang hasilnya tercatat |
 | `/context` | Estimasi konteks per kategori + persen window bila diketahui |
@@ -274,6 +275,8 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 | `offlineQueue` | Boolean antre prompt saat jaringan putus di REPL (bawaan nyala; `false` mematikan; env `KEYA_OFFLINE_QUEUE` menang) |
 | `providerProbe` | Boolean probe hemat status provider: satu `GET /models` saat startup/ganti provider untuk titik status header (bawaan nyala; `false` = titik dari request nyata saja; env `KEYA_PROVIDER_PROBE` menang) |
 | `memoryLite` | Memory-lite `{summary, compactAdvisor}` (summary opt-in mati bawaan; atur `/summary`, `/compact-advisor`) |
+| `combos` | Combo models bernama: peta nama → `{strategy, members}`; `strategy` = `fallback`/`rotasi`/`vote`, `members` = array `{provider, model}` boleh lintas provider (maks 20 combo, 8 anggota; atur lewat `/combo`) |
+| `activeCombo` | Nama combo yang aktif (harus ada di `combos`; atur `/combo pakai <nama|off>`; env `KEYA_MODEL`/`KEYA_PROVIDER` menang atas combo sesi itu) |
 | `swarm` | Mode swarm otomatis `{enabled, maxAgents}` (bawaan mati, maks lane paralel 5, rentang 2–10; atur `/swarm on\|off\|<2-10>`; env `KEYA_SWARM`/`KEYA_SWARM_MAX_AGENTS` menang) |
 
 Kunci per provider di dalam `providers.<nama>`:

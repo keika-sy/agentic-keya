@@ -346,6 +346,56 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   model: tool yang sudah jalan tidak diulang, riwayat tool tetap
   berpasangan. Nama cadangan yang tidak dikenal/sama dengan aktif
   dilewati dan dilaporkan `/doctor` + `/fallback`.
+- **Combo models** — daftar model bernama (boleh lintas provider)
+  dengan strategi, dibuat/diubah/dihapus lewat picker `/combo` di
+  terminal (nama → strategi → anggota dari katalog model; Enter
+  tambah/hapus anggota, Ctrl+D hapus combo sesudah konfirmasi)
+  atau pipa: `/combo buat <nama> <fallback|rotasi|vote>
+  <provider/model,provider/model>`, `/combo daftar`,
+  `/combo pakai <nama|off>`, `/combo strategi <nama> <strategi>`,
+  `/combo hapus <nama>`. Tersimpan config `combos` + `activeCombo`
+  (maks 20 combo, 8 anggota); combo aktif juga muncul sebagai
+  pilihan di `/models` (ditandai combo + strategi) dan header/
+  status menampilkan combo + model yang melayani (elipsis muat 40
+  kolom). Memilih model/provider biasa mematikan combo; env
+  `KEYA_MODEL`/`KEYA_PROVIDER` menang atas combo sesi itu
+  (disebut di `/combo` + `/doctor`). Selama combo aktif, rantai
+  anggotanya menggantikan `fallbackProviders`. Anggota provider
+  terhapus/belum lengkap/model tidak ada di daftar tersimpan
+  provider ditandai jujur dan dilewati saat jalan; combo tanpa
+  anggota yang bisa dipakai menolak request dengan pesan jelas,
+  tidak diam-diam memakai provider lain. Akuntansi `/cost` tetap
+  per anggota yang benar-benar menjawab, budget tetap
+  menghentikan. Strategi:
+  - `fallback` — anggota pertama gagal transien (408/425/429/
+    5xx/jaringan, sesudah retry), melewati batas token bermakna
+    pertama 60 detik, atau modelnya hilang di server (404) →
+    anggota berikut di giliran yang sama, tanpa mengulang tool
+    yang sudah selesai. Batas token pertama pindah anggota
+    otomatis (tidak ditahan prompt interaktif) selama masih ada
+    anggota berikut; anggota terakhir yang lambat tetap memicu
+    prompt lanjut/ganti/batal seperti biasa.
+  - `rotasi` — tiap giliran mulai dari anggota berikutnya
+    bergiliran (state per sesi, mulai anggota pertama saat sesi/
+    aktivasi; giliran gagal tidak mengacaukan urutan), gagal
+    transien di tengah giliran lanjut ke anggota berikut
+    melingkar. Subagent tidak memajukan rotasi.
+  - `vote` — hanya jawaban teks singkat (≤4000 karakter) tanpa
+    tool yang divote: anggota pertama ditanya dengan tool seperti
+    biasa; bila ia meminta tool atau jawabannya panjang, vote
+    tidak jalan dan giliran normal. Bila teks singkat, anggota
+    lain (maks 5 total, minimal 2) ditanya tanpa tool secara
+    paralel dan suara mayoritas deterministik menang (seri:
+    anggota paling awal; tanpa mayoritas disebut jujur). Tool
+    dari jawaban vote tidak pernah dijalankan. **Biaya tokens
+    kira-kira sebanyak anggota yang ditanya** — disebut saat
+    aktivasi, di daftar/picker, dan di catatan giliran sebelum
+    request tambahan dikirim; semua anggota tercatat di `/cost`
+    (label `combo-vote`), budget habis = vote tambahan tidak
+    dikirim. Vote tidak jalan di subagent/lane swarm.
+  Tujuan eksplisit subagent/`/review`/`/advisor` (provider/model
+  definisi atau argumen) menang atas combo induk; tanpa tujuan
+  eksplisit anak ikut rantai fallback combo.
 - **Tahan jaringan putus (REPL)** — prompt yang gagal terkirim
   karena jaringan diantre persisten di `~/.keya/queue.json`
   (mode `0600`, maks 20 prompt): status antre terlihat, daftar/

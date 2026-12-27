@@ -2,6 +2,24 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.62.0** — combo models: `/combo` picker buat/edit/hapus
+  combo bernama lintas provider + strategi, slash pipa
+  `daftar|buat|hapus|pakai|strategi`, combo muncul di `/models`
+  (ditandai combo + strategi), header/status menampilkan combo +
+  model aktif (elipsis muat 40 kolom), tersimpan config `combos`
+  + `activeCombo` (config lama aman). Strategi `fallback`:
+  anggota gagal transien/lambat token pertama/model hilang 404 →
+  anggota berikut tanpa mengulang tool selesai; `rotasi`:
+  bergiliran tiap giliran (state per sesi, giliran gagal tidak
+  mengacaukan urutan); `vote`: suara mayoritas deterministik
+  hanya untuk jawaban teks singkat tanpa tool (maks 5 anggota,
+  tool vote tidak pernah jalan, biaya tokens berlipat disebut
+  sebelum jalan, budget tetap menghentikan, akuntansi per
+  anggota label `combo-vote`). Anggota provider terhapus/model
+  hilang ditandai + dilewati; memilih model/provider biasa
+  mematikan combo; env `KEYA_MODEL`/`KEYA_PROVIDER` menang atas
+  combo sesi itu; selama combo aktif rantai anggota menggantikan
+  `fallbackProviders`.
 - **v0.61.0** — picker `/mcp`, `/fallback`, `/rewind` (+
   `/checkpoints`, `/rollback` tanpa argumen), `/todo`, `/jobs`, dan
   `/queue` di terminal interaktif (menu panah + ketik filter,
