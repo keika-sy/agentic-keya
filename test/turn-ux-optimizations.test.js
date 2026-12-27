@@ -49,14 +49,13 @@ class StubRenderer {
 const stripAnsi = (s) => String(s).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\x1b[78]/g, '');
 
 // ---------- 1. Batas langkah ----------
-test('steps: normalizeMaxSteps clamp 1-500, invalid -> null; default config 50', () => {
+test('steps: normalizeMaxSteps clamp 1-500, invalid -> null; default config tak terbatas', () => {
   assert.strictEqual(cfgLib.normalizeMaxSteps(50), 50);
   assert.strictEqual(cfgLib.normalizeMaxSteps(9999), 500);
   assert.strictEqual(cfgLib.normalizeMaxSteps(0), null);
   assert.strictEqual(cfgLib.normalizeMaxSteps('abc'), null);
-  assert.strictEqual(cfgLib.DEFAULT_MAX_STEPS, 50);
   const cfg = cfgLib.loadConfig();
-  assert.strictEqual(cfg.maxSteps, 50);
+  assert.strictEqual(cfg.maxSteps, null);
   assert.strictEqual(cfg.stripReasoning, true);
 });
 

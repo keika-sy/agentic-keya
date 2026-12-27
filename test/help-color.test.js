@@ -25,7 +25,7 @@ test('help TTY berwarna: judul/perintah aksen tema, peringatan kuning', () => {
   assert.ok(out.includes('\x1b[38;5;220mBelum ada provider'), 'peringatan kuning');
   const env = run(`const ui=require('./lib/ui');ui.setTheme('mint');process.stdout.write(require('./lib/cli-help').helpText(80));`);
   assert.ok(env.includes('\x1b[1;38;5;86mKEYA_PROVIDER'), 'env tebal+aksen mint');
-  assert.ok(env.includes('(\x1b[38;5;216m50\x1b[0m)'), 'nilai bawaan dibedakan');
+  assert.ok(env.includes('(\x1b[38;5;216m5\x1b[0m)'), 'nilai bawaan dibedakan');
 });
 
 test('help pipa/NO_COLOR/TERM=dumb: nol ANSI, teks sama persis', () => {

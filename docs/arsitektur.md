@@ -78,12 +78,11 @@ lib/commands.js        Custom commands .keya/commands (template + placeholder)
 lib/rules.js           Rules selalu-aktif + path-scoped (glob, suntik sekali/sesi)
 lib/agents.js          Definisi subagent .keya/agents (frontmatter + allowlist)
 lib/hooks.js           Hooks .keya/hooks.json (event, matcher, blokir PreToolUse)
-lib/sessions.js        Format sesi v3 (snapshot offset/delta) per giliran (/rewind, /branch) + cari/ekspor sesi
+lib/sessions.js        Format sesi v3 (snapshot offset/delta) per giliran (/rewind) + cari/ekspor sesi
 lib/goal.js            Loop /goal (GOAL_DONE + check + batas iterasi/tokens)
 lib/review.js          /review read-only git diff (target cross-model, potong diff, rubrik --thermos)
-lib/advisor.js         /advisor: briefing konsultasi read-only + format verdict
 lib/lane-handoff.js    Kontrak handoff lane swarm: kategori Verification, failure taxonomy, measurements terverifikasi
-lib/memory-lite.js     Session summary opt-in cap 8000 + instinct /learn + compact advisor (adaptasi ECC, MIT)
+lib/memory-lite.js     Saran compact advisor saja (adaptasi ECC, MIT)
 lib/mcp.js             MCP client stdio + streamable HTTP (.keya/mcp.json, trust, gate, timeout)
 lib/mcp-oauth.js       OAuth 2.1 MCP HTTP: discovery PRM/AS, registrasi client, PKCE, refresh, revokasi, token ~/.keya/mcp-oauth.json
 lib/todo.js            Todo persisten per project (~/.keya/todos, atomik + lock antar-proses) untuk tool todo + /todo

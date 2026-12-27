@@ -8,7 +8,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 |---|---|
 | **Agent penuh** | Baca/tulis/edit file, `bash`, git, search internet, gambar vision — path terkunci ke project |
 | **Bisa diperluas** | [Skills](#skills), [custom commands & rules](#custom-commands--rules), [subagent & hooks](#subagent--hooks), [server MCP](#mcp--worktree) |
-| **Sesi yang bisa dimundurkan** | [Checkpoint + rollback](#ringkasan), `/rewind`, `/branch`, `/undo`, `/goal`, `/review` |
+| **Sesi yang bisa dimundurkan** | [Checkpoint + rollback](#ringkasan), `/rewind`, `/undo`, `/goal`, `/review` |
 | **Provider bebas** | Endpoint OpenAI-compatible apa pun, menu + wizard interaktif, ganti model di tengah sesi |
 | **Jujur soal biaya & konteks** | `/cost` per model+provider, `/context` per kategori, `/doctor` cek kesehatan config/provider/skills/agent/hook/MCP/Node/git/folder project |
 
@@ -188,10 +188,17 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   sesaat, tidak menimpa daftar utama. Sesudah `write_file`/`edit_file`/`multi_edit`, file
   JS/JSON yang diubah dicek sintaksnya dan hasilnya disebut ringkas
   di hasil tool (modul ESM dilaporkan dilewati, bukan alarm palsu).
-- **Batas langkah yang manusiawi** — default 50 langkah tool per giliran
-  (`/steps`, `KEYA_MAX_STEPS`); saat mentok di REPL kamu ditanya mau
-  lanjut. Berhenti tidak diam: efek tool terakhir dilaporkan, lalu satu
-  langkah penutup tanpa tool merangkum apa yang selesai dan belum.
+- **Langkah tak terbatas secara bawaan** — tidak ada batas langkah
+  tool per giliran kecuali kamu mengisi `maxSteps` sendiri di config
+  (1–500) atau `KEYA_MAX_STEPS`. Jujur soal risikonya: model yang
+  berputar-putar bisa terus memanggil tool dan membakar tokens
+  sampai kamu menghentikannya — rem yang tetap ada adalah budget
+  token sesi (`/budget`, mati bila belum diatur — nyalakan sebagai
+  rem), <kbd>Ctrl</kbd>+<kbd>C</kbd>, dan batas token pertama
+  provider. Bila `maxSteps` terisi dan mentok, di REPL kamu ditanya
+  mau lanjut; berhenti tidak diam: efek tool terakhir dilaporkan,
+  lalu satu langkah penutup tanpa tool merangkum apa yang selesai
+  dan belum.
 - **Hemat tokens** — `read_file` 500 baris sekali baca dengan info rentang,
   rentang yang sama tidak dibaca ulang, hasil tool sangat panjang dipotong
   tengahnya, `/compact` meringkas riwayat panjang (dengan backup).
@@ -393,7 +400,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
     request tambahan dikirim; semua anggota tercatat di `/cost`
     (label `combo-vote`), budget habis = vote tambahan tidak
     dikirim. Vote tidak jalan di subagent/lane swarm.
-  Tujuan eksplisit subagent/`/review`/`/advisor` (provider/model
+  Tujuan eksplisit subagent/`/review` (provider/model
   definisi atau argumen) menang atas combo induk; tanpa tujuan
   eksplisit anak ikut rantai fallback combo.
 - **Tahan jaringan putus (REPL)** — prompt yang gagal terkirim
@@ -486,9 +493,8 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   mengekspor sesi aktif ke file project (markdown terbaca atau JSON
   terstruktur, tanpa system prompt dan base64 gambar).
   File sesi menyimpan snapshot riwayat per giliran: `/rewind [n]`
-  mundur n giliran percakapan, `/branch [nama]` mem-fork sesi jadi
-  sesi baru tanpa mengubah asal (lihat
-  [Rewind, branch, goal & review](#rewind-branch-goal--review)).
+  mundur n giliran percakapan (lihat
+  [Rewind, goal & review](#rewind-goal--review)).
 - **`/goal <kondisi>`** — loop giliran sampai model menyatakan selesai
   (baris `GOAL_DONE`) dan perintah `--check` (bila ada) kode keluar 0, dengan
   batas iterasi + budget tokens.
@@ -498,11 +504,6 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   (rubrik kebenaran/keamanan: devex-breaking, feature-flag leak,
   intended-breakage; rubrik code-quality: file >1k baris
   presumptive blocker, spaghetti, code-judo) lalu sintesis dedupe.
-- **`/advisor <pertanyaan>`** — checkpoint konsultasi read-only
-  opt-in ke provider/model kedua sebelum keputusan besar atau saat
-  stuck: briefing verbatim, verdict
-  proceed/proceed-with-changes/stop + confidence. Tidak menyala
-  sendiri; verdict tidak mengikat.
 - Riwayat input persisten (panah ↑/↓ antar sesi), Tab melengkapi slash
   command, baris yang diketik di tengah giliran diantrekan rapi.
 - Notifikasi Termux saat giliran selesai (bila `termux-notification` ada),
@@ -875,9 +876,9 @@ keduanya jalan, global dulu lalu project:
   status: `/hooks`; `/doctor` juga menampilkan hook/agent terpasang + status trust-nya
   + status trust-nya.
 
-## Rewind, branch, goal & review
+## Rewind, goal & review
 
-### `/rewind [n] [--files]` dan `/branch [nama]`
+### `/rewind [n] [--files]`
 
 File sesi (`~/.keya/sessions/*.json`) menyimpan snapshot riwayat pesan
 per giliran user (format v3: `{version, messages, snapshots, branch?}`
@@ -905,10 +906,9 @@ termigrasi aditif saat disimpan lagi.
   flag eksplisit `/rewind [n] --files`. Di mode `plan`, `--files`
   ditolak (read-only). Tanpa checkpoint bersesuaian, itu disebut
   apa adanya — buat `/checkpoint` sebelum giliran berisiko.
-- `/branch [nama]` mem-fork sesi sekarang jadi file sesi baru
-  (`…-branch-<nama>.json`, tampil berlabel `[branch <nama>]` di
-  picker `/resume`) dan melanjutkan di branch itu; file asal utuh
-  dan bisa dimuat lagi lewat `/resume`.
+- File sesi lama yang dibuat sebagai branch tetap bisa dimuat
+  lewat `/resume` (label `[branch <nama>]` di picker); membuat
+  branch baru sudah tidak ada.
 
 ### `/goal <kondisi> [--check "<perintah>"] [--max N]`
 

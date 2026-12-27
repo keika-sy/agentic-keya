@@ -59,14 +59,14 @@ eksekusi saat berjalan, bukan sesudah giliran selesai.
   syntax highlighting 18 bahasa.
 - `/models` menampilkan model semua provider berkelompok; memilih
   model provider lain memindah provider sekalian, tersimpan di config.
-- Checkpoint + `/rollback`, `/rewind`, `/branch`, `/undo`, `/goal`,
-  `/review` (termasuk `--thermos`: dua rubrik paralel + sintesis),
-  dan `/advisor` (konsultasi read-only ke provider/model kedua
-  sebelum keputusan besar).
+- Checkpoint + `/rollback`, `/rewind`, `/undo`, `/goal`, dan
+  `/review` (termasuk `--thermos`: dua rubrik paralel + sintesis).
+  Langkah tool per giliran tak terbatas secara bawaan (rem:
+  budget token `/budget`, Ctrl+C; batas sendiri lewat `maxSteps`
+  di config bila mau).
 - Mode swarm (`/swarm`): tugas besar dibagi koordinator ke lane
   subagent paralel dengan kontrak handoff terverifikasi; tugas
-  kecil dikerjakan langsung. Memory-lite opt-in: `/summary`,
-  `/learn`; saran compact di `/compact`.
+  kecil dikerjakan langsung. Saran compact di `/compact`.
 - Input multi-baris dan tempelan apa adanya (bracketed paste +
   tempelan per-baris): Enter di tengah tempelan tidak mengirim
   setengah pesan, dan tempelan tidak memilih/menjawab sendiri di

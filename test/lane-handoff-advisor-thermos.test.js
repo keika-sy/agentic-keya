@@ -1,6 +1,6 @@
 'use strict';
 // v0.37.0: kontrak handoff lane (kategori bukti verifikasi, failure
-// taxonomy, measurements terverifikasi), /advisor, /review --thermos.
+// taxonomy, measurements terverifikasi), /review --thermos.
 const test = require('node:test');
 const assert = require('node:assert');
 
@@ -54,17 +54,6 @@ test('handoff: measurements hanya perintah read-only allowlist, drift ditandai',
   assert.strictEqual(results[1].status, 'drift');
   const denied = await verifyMeasurements(h.measurements, { run: async () => { throw new Error('tidak boleh jalan'); }, allow: async () => false });
   assert.ok(denied.every(r => r.status === 'tidak-diverifikasi'));
-});
-
-test('advisor: briefing template verbatim + format verdict', () => {
-  const { advisorBriefing, ADVISOR_SYSTEM } = require('../lib/advisor');
-  const b = advisorBriefing({ question: 'Migrasi sekarang atau nanti?', lastUser: 'tolong migrasi DB', evidence: 'git status: bersih' });
-  assert.match(b, /Migrasi sekarang atau nanti\?/);
-  assert.match(b, /tolong migrasi DB/);
-  assert.match(b, /Leaning/);
-  assert.match(b, /proceed-with-changes/);
-  assert.match(b, /confidence/i);
-  assert.match(ADVISOR_SYSTEM, /read-only/i);
 });
 
 test('thermos: dua rubrik terpisah + sintesis dedupe, review biasa utuh', () => {

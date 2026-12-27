@@ -99,9 +99,6 @@ test('32: satu kebijakan format tokens/ukuran/durasi/confidence', () => {
   const { fmtDuration, fmtJobLimit } = require('../lib/jobs');
   assert.strictEqual(fmtDuration({ startedAt: 0, endedAt: 65000 }), '1 mnt 5 dtk');
   assert.strictEqual(fmtJobLimit(3600000), '60 menit');
-  const mem = require('../lib/memory-lite');
-  assert.match(mem.formatInstincts([{ date: '2026-01-01', confidence: 0.3, trigger: 't', action: 'a' }]),
-    /confidence awal 0,3[\s\S]*confidence 0,3/);
   const compact = require('../lib/agent-compact');
   assert.ok(compact, 'modul compact ada');
   // Tidak ada ukuran tanpa spasi / durasi 1m05s di string lib.
@@ -118,7 +115,7 @@ test('32: satu kebijakan format tokens/ukuran/durasi/confidence', () => {
 
 test('33: README npm sinkron fitur + README jujur npm tertinggal, tanpa publish', () => {
   const npm = fs.readFileSync(path.join(ROOT, 'README.npm.md'), 'utf8');
-  for (const s of ['/swarm', '/advisor', 'tempelan', 'tanpa persona bawaan', 'tampil live']) {
+  for (const s of ['/swarm', '/review', 'tempelan', 'tanpa persona bawaan', 'tampil live']) {
     assert.ok(npm.includes(s), 'README.npm memuat ' + s);
   }
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');

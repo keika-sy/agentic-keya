@@ -52,7 +52,6 @@ test('gelombang 1: slash lama hilang dari BUILTIN, /tampilan masuk', () => {
     assert.ok(!BUILTIN_SLASH.includes(gone), '/' + gone + ' dicabut');
   }
   assert.ok(BUILTIN_SLASH.includes('tampilan'));
-  assert.strictEqual(BUILTIN_SLASH.length, 51);
 });
 
 test('/tampilan pipa: daftar status + cara ubah argumen', async () => {
@@ -204,4 +203,102 @@ test('picker /tampilan: Enter toggle menyimpan, Esc tutup', async () => {
   for (const s of ['header', 'markdown', 'syntax', 'treediff', 'notify']) {
     assert.match(labels, new RegExp(s, 'i'), 'item picker ' + s);
   }
+});
+
+// ---------- Gelombang 2 (v0.64.0) ----------
+const http = require('http');
+function sseTool(res, id) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  res.write('data: ' + JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id, function: { name: 'read_file', arguments: JSON.stringify({ path: 't.txt' }) } }] } }] }) + '\n\n');
+  res.end('data: [DONE]\n\n');
+}
+function sseText(res, text) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: text } }] }) + '\n\n');
+  res.end('data: [DONE]\n\n');
+}
+class StubRenderer2 {
+  constructor() { this.texts = []; this.notes = []; }
+  setStatus() {} beginResponse() {} endResponse() {} reasoningFallback() {}
+  text(t) { this.texts.push(t); }
+  toolStart() {} toolExec() {} toolResult() {} usageDelta() {}
+  note(t) { this.notes.push(t); }
+  flushTree() {}
+  async usage() {}
+}
+
+test('gelombang 2: /summary /learn /steps /advisor /branch dicabut, total 46', async () => {
+  for (const gone of ['summary', 'learn', 'steps', 'advisor', 'branch']) {
+    assert.ok(!BUILTIN_SLASH.includes(gone), '/' + gone + ' dicabut');
+  }
+  assert.strictEqual(BUILTIN_SLASH.length, 46);
+  writeConfig({});
+  const ctx = makeCtx({ messages: [{ role: 'system', content: 'x' }, { role: 'user', content: 'hai' }, { role: 'assistant', content: 'halo' }] });
+  for (const old of ['/summary', '/summary on', '/learn pelajaran', '/steps', '/steps 10', '/advisor kenapa', '/branch coba']) {
+    const r = await processSlash(old, ctx);
+    assert.match(r.output, /Slash tidak dikenal/, old);
+    assert.ok(!r.runAdvisor, old + ' tidak menjalankan advisor');
+  }
+});
+
+test('steps tak terbatas: tanpa maxSteps loop melewati batas lama 50', async () => {
+  const { runTurn } = require('../lib/agent');
+  const cwd = tmp('keya-simplify-steps-');
+  fs.writeFileSync(path.join(cwd, 't.txt'), 'isi\n');
+  let n = 0;
+  const server = http.createServer((req, res) => {
+    n++;
+    if (n <= 55) sseTool(res, 'c' + n);
+    else sseText(res, 'selesai sesudah ' + n);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}/v1`;
+    const r = new StubRenderer2();
+    let asks = 0;
+    await runTurn(
+      { baseURL: base, apiKey: '', model: 'mock', provider: 'mock' },
+      [{ role: 'system', content: 's' }, { role: 'user', content: 'baca terus' }],
+      { cwd, gate: { mode: 'yolo', interactive: false, ask: async () => 'n' }, renderer: r,
+        askContinue: async () => { asks++; return false; } });
+    assert.strictEqual(n, 56, '55 langkah tool + 1 jawaban teks, tanpa berhenti di 50');
+    assert.strictEqual(asks, 0, 'tidak pernah ditanya lanjut');
+    assert.doesNotMatch(r.notes.join('\n'), /Batas \d+ langkah tercapai/);
+  } finally { server.close(); }
+});
+
+test('steps terisi sendiri: maxSteps config tetap berhenti + tawaran lanjut', async () => {
+  const { runTurn } = require('../lib/agent');
+  const cwd = tmp('keya-simplify-steps2-');
+  fs.writeFileSync(path.join(cwd, 't.txt'), 'isi\n');
+  let n = 0;
+  const server = http.createServer((req, res) => { n++; sseTool(res, 'c' + n); });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}/v1`;
+    const r = new StubRenderer2();
+    let asks = 0;
+    await runTurn(
+      { baseURL: base, apiKey: '', model: 'mock', provider: 'mock', maxSteps: 3 },
+      [{ role: 'system', content: 's' }, { role: 'user', content: 'baca terus' }],
+      { cwd, gate: { mode: 'yolo', interactive: false, ask: async () => 'n' }, renderer: r,
+        askContinue: async () => { asks++; return asks === 1; } });
+    assert.strictEqual(asks, 2, 'ditanya lanjut tiap mentok');
+    assert.strictEqual(n, 7, '3 + jatah 3 + 1 penutup');
+    assert.match(r.notes.join('\n'), /Batas 3 langkah tercapai/);
+  } finally { server.close(); }
+});
+
+test('config: tanpa maxSteps = tak terbatas (null); terisi = membatasi', () => {
+  const { spawnSync } = require('child_process');
+  const probe = 'const c=require(process.argv[1]).loadConfig();console.log(JSON.stringify({maxSteps:c.maxSteps}));';
+  const run = (obj) => {
+    writeConfig(obj);
+    const r = spawnSync(process.execPath, ['-e', probe, path.join(__dirname, '..', 'lib', 'config.js')],
+      { env: { ...process.env, HOME: tmpHome, KEYA_MAX_STEPS: '' }, encoding: 'utf8' });
+    assert.strictEqual(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout.trim());
+  };
+  assert.strictEqual(run({}).maxSteps, null);
+  assert.strictEqual(run({ maxSteps: 7 }).maxSteps, 7);
 });

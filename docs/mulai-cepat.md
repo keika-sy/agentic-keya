@@ -127,7 +127,6 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/skills [nama]` | Picker skill terpasang (panah + ketik filter, Enter = detail lalu muat/isi penuh, Ctrl+D = hapus skill global); dengan nama: muat skill manual untuk giliran berikut |
 | `/theme [nama\|nomor]` | Tema warna: `default` (bawaan) / `mint` / `ungu` / `oranye` / `merah-muda` (alias `pink`) / `matrix` / `mono` / `sunset` (tanpa argumen di terminal: picker pratinjau warna langsung, Enter terapkan, Esc batal; pipa: pilih nomor/nama) — tersimpan di config, `NO_COLOR` dihormati |
 | `/banner` | Tampilkan lagi banner besar awal sesi |
-| `/steps [n]` | Batas langkah tool per giliran (default 50, 1–500; mentok ditanya lanjut, berhenti = laporan efek tool terakhir + 1 langkah penutup tanpa tool) — tersimpan di config |
 | `/tampilan [header\|markdown\|syntax\|treediff\|notify on\|off\|full [file]]` | Satu picker tampilan: header ringkas, toggle markdown/syntax/treediff/notify, diff penuh (terminal: picker toggle; pipa: daftar status + argumen) — tersimpan di config |
 | `/live [on\|off]` | Live Trace: aktivitas real-time (membaca/mengedit/menjalankan/pindah folder + output mengalir) — tersimpan di config |
 | `/expand [file]` | Diff perubahan terakhir tampil penuh (hanya sesi ini; sama seperti `/tampilan full`) |
@@ -154,19 +153,15 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/diff` | Daftar file berubah sesi ini |
 | `/revert <nomor\|path>` | Kembalikan file ke isi sebelum sesi ini |
 | `/compact [advisor on\|off]` | Ringkas riwayat sesi (hemat konteks); saran advisor tampil di output, saklarnya `advisor on\|off` |
-| `/learn [<trigger> => <pelajaran>\|list\|hapus <nomor>]` | Instinct project eksplisit, tidak auto-inject |
-| `/summary [on\|off\|hapus]` | Ringkasan sesi project maks 8000 char, opt-in |
 | `/copy` | Salin jawaban terakhir ke clipboard |
 | `/resume` · `/sessions` | Picker sesi tersimpan: panah + ketik filter, Enter buka, Ctrl+D hapus, Esc batal |
 | `/sessions cari <kata>` | Cari sesi tersimpan dari isinya |
 | `/sessions hapus <nomor\|id\|semua>` | Hapus sesi tersimpan (konfirmasi y/n; sesi aktif tidak bisa dihapus) |
 | `/sessions ekspor [md\|json] [path]` | Ekspor sesi aktif ke file project (markdown/json) |
 | `/rewind [n] [--files]` | Mundur n giliran percakapan (tanpa argumen di terminal: picker titik rollback; pipa default 1); `--files` sekalian rollback file ke checkpoint bersesuaian |
-| `/branch [nama]` | Fork sesi jadi sesi baru (asal utuh), lanjut di branch |
 | `/goal <kondisi> [--check "<perintah>"] [--max N]` | Loop sampai `GOAL_DONE` + check kode keluar 0 (bawaan maks 10 iterasi) |
 | `/goal` · `/goal clear` | Status goal / batalkan goal |
 | `/review [--thermos] [provider/model]` | Review read-only git diff staged+unstaged; `--thermos` dua rubrik paralel + sintesis |
-| `/advisor <pertanyaan>` | Checkpoint konsultasi read-only ke provider/model kedua; verdict proceed/proceed-with-changes/stop |
 | `/mcp` | Picker server MCP + status trust/OAuth (Enter login/logout/detail; pipa: daftar) |
 | `/mcp login <nama> [url-redirect\|kode]` | Login OAuth server MCP HTTP (`"oauth": true` di config): URL otorisasi dibuka/ditampilkan, redirect loopback atau tempel manual |
 | `/mcp logout <nama>` | Cabut token OAuth server MCP (revokasi + hapus lokal) |
@@ -177,7 +172,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/plan` · `/build` · `/yolo` | Ganti mode izin |
 | `/exit` · `/quit` | Keluar |
 
-Preferensi `/theme`, `/steps`, `/tampilan` (markdown/syntax/treediff/notify)
+Preferensi `/theme`, `/tampilan` (markdown/syntax/treediff/notify)
 (plus `/provider`, `/model`) tersimpan di config; sesi tersimpan otomatis sesudah tiap giliran; bila
 tulis config gagal, hasilnya menyebut `⚠ tidak tersimpan` dan pilihan
 berlaku sesi ini saja — tidak diklaim tersimpan.
@@ -247,7 +242,7 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 | `providers` | Peta nama → provider (lihat kunci per provider di bawah) |
 | `theme` | `default` (bawaan) / `mint` / `ungu` / `oranye` / `merah-muda` / `matrix` / `mono` / `sunset` (alias `bawaan`/`pink`/`purple`/`orange` diterima) |
 | `notify` | Boolean notifikasi Termux sesudah giliran (tanpa kunci: otomatis bila `termux-notification` ada) |
-| `maxSteps` | Batas langkah tool per giliran (1–500, bawaan 50) |
+| `maxSteps` | Batas langkah tool per giliran (1–500; kosong/tidak diisi = **tak terbatas** — rem: `tokenBudget`/`/budget` + Ctrl+C) |
 | `stripReasoning` | Boolean saring blok `<think>` bocor (bawaan nyala) |
 | `markdown` | Boolean render markdown jawaban (bawaan nyala) |
 | `webSearch` | Boolean tool `web_search`/`web_fetch` (bawaan nyala; `false` = tool hilang dari daftar) |
@@ -266,7 +261,7 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 | `tokenBudget` | Budget tokens sesi mode hemat kuota (angka; tidak diatur = mati; atur `/budget <angka>`; env `KEYA_TOKEN_BUDGET` menang, `0` = mati) |
 | `offlineQueue` | Boolean antre prompt saat jaringan putus di REPL (bawaan nyala; `false` mematikan; env `KEYA_OFFLINE_QUEUE` menang) |
 | `providerProbe` | Boolean probe hemat status provider: satu `GET /models` saat startup/ganti provider untuk titik status header (bawaan nyala; `false` = titik dari request nyata saja; env `KEYA_PROVIDER_PROBE` menang) |
-| `memoryLite` | Memory-lite `{summary, compactAdvisor}` (summary opt-in mati bawaan; atur `/summary`, `/compact advisor`) |
+| `memoryLite` | Saran compact `{compactAdvisor}` (nyala bawaan; atur `/compact advisor on\|off`) |
 | `combos` | Combo models bernama: peta nama → `{strategy, members}`; `strategy` = `fallback`/`rotasi`/`vote`, `members` = array `{provider, model}` boleh lintas provider (maks 20 combo, 8 anggota; atur lewat `/combo`) |
 | `activeCombo` | Nama combo yang aktif (harus ada di `combos`; atur `/combo pakai <nama|off>`; env `KEYA_MODEL`/`KEYA_PROVIDER` menang atas combo sesi itu) |
 | `swarm` | Mode swarm otomatis `{enabled, maxAgents}` (bawaan mati, maks lane paralel 5, rentang 2–10; atur `/swarm on\|off\|<2-10>`; env `KEYA_SWARM`/`KEYA_SWARM_MAX_AGENTS` menang) |
@@ -309,7 +304,7 @@ dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_SYNTAX=0\|1` | `0` = matikan syntax highlighting (kode tampil polos) |
 | `KEYA_TREE_DIFF=0\|1` | `0` = matikan mini-diff isi baris berubah di tree (hitungan saja) |
 | `KEYA_LIVE=0\|1` | `0` = matikan Live Trace (aktivitas real-time; tampilan ringkas) |
-| `KEYA_MAX_STEPS` | Batas langkah tool per giliran (berhenti = laporan efek tool terakhir + 1 langkah penutup tanpa tool) |
+| `KEYA_MAX_STEPS` | Batas langkah tool per giliran 1–500 (tidak diisi = tak terbatas; mentok = ditanya lanjut, berhenti = laporan efek tool terakhir + 1 langkah penutup tanpa tool) |
 | `KEYA_STRIP_REASONING=0\|1` | `0` = jangan saring blok `<think>` yang bocor ke jawaban |
 | `KEYA_WEB_SEARCH=0\|1` | `0` = matikan tool `web_search`/`web_fetch` |
 | `KEYA_NOTIFY=0\|1` | Paksa notifikasi Termux sesi ini |

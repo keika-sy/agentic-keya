@@ -181,8 +181,10 @@ test('R5/R4: delta tool_calls tanpa index/id -> dua call terpisah, id unik', asy
   } finally { server.close(); }
 });
 
-// ---------- S4: batas 50 langkah eksplisit (default v0.15.0) ----------
-test('S4: provider selalu minta tool -> berhenti di 50 langkah + baris penutup eksplisit', async () => {
+// ---------- S4: batas langkah eksplisit (maxSteps terisi) ----------
+// Bawaan tak terbatas sejak v0.64.0 (dites di slash-simplify);
+// maxSteps yang diisi pengguna tetap menghentikan loop.
+test('S4: provider selalu minta tool + maxSteps 50 -> berhenti di 50 langkah + baris penutup eksplisit', async () => {
   const cwd = proj();
   fs.writeFileSync(path.join(cwd, 'target.txt'), 'isi\n');
   let n = 0;
@@ -193,7 +195,7 @@ test('S4: provider selalu minta tool -> berhenti di 50 langkah + baris penutup e
   try {
     const out = { buf: '', write(s) { this.buf += String(s); } };
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'baca terus' }];
-    await runTurn(mockCfg(base), messages, { cwd, gate: GATE_YOLO, renderer: new StubRenderer(), out });
+    await runTurn(mockCfg(base), messages, { cwd, gate: GATE_YOLO, renderer: new StubRenderer(), out, maxSteps: 50 });
     assert.strictEqual(n, 51, '50 langkah tool + 1 penutup tanpa tool (temuan 59)');
     assert.match(out.buf, /Batas 50 langkah tercapai/);
   } finally { server.close(); }

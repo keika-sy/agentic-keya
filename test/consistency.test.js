@@ -207,16 +207,16 @@ function runPipe(home, proj, input, extraEnv = {}, args = []) {
   return stripAnsi(r.stdout + r.stderr);
 }
 
-test('41: theme/steps/markdown/syntax/treediff tersimpan; gagal tulis = peringatan jujur', () => {
+test('41: theme/swarm/markdown/syntax/treediff tersimpan; gagal tulis = peringatan jujur', () => {
   const home = tmp('keya-cons-home-');
   const proj = tmp('keya-cons-proj-');
   writeConfig(home);
-  const input = '/theme mono\n/steps 7\n/tampilan markdown off\n/tampilan syntax off\n/tampilan treediff off\n/exit\n';
+  const input = '/theme mono\n/swarm on\n/tampilan markdown off\n/tampilan syntax off\n/tampilan treediff off\n/exit\n';
   const out = runPipe(home, proj, input);
   assert.strictEqual((out.match(/tersimpan di config/g) || []).length, 5, out);
   const cfg = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.strictEqual(cfg.theme, 'mono');
-  assert.strictEqual(cfg.maxSteps, 7);
+  assert.strictEqual(cfg.swarm.enabled, true);
   assert.strictEqual(cfg.markdown, false);
   assert.strictEqual(cfg.syntaxHighlight, false);
   assert.strictEqual(cfg.treeDiff, false);

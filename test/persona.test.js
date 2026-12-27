@@ -28,10 +28,8 @@ test('persona: system prompt normal nol persona, instruksi fungsional tetap', ()
   assert.match(sp, /spawn_agent/);
 });
 
-test('persona: advisor + pengingat swarm nol persona', () => {
-  const { ADVISOR_SYSTEM } = require('../lib/advisor');
+test('persona: pengingat swarm nol persona', () => {
   const { coordinatorInstruction } = require('../lib/swarm');
-  assert.doesNotMatch(ADVISOR_SYSTEM, PERSONA);
   const swarm = coordinatorInstruction(
     { enabled: true, maxAgents: 5 }, { large: true, reasons: ['uji'] });
   assert.doesNotMatch(swarm, PERSONA);

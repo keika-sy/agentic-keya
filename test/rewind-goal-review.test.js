@@ -1,5 +1,5 @@
 'use strict';
-// Test v0.28.0 — Fase 3: /rewind + /branch (snapshot sesi per giliran),
+// Test v0.28.0 — Fase 3: /rewind (snapshot sesi per giliran),
 // /goal (loop GOAL_DONE + check lewat gate bash), /review (read-only).
 const fs = require('fs');
 const os = require('os');
@@ -93,7 +93,7 @@ function gitRepo() {
   return { proj, git };
 }
 
-// ---------- sesi: format, snapshot, rewind, branch (unit) ----------
+// ---------- sesi: format, snapshot, rewind (unit; field branch lama tetap dibaca) ----------
 test('sessions: format lama array + format baru objek, snapshot per giliran', () => {
   const S = require('../lib/sessions');
   const legacy = [
@@ -142,8 +142,6 @@ test('sessions: rewind valid/invalid + checkpoint bersesuaian', () => {
     assert.ok(S.planRewind(msgs, snaps, bad).error, `n=${bad} ditolak`);
   }
   assert.ok(S.planRewind([{ role: 'system', content: 's' }], [], 1).error, 'belum ada giliran ditolak');
-  assert.strictEqual(S.slugBranchName('Coba Fitur! ../jahat'), 'coba-fitur-jahat');
-  assert.strictEqual(S.slugBranchName(''), '');
 });
 
 // ---------- goal: parsing + loop (unit) ----------
@@ -278,8 +276,8 @@ test('review: git diff staged+unstaged, bersih, bukan repo', async () => {
   assert.ok(d.error, 'bukan repo git = error jujur');
 });
 
-// ---------- pipa: snapshot + rewind + branch ----------
-test('pipa: snapshot per giliran, /rewind, n invalid, /branch asal utuh', async () => {
+// ---------- pipa: snapshot + rewind ----------
+test('pipa: snapshot per giliran, /rewind, n invalid', async () => {
   const requests = [];
   const { srv, base } = await mockServer((req, res) => bodyOf(req, (body) => {
     requests.push(body);
@@ -291,23 +289,15 @@ test('pipa: snapshot per giliran, /rewind, n invalid, /branch asal utuh', async 
     const proj = tmp('keya-v028-proj-');
     writeConfig(home, base);
     const out = await runPipeAsync(home, proj,
-      'halo satu\nhalo dua\n/rewind 99\n/rewind abc\n/rewind 0\n/branch coba-fitur\n/rewind 1\nhalo tiga\n/exit\n');
+      'halo satu\nhalo dua\n/rewind 99\n/rewind abc\n/rewind 0\n/rewind 1\nhalo tiga\n/exit\n');
     assert.match(out, /rewind/i);
     assert.match(out, /tidak valid|melewati|di luar/i, 'n invalid ditolak jujur');
-    assert.match(out, /branch/i);
     const files = sessionFiles(home);
-    assert.strictEqual(files.length, 2, 'asal + branch = 2 file sesi');
-    const datas = files.map(f => JSON.parse(fs.readFileSync(f, 'utf8')));
-    const branch = datas.find(d => d.branch);
-    const asal = datas.find(d => !d.branch);
-    assert.ok(branch && asal, 'satu file branch, satu asal');
-    assert.strictEqual(branch.branch.name, 'coba-fitur');
-    // asal utuh: dua giliran penuh, tidak ikut rewind sesudah branch
-    assert.deepStrictEqual(asal.messages.filter(m => m.role === 'user').map(m => m.content), ['halo satu', 'halo dua']);
-    assert.deepStrictEqual(asal.snapshots.map(s => s.turn), [0, 1, 2]);
-    // branch: rewind 1 membuang giliran dua, lalu giliran tiga masuk
-    assert.deepStrictEqual(branch.messages.filter(m => m.role === 'user').map(m => m.content), ['halo satu', 'halo tiga']);
-    assert.deepStrictEqual(branch.snapshots.map(s => s.turn), [0, 1, 2]);
+    assert.strictEqual(files.length, 1, 'satu file sesi (tidak ada fork branch)');
+    const data = JSON.parse(fs.readFileSync(files[0], 'utf8'));
+    // rewind 1 membuang giliran dua, lalu giliran tiga masuk
+    assert.deepStrictEqual(data.messages.filter(m => m.role === 'user').map(m => m.content), ['halo satu', 'halo tiga']);
+    assert.deepStrictEqual(data.snapshots.map(s => s.turn), [0, 1, 2]);
     // konteks giliran tiga tidak membawa giliran yang di-rewind
     const last = requests[requests.length - 1];
     assert.ok(!JSON.stringify(last.messages).includes('halo dua'), 'giliran ter-rewind hilang dari konteks');
@@ -474,5 +464,5 @@ test('pipa: /help memuat slash Fase 3', () => {
   const proj = tmp('keya-v028-proj-');
   writeConfig(home, 'http://127.0.0.1:9/v1');
   const { out } = runPipe(home, proj, '/help\n/exit\n');
-  for (const c of ['/rewind', '/branch', '/goal', '/review']) assert.ok(out.includes(c), c + ' ada di /help');
+  for (const c of ['/rewind', '/goal', '/review']) assert.ok(out.includes(c), c + ' ada di /help');
 });

@@ -2,6 +2,18 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.64.0** — penyederhanaan slash gelombang 2 (51 → 46 slash):
+  `/summary` dan `/learn` dicabut bersih (fitur + docs + tes;
+  ringkasan sesi tidak lagi ditulis/dimuat, instinct tidak lagi
+  disimpan — file lama di `~/.keya/memory/` tidak disentuh).
+  `/steps` dicabut DAN batas langkah tool per giliran kini TAK
+  TERBATAS secara bawaan; `maxSteps` di config / `KEYA_MAX_STEPS`
+  tetap membatasi (1–500, mentok ditanya lanjut) bila pengguna
+  mengisinya sendiri — termasuk nilai lama dari `/steps` dulu.
+  Rem yang tetap: budget token (`/budget`), Ctrl+C, batas token
+  pertama; risiko loop + budget sebagai rem disebut jujur di docs.
+  `/advisor` dicabut bersih (`/review` tetap). `/branch` dicabut
+  bersih (file sesi branch lama tetap bisa di-`/resume`).
 - **v0.63.0** — penyederhanaan slash gelombang 1 (62 → 51 slash):
   `/header`, `/markdown`, `/syntax`, `/treediff`, `/full`, dan
   `/notify` digabung jadi satu picker `/tampilan` (terminal: toggle
