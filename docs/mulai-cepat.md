@@ -176,7 +176,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/mcp` | Daftar server MCP + tool + status trust/OAuth |
 | `/mcp login <nama> [url-redirect\|kode]` | Login OAuth server MCP HTTP (`"oauth": true` di config): URL otorisasi dibuka/ditampilkan, redirect loopback atau tempel manual |
 | `/mcp logout <nama>` | Cabut token OAuth server MCP (revokasi + hapus lokal) |
-| `/todo [tambah <teks>\|mulai\|selesai\|buka\|hapus <nomor>\|bersih]` | Todo persisten per project (`~/.keya/todos`, di luar repo), selamat antar sesi |
+| `/todo [tambah <teks>\|mulai\|selesai\|buka\|hapus <nomor>\|bersih]` | Todo persisten per project (`~/.keya/todos`, di luar repo); sesi baru tidak menampilkannya sampai `/todo` dibuka atau sesi lama dilanjutkan |
 | `/swarm [on\|off\|<2-10>]` | Mode swarm otomatis: tugas besar dibagi koordinator ke lane subagent paralel (maks lane, bawaan 5), tugas kecil dikerjakan langsung; tersimpan di config |
 | `/worktree [new <nama>\|list\|rm <nama> [--force] [--branch]]` | Git worktree Keya di `.keya/worktrees/<nama>` |
 | `/clear` | Bersihkan sesi |

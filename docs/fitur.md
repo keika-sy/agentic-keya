@@ -171,8 +171,12 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   mode `plan` menolak karena mutasi persisten; `/todo` manual olehmu
   tidak lewat gate). Teks todo selalu satu baris bersih — newline
   dan escape terminal dibuang saat disimpan/ditampilkan/disuntikkan
-  ke prompt sesi berikut. Yang belum tuntas tampil ringkas satu
-  baris saat startup dan ikut system prompt sesi berikut. File todo
+  ke prompt. Sesi baru bersih dari todo lama: tidak tampil saat
+  startup dan tidak disuntikkan ke konteks model — daftar hanya
+  muncul bila kamu membuka `/todo` (sejak itu ikut konteks sesi
+  ini) atau melanjutkan sesi lama lewat `/resume`; `/clear`
+  menutupnya lagi. Todo baru yang dibuat model di sesi baru tetap
+  tersimpan tanpa menimpa sisa lama. File todo
   rusak dicadangkan sebelum ditimpa. Subagent memakai daftar
   sesaat, tidak menimpa daftar utama. Sesudah `write_file`/`edit_file`/`multi_edit`, file
   JS/JSON yang diubah dicek sintaksnya dan hasilnya disebut ringkas

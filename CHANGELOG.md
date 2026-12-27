@@ -2,6 +2,15 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.57.0** — todo lama tidak lagi muncul di sesi baru. Sesi baru
+  (`/clear`, start baru, `keya run`) tidak menampilkan ringkasan
+  todo saat startup dan tidak menyuntikkan daftar lama ke konteks
+  model. Daftar tetap tersimpan per project dan hanya tampil bila
+  dibuka lewat `/todo` (sejak itu ikut konteks sesi ini, lengkap
+  dengan petunjuk `/todo bersih` / `/todo hapus semua`) atau bila
+  sesi lama dilanjutkan lewat `/resume`. Todo baru yang dibuat
+  model di sesi baru tetap persisten dan digabung di disk tanpa
+  menimpa sisa lama.
 - **v0.56.0** — Live Trace real-time: aktivitas agent terlihat saat
   terjadi. Tiap aksi tampil saat mulai dengan kata kerja manusiawi +
   target (membaca/mengedit/menulis/menjalankan/mencari/membuka,
