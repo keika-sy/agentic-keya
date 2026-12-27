@@ -2,6 +2,41 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.54.0** — perbaikan audit tahap 4d (temuan SEDANG 37–41,
+  performa/konteks). (37) Riwayat kirim dipruning: hasil tool lama
+  (termasuk `load_skill` 256 KB), tempelan/`@file` lama, dan argumen
+  tool_call raksasa jadi cuplikan kepala+ekor berpenanda jujur di
+  salinan request saja — isi penuh tetap di file sesi, batch tool
+  terbaru + pesan user terakhir + system selalu utuh, model diberi
+  tahu cara mengambil isi penuh lagi. Tempelan/`@file` besar diberi
+  peringatan perkiraan tokens sebelum terkirim. Gzip body request
+  besar hanya opt-in eksplisit per provider (`gzipRequest: true` /
+  `KEYA_GZIP_REQUEST=1`, terverifikasi mock gunzip; bawaan mati
+  karena dukungan provider tidak universal); fetch kompatibilitas
+  Node lama meminta + mendekompresi respons gzip. (38) `/context`
+  jujur: skema tool MCP yang sedang jalan dan instruksi swarm
+  per-request ikut dihitung, kategori terpisah (system inti/rules/
+  indeks skill/indeks agent/instruksi project/todo-ringkas/swarm/
+  riwayat/argumen tool_call/hasil tool/skema bawaan/skema MCP),
+  penanda `[gambar terlampir: N gambar]` terhitung, total adalah
+  estimasi request berikutnya sesudah pruning + hematnya disebut.
+  (39) Discovery per giliran di-cache tervalidasi stat
+  (mtime+ctime+size+ino): isi/hash/frontmatter rules/agents/
+  commands, parse hooks/mcp, instruksi project, trust.json +
+  config trust (snapshot per batch, bukan parse per file) — file/
+  trust/config berubah tetap terdeteksi giliran berikut tanpa
+  restart (fixture kaya terukur ±37,6 → ±5,4 ms/giliran di mesin
+  uji). (40) `grep_search`/`glob` memakai cache daftar file walk
+  (validasi stat folder + `.gitignore`) dan cache isi file grep
+  tervalidasi stat + prefilter regex; hasil identik, perubahan
+  isi/file/`.gitignore` terdeteksi (grep kosong 20 ribu file
+  terukur ±1.237 → ±139 ms pada panggilan berulang, glob ±102 →
+  ±36 ms di mesin uji). (41) Kotak `You` me-render tempelan besar
+  ringkas (kepala+ekor + penanda total baris/ukuran; isi terkirim
+  tidak berubah), dan file riwayat input dicap byte: per entri
+  maks 16,0 KB berpenanda potong jujur, total maks 256,0 KB —
+  500 tempelan tidak lagi berpotensi ±500 MB. Eksekusi tool tetap
+  tampil live; persona tetap dicabut dari konteks model.
 - **v0.53.0** — perbaikan audit tahap 4c (temuan SEDANG 30–36,
   konsistensi/tampilan). (30) `--force` pipa terdokumentasi di
   `--help`/docs dengan cakupan benar (provider mana pun + skill

@@ -173,6 +173,14 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 - **Hemat tokens** — `read_file` 500 baris sekali baca dengan info rentang,
   rentang yang sama tidak dibaca ulang, hasil tool sangat panjang dipotong
   tengahnya, `/compact` meringkas riwayat panjang (dengan backup).
+  Riwayat yang dikirim tiap langkah dipruning: hasil tool/tempelan/`@file`
+  lama yang besar jadi cuplikan kepala+ekor berpenanda di salinan kirim
+  (isi penuh tetap di file sesi; batch tool terbaru dan pesan user
+  terakhir selalu utuh), dan tempelan/`@file` besar diberi peringatan
+  perkiraan tokens sebelum terkirim. Body request besar bisa di-gzip
+  hanya bila diaktifkan eksplisit per provider (`"gzipRequest": true`
+  di objek provider atau `KEYA_GZIP_REQUEST=1`) — bawaan mati karena
+  tidak semua provider menerima `Content-Encoding: gzip`.
 - **Lampiran `@file`** — token `@path` di prompt menyisipkan isi file
   (maks 32 KB per file, maks 10 lampiran dan total teks 128 KB per
   prompt; kelebihan ditolak dengan catatan jujur) sebagai konteks.
@@ -368,11 +376,14 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   keluar, total); usage asli provider bila ada, perkiraan ditandai bila
   tidak. Persisten per sesi (ikut `/resume`). Tanpa harga uang — tarif
   tiap model/provider tidak diketahui keya.
-- **`/context`** — estimasi pemakaian konteks per kategori (system
-  prompt, rules, indeks skill, riwayat, hasil tool, skema tool yang
-  dikirim tiap request, gambar; ~4 char/token, gambar ~1.000
-  tokens/gambar — angka kasar dan disebut estimasi; skema tool MCP
-  yang belum start tidak ikut dihitung dan itu disebut di output). Bila `contextWindow` diisi di config provider (atau
+- **`/context`** — estimasi pemakaian konteks request berikutnya per
+  kategori terpisah (system prompt inti, rules, indeks skill, indeks
+  agent, instruksi project, todo/ringkasan, instruksi swarm, riwayat,
+  argumen tool_call, hasil tool, skema tool bawaan + skema tool MCP
+  yang servernya sedang jalan, gambar; ~4 char/token, gambar ~1.000
+  tokens/gambar — angka kasar dan disebut estimasi; pruning riwayat
+  kirim dan hematnya disebut, server MCP yang belum start memang
+  tidak mengirim skema). Bila `contextWindow` diisi di config provider (atau
   `contextWindows` per model), persen terhadap window + peringatan
   kisaran 40%/60% ikut tampil; tanpa itu persen tidak dikarang.
 - Sesi tersimpan otomatis, `/resume` memilih sesi lama dari picker

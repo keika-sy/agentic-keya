@@ -283,6 +283,7 @@ Kunci per provider di dalam `providers.<nama>`:
 | `models` | Cache daftar model hasil ambil dari provider (ditulis keya saat segarkan daftar; picker membacanya tanpa menembak jaringan) |
 | `contextWindow` | Ukuran context window model dalam tokens, untuk persen + peringatan di `/context` |
 | `contextWindows` | Peta nama model → `contextWindow`, menang atas `contextWindow` untuk model itu |
+| `gzipRequest` | Boolean opt-in: body request besar (≥16,0 KB) dikirim terkompresi gzip (bawaan mati — hanya nyalakan bila provider menerima `Content-Encoding: gzip`; env `KEYA_GZIP_REQUEST` menang) |
 | `temperature` | Parameter generasi provider (0–2), diteruskan ke `chat/completions` |
 | `maxTokens` | Batas tokens jawaban provider (1–1000000; alias `max_tokens` diterima) |
 | `topP` | Parameter generasi provider (0–1; alias `top_p` diterima) |
@@ -329,6 +330,7 @@ dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_OFFLINE_QUEUE=0\|1` | `0` = matikan antre prompt offline REPL |
 | `KEYA_OFFLINE_PROBE_MS` | Jeda awal probe koneksi antre offline (bawaan 5000 ms, backoff berlipat maks 60 detik) |
 | `KEYA_PROVIDER_PROBE=0\|1` | `0` = matikan probe hemat status provider saat startup/ganti provider |
+| `KEYA_GZIP_REQUEST=0\|1` | `1` = gzip body request besar (provider harus mendukung `Content-Encoding: gzip`) |
 | `KEYA_SWARM=0\|1` | Mode swarm otomatis sesi ini (menang atas config `swarm`) |
 | `KEYA_SWARM_MAX_AGENTS` | Maks lane paralel swarm (2–10, bawaan 5) |
 

@@ -96,6 +96,7 @@ lib/redact.js          Redaksi userinfo kredensial di URL (doctor/error)
 lib/env.js             Env proses anak tersaring pola rahasia (bash/job/hook/goal/git)
 lib/web.js             web_search/web_fetch (anti-SSRF, redirect tervalidasi)
 lib/context.js         Estimasi konteks per kategori (/context)
+lib/request-history.js Pruning riwayat kirim + peringatan token tempelan/@file besar
 lib/frontmatter.js     Parser frontmatter sederhana (commands + rules + agents)
 lib/md-files.js        Pemindai folder *.md (nama, symlink, batas ukuran)
 lib/config.js          Config multi-provider + migrasi + env override
