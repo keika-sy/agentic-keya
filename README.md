@@ -158,8 +158,8 @@ menuju totalnya sebelum ditutup cabang final `✓`.
   `○ belum diketahui`) dari request nyata + satu probe hemat saat
   startup/ganti provider — tanpa polling. Banner besar hanya awal
   sesi; header berikutnya ringkas satu baris (`/banner`, `/header`).
-- Provider dan model bisa diganti di tengah sesi lewat menu panah
-  dengan filter ketik. Pilihan tersimpan di config.
+- Provider/model diganti di tengah sesi lewat menu panah + filter ketik (tersimpan di config);
+  picker yang sama untuk `/theme` (pratinjau langsung), `/skills`, `/agents`, `/commands`, `/trust`.
 - Sesi bisa dimundurkan: checkpoint + `/rollback`, `/rewind`,
   `/branch`, `/undo`. Ada juga `/goal`, `/review` (termasuk
   `--thermos`: dua rubrik paralel + sintesis), dan `/advisor`
@@ -214,7 +214,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.59.0, suite test 727 hijau. Keya dipakai harian di Termux dan Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
+Versi 0.60.0, suite test 735 hijau. Keya dipakai harian di Termux dan Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
 diff, dicatat di [docs/roadmap.md](docs/roadmap.md).

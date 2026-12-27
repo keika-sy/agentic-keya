@@ -124,9 +124,9 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/provider [nama]` | Pilih/ganti provider aktif (menu panah; pipa: picker bernomor) — tersimpan di config |
 | `/model [nama]` | Pilih model semua provider berkelompok (filter nama model/provider); nama di provider lain memindah sekalian, ambigu ditolak, bentuk `<provider>/<model>` diterima bila tidak bentrok — tersimpan di config |
 | `/models` | Alias `/model`: picker model lintas provider (pipa: daftar bernomor berkelompok; refresh per provider di dalam picker) |
-| `/skills` | Menu skill terpasang (panah <kbd>↑</kbd><kbd>↓</kbd>, Enter = muat) |
+| `/skills` | Picker skill terpasang (panah + ketik filter, Enter = detail lalu muat/isi penuh, Ctrl+D = hapus skill global) |
 | `/skill [nama]` | Muat skill manual untuk giliran berikut |
-| `/theme [nama\|nomor]` | Tema warna: `default` (bawaan) / `mint` / `ungu` / `oranye` / `merah-muda` (alias `pink`) / `matrix` / `mono` / `sunset` (tanpa argumen: pilih nomor/nama) — tersimpan di config, `NO_COLOR` dihormati |
+| `/theme [nama\|nomor]` | Tema warna: `default` (bawaan) / `mint` / `ungu` / `oranye` / `merah-muda` (alias `pink`) / `matrix` / `mono` / `sunset` (tanpa argumen di terminal: picker pratinjau warna langsung, Enter terapkan, Esc batal; pipa: pilih nomor/nama) — tersimpan di config, `NO_COLOR` dihormati |
 | `/banner` | Tampilkan lagi banner besar awal sesi |
 | `/header` | Header ringkas satu baris: model · provider · titik status provider · mode |
 | `/steps [n]` | Batas langkah tool per giliran (default 50, 1–500; mentok ditanya lanjut, berhenti = laporan efek tool terakhir + 1 langkah penutup tanpa tool) — tersimpan di config |
@@ -146,11 +146,11 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/queue [batal <nomor\|id\|semua>\|kirim]` | Antre prompt offline: daftar, batalkan, coba kirim sekarang |
 | `/lanjut` | Lanjutkan giliran terputus tanpa mengulang tool yang hasilnya tercatat |
 | `/context` | Estimasi konteks per kategori + persen window bila diketahui |
-| `/commands` | Daftar custom command + status trust/bentrok |
+| `/commands` | Picker custom command + status trust/bentrok (Enter menjalankan; argumen ditanya bila command membutuhkannya) |
 | `/rules` | Daftar rules + status aktif |
-| `/agents` | Daftar subagent + status trust |
+| `/agents` | Picker subagent + status trust (Enter = definisi ringkas) |
 | `/hooks` | Daftar hook + status trust |
-| `/trust [matikan\|nyalakan\|ketat\|bawaan\|semua\|<jenis>/<nama>]` | Pengaturan trust project dua lapis: prompt bawaan aktif, hook/MCP wajib izin per hash; tanpa argumen daftar + status, matikan/nyalakan per item atau semua, `ketat` = semua item wajib izin per hash, `bawaan` = kembali ke dua lapis (alias lama `longgar` juga diterima) |
+| `/trust [matikan\|nyalakan\|ketat\|bawaan\|semua\|<jenis>/<nama>]` | Pengaturan trust project dua lapis: prompt bawaan aktif, hook/MCP wajib izin per hash; tanpa argumen di terminal picker item aktif untuk cabut izin (konfirmasi berisi detail hook/MCP), di pipa daftar + status; matikan/nyalakan per item atau semua, `ketat` = semua item wajib izin per hash, `bawaan` = kembali ke dua lapis (alias lama `longgar` juga diterima) |
 | `/<nama> [argumen]` | Custom command dari `.keya/commands/<nama>.md` |
 | `/bg <perintah>` | Jalankan perintah bash di background |
 | `/jobs` · `/job <id>` · `/job stop <id>` | Daftar / output / hentikan tugas background |

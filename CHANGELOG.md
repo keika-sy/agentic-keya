@@ -2,6 +2,24 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.60.0** — picker `/theme`, `/skills`, `/agents`, `/commands`,
+  dan `/trust` di terminal interaktif (menu panah + ketik filter,
+  komponen yang sama dengan `/models` dan `/sessions`; j/k ikut
+  navigasi saat filter kosong). `/theme` berpratinjau warna
+  langsung saat sorotan bergerak: Enter menerapkan + menyimpan,
+  Esc membatalkan dan mengembalikan tema semula persis. `/skills`
+  Enter membuka detail (pratinjau isi, lalu muat atau tampilkan isi
+  penuh), Ctrl+D menghapus skill global sesudah konfirmasi
+  berbawaan Batal — skill project ditolak dihapus dari picker
+  dengan pesan jelas. `/agents` Enter menampilkan definisi ringkas
+  terbungkus lebar layar. `/commands` Enter menjalankan command
+  terpilih persis seperti mengetik slash-nya; argumen ditanya dulu
+  bila command memakai `argument-hint`/`$ARGUMENTS`/`$1`–`$9`.
+  `/trust` menampilkan item project yang sedang aktif; Enter atau
+  Ctrl+D mencabut izinnya sesudah konfirmasi yang menampilkan
+  detailnya (perintah hook, command/URL MCP teredaksi), lalu daftar
+  refresh di tempat. Berlaku mode simpel dan dashboard; slash
+  berargumen dan pipa/non-TTY tetap perilaku teks lama.
 - **v0.59.0** — `/sessions` dan `/resume` tanpa argumen di terminal
   interaktif langsung membuka picker sesi (menu panah + ketik
   filter, pola `/models`): Enter membuka sesi terpilih, Ctrl+D atau

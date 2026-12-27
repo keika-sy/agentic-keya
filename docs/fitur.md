@@ -99,7 +99,11 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   perubahan; di terminal ≥ 100 kolom berdampingan kiri-merah kanan-hijau.
 - **Tema warna** `/theme`: `default` (bawaan) / `mint` / `ungu` /
   `oranye` / `merah-muda` (alias `pink`) / `matrix` / `mono` / `sunset`,
-  tersimpan di config; seluruh aksen mengikuti (banner, kotak, tree,
+  tersimpan di config. Tanpa argumen di terminal interaktif, `/theme`
+  membuka picker dengan pratinjau warna langsung saat sorotan
+  bergerak (belum tersimpan): Enter menerapkan + menyimpan, Esc
+  membatalkan dan mengembalikan tema semula persis. Di pipa tetap
+  daftar bernomor yang dijawab nomor/nama; seluruh aksen mengikuti (banner, kotak, tree,
   picker, separator kotak selesai, dashboard, syntax highlighting,
   teks bantuan `keya --help` + `/help`, doctor, daftar
   provider/skill, `/todo`, `/trust`, `/swarm`),
@@ -270,6 +274,8 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   hanya laporan akhir + ringkasan langkah/tokens. Frontmatter `agent:`
   di custom command mendelegasikan prompt-nya ke agent itu. Biaya anak
   masuk `/cost` berlabel `subagent:<nama>`. Daftar: `/agents`
+  (di terminal picker panah + ketik filter, Enter menampilkan
+  definisi ringkas terbungkus lebar layar; pipa daftar teks)
   (lihat [Subagent & hooks](#subagent--hooks)).
 - **Hooks** — perintah shell di `.keya/hooks.json` /
   `~/.keya/hooks.json` pada event `SessionStart`, `PreToolUse` (bisa
@@ -473,7 +479,11 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
   (nama + deskripsi pendek). Bila tugasmu cocok dengan deskripsi sebuah
   skill, keya memanggil tool `load_skill` sebelum bekerja dan mengikuti
   isinya; skill yang sama tidak dimuat ulang dalam satu sesi. Kamu juga
-  bisa memuat manual lewat `/skills` (menu panah) atau `/skill <nama>`.
+  bisa memuat manual lewat `/skills` (picker panah + ketik filter:
+  Enter membuka detail berisi pratinjau isi, dari sana muat skill
+  atau tampilkan isi penuh; Ctrl+D menghapus skill **global**
+  sesudah konfirmasi berbawaan Batal — skill project tidak dihapus
+  dari picker) atau `/skill <nama>`.
 - **Pasang skill** — dari CLI:
 
   ```sh
@@ -537,7 +547,12 @@ jalan (builtin menang, ditandai di `/commands`).
   tidak menimpa command global bernama sama. Nama
   hanya huruf/angka/`-`/`_`. Nama yang bentrok dengan builtin
   (`/help`, `/model`, …) kalah: builtin yang jalan, dan `/commands`
-  menandai bentroknya. Daftar lengkap + status: `/commands`.
+  menandai bentroknya. Daftar lengkap + status: `/commands` (di
+  terminal picker panah + ketik filter: Enter menjalankan command
+  terpilih persis seperti mengetik slash-nya, argumen ditanya dulu
+  bila command memakai `argument-hint`/`$ARGUMENTS`/`$1`–`$9`;
+  command bentrok builtin atau versi project yang belum dipercaya
+  ditolak dengan pesan jelas; pipa daftar teks).
 - **Placeholder** — `$ARGUMENTS` = seluruh argumen apa adanya,
   `$1`–`$9` = argumen posisional (argumen berkutip `"dua kata"` dihitung
   satu; yang tidak ada jadi kosong). Template tanpa placeholder tetap
@@ -613,12 +628,16 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
 > repo asing tetap ikut membentuk perilaku model, jadi jangan buka
 > repo yang tidak kamu kenal, atau nyalakan mode ketat di bawah.
 
-- `/trust` tanpa argumen = pengaturan: daftar semua item project
-  berkelompok per jenis + statusnya (`aktif` / `dimatikan` /
+- `/trust` tanpa argumen di terminal interaktif = picker item
+  project yang sedang aktif (panah + ketik filter, berkelompok per
+  jenis): Enter atau Ctrl+D mencabut izin item terpilih sesudah
+  konfirmasi berbawaan Batal yang menampilkan detailnya — perintah
+  hook, command/URL MCP (kredensial teredaksi, nilai env/header
+  tidak ditampilkan) — lalu daftar refresh di tempat. Di
+  pipa/non-TTY `/trust` tetap daftar semua item project berkelompok
+  per jenis + statusnya (`aktif` / `dimatikan` /
   `belum diizinkan (eksekusi)` / `belum dipercaya` di mode ketat) +
-  cara mengubahnya — item eksekusi menampilkan perintah hook dan
-  command/URL MCP yang akan dijalankan/dihubungi sebelum kamu
-  menyetujui (nilai env/header tidak ditampilkan). Startup hanya
+  cara mengubahnya. Startup hanya
   menampilkan satu baris ringkas
   bila ada item eksekusi yang belum diizinkan (atau item apa pun di
   mode ketat).

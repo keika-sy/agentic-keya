@@ -385,7 +385,7 @@ test('skills: /skills picker pipa + /skill manual masuk konteks', async () => {
 });
 
 // ---------- PTY: menu panah /skills + load_skill tree ----------
-test('PTY: /skills menu panah memuat, load_skill tampil di tree', { timeout: 30000 }, async (t) => {
+test('PTY: /skills picker detail lalu muat, load_skill tampil di tree', { timeout: 30000 }, async (t) => {
   if (spawnSync('python3', ['-c', 'import pty']).status !== 0) return t.skip('python3/pty tidak tersedia');
   const driver = `
 import os, pty, time, json, threading, tempfile, select, re, signal, fcntl, termios, struct
@@ -438,6 +438,8 @@ drain(1.5)
 os.write(master, b'kerjakan tugas demo\\r'); drain(4.0)
 os.write(master, b'/skills\\r'); drain(1.5)
 os.write(master, b'\\r'); drain(1.5)
+os.write(master, b'\\x1b[A\\x1b[A'); drain(0.5)
+os.write(master, b'\\r'); drain(1.5)
 os.write(master, b'/exit\\r'); drain(1.0)
 try: os.kill(pid, signal.SIGKILL)
 except ProcessLookupError: pass
@@ -451,7 +453,8 @@ print(clean)
   child.stdout.on('data', d => { out += d; });
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
-  assert.ok(out.includes('Pilih skill untuk dimuat'), out);
+  assert.ok(out.includes('Pilih skill'), out);
+  assert.ok(out.includes('Muat skill ini'), out);
   assert.ok(out.includes('demo'), out);
   assert.ok(/skill demo dimuat/.test(out), out);
   assert.ok(out.includes('memuat skill demo ✓'), out);
