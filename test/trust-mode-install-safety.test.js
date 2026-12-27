@@ -159,7 +159,7 @@ test('audit2-5: AGENTS.md terpercaya besar dipotong anggaran total 16KB dengan p
   const sp = systemPrompt(proj, null, { home });
   assert.ok(sp.includes('AWAL-UNIK'));
   assert.ok(!sp.includes('EKOR-TIDAK-DIMUAT'), 'kelebihan tidak dimuat');
-  assert.match(sp, /AGENTS\.md dipotong di 16KB dari 100KB \(anggaran total instruksi 16KB\)/);
+  assert.match(sp, /AGENTS\.md dipotong di 16,0 KB dari 100,0 KB \(anggaran total instruksi 16,0 KB\)/);
 });
 
 // ---------- temuan 6: install_skill transport git ----------

@@ -23,7 +23,7 @@ if (argv[0] === '--version' || argv[0] === '-v') {
   require('../lib/ui').setTheme(help.resolveHelpTheme());
   console.log(help.helpText());
 } else {
-  main(argv).catch(e => { const ui = require('../lib/ui'); console.error(ui.wrapBlock(ui.C.red('✗ ' + e.message))); process.exit(1); });
+  main(argv).catch(e => { const ui = require('../lib/ui'); const copy = require('../lib/copy'); console.error(ui.wrapBlock(ui.C.red('✗ ' + copy.humanError(e)))); process.exit(1); });
 }
 
 async function main(argv) {
@@ -60,7 +60,7 @@ async function main(argv) {
       console.log(ui.wrapBlock(C.boldCyan(`${copy.fmtInt(models.length)} model`) + C.dim(` · provider ${cfg.provider || '-'}:`)));
       if (models.length) console.log(ui.wrapBlock(models.join('\n')));
     }
-    catch (e) { console.error(ui.wrapBlock(C.red('✗ ' + e.message))); process.exitCode = 1; }
+    catch (e) { console.error(ui.wrapBlock(C.red('✗ ' + copy.humanError(e)))); process.exitCode = 1; }
     return;
   }
   if (rest[0] === 'run') {

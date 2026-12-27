@@ -85,7 +85,7 @@ lib/mcp.js             MCP client stdio + streamable HTTP (.keya/mcp.json, trust
 lib/mcp-oauth.js       OAuth 2.1 MCP HTTP: discovery PRM/AS, registrasi client, PKCE, refresh, revokasi, token ~/.keya/mcp-oauth.json
 lib/todo.js            Todo persisten per project (~/.keya/todos, atomik + lock antar-proses) untuk tool todo + /todo
 lib/update-check.js    Pemberitahuan versi baru (cek npm sekali sehari, cache, bisa dimatikan)
-lib/resilience.js      Ketahanan jaringan: failover provider, antre offline persisten, probe koneksi, lanjut giliran terputus, budget token sesi
+lib/resilience.js      Ketahanan jaringan: failover provider, antre offline persisten, probe koneksi, lanjut giliran terputus, budget tokens sesi
 lib/worktree.js        Git worktree .keya/worktrees + branch keya/<nama>
 lib/trust.js           Trust project dua lapis (prompt bawaan aktif, eksekusi izin per hash) + instruksi AGENTS.md/KEYA.md
 lib/checkpoint.js      Snapshot checkpoint ~/.keya/checkpoints + rollback + retensi

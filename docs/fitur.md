@@ -40,7 +40,11 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 - **Render markdown penuh** — heading, bold/italic/coret, kode inline,
   blok kode berlabel bahasa, daftar bullet/nomor/checkbox bersarang,
   kutipan, garis pemisah, tautan, dan tabel yang kolomnya disejajarkan
-  (menyusut, lalu menumpuk, di layar sempit).
+  (menyusut, lalu menumpuk, di layar sempit). Ini pilihan desain yang
+  disengaja: render hanya di terminal interaktif; output pipa selalu
+  markdown mentah persis keluaran model supaya aman untuk skrip/file
+  (lihat FAQ). Di terminal `NO_COLOR`/`TERM=dumb` strukturnya tetap
+  ter-render tanpa ANSI.
 - **Syntax highlighting penuh** — tokenizer sendiri (zero deps) untuk
   JavaScript/TypeScript, Python, Bash, JSON, HTML, CSS, Go, Rust, PHP,
   SQL, YAML, TOML, Markdown, C/C++, Java, dan Kotlin: kata kunci, string,
@@ -105,6 +109,11 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   hasil probe startup — satu baris tipis terpusat
   `model · provider · ● status · mode` (juga `/header`), tidak
   mengulang kotak besar tiap giliran/resize. Mode simpel tetap bawaan.
+  Di pipa/non-TTY banner tampil sebagai baris polos terbaca (bukan
+  kotak lebar mengasumsikan terminal), dan model + provider berbagi
+  ruang judul sempit — provider tidak dibuang utuh. `/help` ringkas
+  per kategori; `/help <kategori>` detail seksi, `/help semua`
+  daftar penuh.
 - **Dashboard opsional** — TUI full-screen (monitoring | eksekusi / chat /
   input) lewat `--dashboard`; default tetap tampilan simpel linear.
 - **Input multi-baris** — tempel teks multi-baris apa adanya (bracketed
@@ -124,7 +133,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   dashboard; pipa/non-TTY tidak berubah. Di menu/wizard tempelan dibuang
   utuh (isinya tidak menjawab pilihan/field berikutnya), dan tempelan
   tanpa penanda akhir tidak menelan input selamanya: <kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>Esc</kbd> selalu
-  jadi jalan keluar, ada batas ukuran 1MB (kelebihan ditandai terpotong
+  jadi jalan keluar, ada batas ukuran 1 MB (kelebihan ditandai terpotong
   secara jujur) dan batas durasi.
 
 ### Agent & tool
@@ -165,14 +174,14 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   rentang yang sama tidak dibaca ulang, hasil tool sangat panjang dipotong
   tengahnya, `/compact` meringkas riwayat panjang (dengan backup).
 - **Lampiran `@file`** — token `@path` di prompt menyisipkan isi file
-  (maks 32KB per file, maks 10 lampiran dan total teks 128KB per
+  (maks 32 KB per file, maks 10 lampiran dan total teks 128 KB per
   prompt; kelebihan ditolak dengan catatan jujur) sebagai konteks.
   Nama berspasi pakai kutip (`@"nama file.txt"`), nama unicode boleh,
   tanda baca kalimat di ekor token tidak ikut jadi path. File rahasia
   (`.env`, kunci, kredensial) tidak dilampirkan — `.env.example`
   tetap bebas.
   **Gambar** `@layar.png` (jpg/png/webp/gif,
-  maks 5MB per gambar dan total 10MB per prompt, harus di dalam
+  maks 5 MB per gambar dan total 10 MB per prompt, harus di dalam
   project) dilampirkan untuk model vision
   sebagai `image_url`; kotak `You` menampilkan penanda
   `[gambar: nama · ukuran]`. Gambar hanya dikirim sekali — riwayat dan
@@ -194,7 +203,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   wajib — tanpa argumen hanya menampilkan cara pakai + daftar).
   Giliran yang mengubah >3 file atau >500 baris otomatis membuat checkpoint keadaan sebelum
   giliran (`checkpointAuto`, matikan dengan `KEYA_CHECKPOINT_AUTO=0`).
-  Retensi maks 20 checkpoint / 50MB.
+  Retensi maks 20 checkpoint / 50 MB.
 - **Tugas background** — `/bg <perintah>` (atau tool `bash` dengan
   `background:true`) menjalankan perintah lama di belakang; keya tetap
   bisa diajak ngobrol. `/jobs` daftar + status + durasi, `/job <id>`
@@ -209,7 +218,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   ketikan; yang masih jalan dihentikan saat keya keluar. Mode ask tetap
   minta izin, mode plan menolak.
 - Instruksi project dari `AGENTS.md` / `KEYA.md` masuk system prompt
-  secara bawaan (maks 64KB per file); bisa dimatikan di `/trust`,
+  secara bawaan (maks 64 KB per file); bisa dimatikan di `/trust`,
   dan di mode ketat baru dimuat sesudah diizinkan per hash.
 - **Search internet** — tool `web_search` + `web_fetch` tanpa API key:
   keya bisa mencari info terkini/dokumentasi dan mengambil isi halaman,
@@ -317,7 +326,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   headless `keya run`/dashboard tidak mengantre — error jaringan
   dilaporkan apa adanya. Matikan antre: `offlineQueue: false`
   atau `KEYA_OFFLINE_QUEUE=0`.
-- **Mode hemat kuota (budget token sesi)** — mati secara bawaan.
+- **Mode hemat kuota (budget tokens sesi)** — mati secara bawaan.
   Atur lewat config `tokenBudget`, env `KEYA_TOKEN_BUDGET`, atau
   `/budget <angka>` (tersimpan; `/budget` menampilkan sisa,
   `/budget off` mematikan). Sisa budget tampil di kotak selesai,
@@ -366,7 +375,9 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   yang belum start tidak ikut dihitung dan itu disebut di output). Bila `contextWindow` diisi di config provider (atau
   `contextWindows` per model), persen terhadap window + peringatan
   kisaran 40%/60% ikut tampil; tanpa itu persen tidak dikarang.
-- Sesi tersimpan otomatis, `/resume` memilih sesi lama dari picker.
+- Sesi tersimpan otomatis, `/resume` memilih sesi lama dari picker
+  berpaging (8 per halaman, `n`/`p` pindah halaman, nomor global
+  tetap bisa diketik langsung).
   `/sessions cari <kata>` (atau `/sessions <kata>`) menyaring sesi
   tersimpan dari isinya; `/sessions ekspor [md|json] [path]`
   mengekspor sesi aktif ke file project (markdown terbaca atau JSON
@@ -420,7 +431,7 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
   mode ketat baru aktif sesudah `/trust skills/<nama>` — sebelum itu
   tidak masuk indeks dan tidak menimpa skill global; statusnya tampil
   di `/skills`).
-  Maks 200 skill terindeks, `SKILL.md` maks 256KB; yang bermasalah
+  Maks 200 skill terindeks, `SKILL.md` maks 256 KB; yang bermasalah
   (terlalu besar, symlink menunjuk keluar folder skills) dilewati dan
   dilaporkan di daftar skill.
 - **Muat hemat tokens** — system prompt hanya memuat indeks ringkas
@@ -439,7 +450,7 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
 
   Repo git yang berisi banyak skill (di root atau subfolder satu level)
   akan menawarkan pilihan. Folder `.git`/`node_modules` tidak ikut
-  tersalin, total maks 5MB, nama duplikat ditolak kecuali `--force`.
+  tersalin, total maks 5 MB, nama duplikat ditolak kecuali `--force`.
   Sumber git hanya `https://…`, `ssh://…`, atau `git@host:path` —
   skema lain (`http://`, `git://`, `file://`, transport helper
   `ext::…`) dan awalan `-` ditolak sebelum git dipanggil; folder lokal
@@ -447,7 +458,7 @@ description: Pakai saat user minta commit dirapikan atau pesan commit ditulis ul
   dengan `web_fetch`): alamat privat/lokal dan hostname yang
   resolve ke alamat privat ditolak sebelum git dipanggil.
   `SKILL.md` berupa symlink ditolak tanpa membaca targetnya.
-  Clone dibatasi **selama unduhan**: maks 50MB dan
+  Clone dibatasi **selama unduhan**: maks 50 MB dan
   120 detik — melewati batas, proses git dibunuh dan folder
   sementara dibersihkan, tidak ada skill setengah terpasang.
 - **Disuruh pasang sendiri** — di dalam sesi kamu juga bisa menyuruh keya
@@ -549,7 +560,7 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
 - **Lokasi** — project `.keya/rules/<nama>.md`, global
   `~/.keya/rules/<nama>.md`; project menang bila nama sama dan bawaan
   langsung aktif — yang dimatikan/belum dipercaya (mode ketat) tidak
-  menimpa rule global bernama sama, maks 64KB per file. Daftar +
+  menimpa rule global bernama sama, maks 64 KB per file. Daftar +
   status: `/rules`.
 - Isi rule adalah konteks/instruksi kerja, bukan izin tool — gate
   `ask`/`plan`/`yolo` tetap berlaku apa adanya.
@@ -675,7 +686,7 @@ Saat aktif, tiap tugas dinilai dari prompt-nya:
   ringkas (`swarm lane <nama>: mulai/selesai/gagal`); prompt izin
   lane diserialisasi satu per satu dengan label `[lane <nama>]`;
   gate/mode sama dengan induk; **Ctrl+C membatalkan semua lane**;
-  **budget token sesi berlaku gabungan** semua lane; lane yang
+  **budget tokens sesi berlaku gabungan** semua lane; lane yang
   gagal dilaporkan apa adanya dan tidak membunuh lane lain.
 - **Tugas kecil** — dikerjakan langsung tanpa subagent supaya tidak
   boros token, dan itu dinyatakan di awal giliran.

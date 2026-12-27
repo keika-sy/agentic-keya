@@ -109,10 +109,11 @@ test('renderer: store sesi — commit akhir giliran, multi-file, file sama digab
   assert.strictEqual(store2.lastDiffs[0].lines.length, 30);
 });
 
-test('briefArgs bash: awalan cd dibuang, mulai dari program bermakna', () => {
-  assert.ok(briefArgs('bash', { command: 'cd ~ && python3 viewsource.py example.com' }).startsWith('python3 viewsource.py'));
-  assert.ok(briefArgs('bash', { command: 'cd . && ls fetch-output.txt 2>/dev/null && head -5 fetch-output.txt' }).startsWith('ls fetch-output.txt'));
-  assert.ok(briefArgs('bash', { command: 'cd "/folder saya" && cd sub; make test' }).startsWith('make test'));
+test('briefArgs bash: awalan cd ditandai, tidak dibuang diam-diam (temuan 36)', () => {
+  assert.ok(briefArgs('bash', { command: 'cd ~ && python3 viewsource.py example.com' }).startsWith('(di ~) python3 viewsource.py'));
+  const cdBrief = briefArgs('bash', { command: 'cd . && ls fetch-output.txt 2>/dev/null && head -5 fetch-output.txt' });
+  assert.ok(cdBrief.startsWith('(di .) ls') && cdBrief.includes('fetch-output.txt'), cdBrief);
+  assert.ok(briefArgs('bash', { command: 'cd "/folder saya" && cd sub; make test' }).includes('(di sub) make test'));
 });
 
 test('formatTree width: label + anak dipotong elipsis, mark/durasi/exit utuh', () => {
@@ -151,7 +152,7 @@ test('renderer kotak lebar 40/60/80/120: bash panjang + anak hash tidak tembus b
       }
     }
     assert.ok(lines.some(l => /✓ \d+,\d dtk\s+│$/.test(l)), out.text());
-    if (cols >= 60) assert.ok(out.text().includes('ls fetch'), 'mulai dari program, bukan cd: ' + out.text());
+    if (cols >= 60) assert.ok(out.text().includes('(di ~) ls'), 'folder cd ditandai jujur, program terbaca: ' + out.text());
   }
 });
 

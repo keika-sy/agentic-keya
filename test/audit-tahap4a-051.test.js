@@ -427,7 +427,7 @@ test('19: body MCP dicap saat membaca; timeout body bukan Ctrl+C', async () => {
     version: '0.51.0',
     fetchImpl: async () => mcpResponse({ reader: bigReader }),
   });
-  await assert.rejects(connBig.request('tools/list', {}), /lebih dari 4MB/);
+  await assert.rejects(connBig.request('tools/list', {}), /lebih dari 4,0 MB/);
   assert.strictEqual(bigReader.cancelled, true, 'reader dibatalkan saat cap kena');
   // Timeout saat body menggantung: McpTimeoutError, bukan AbortError.
   const hangingFetch = async (url, opts) => mcpResponse({

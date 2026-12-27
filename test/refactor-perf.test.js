@@ -175,7 +175,7 @@ test('rendah: glob/briefArgs/tema satu sumber, --version ringan', () => {
   const agent = require('../lib/agent');
   const tui = require('../lib/tui');
   const brief = require('../lib/brief');
-  assert.strictEqual(agent.briefArgs('bash', { command: 'cd x && ls -la' }), 'ls -la');
+  assert.strictEqual(agent.briefArgs('bash', { command: 'cd x && ls -la' }), '(di x) ls -la');
   assert.strictEqual(tui.briefArgs('write_file', { path: 'a.js', content: 'xyz' }), 'a.js (3 karakter)');
   assert.strictEqual(brief.briefArgs('list_dir', {}), '.');
   const ui = require('../lib/ui');

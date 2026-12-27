@@ -307,7 +307,7 @@ test('tree live: 17 bash tampil individual satu-satu, detail utuh di expand lang
   const { briefArgs } = require('../lib/brief');
   assert.strictEqual(
     briefArgs('bash', { command: "bash -c 'echo === audit ===; ls -la src'" }),
-    'ls -la src');
+    '(bash -c) echo === audit ===; ls -la src');
   const chunks = [];
   const out = { isTTY: true, columns: 50, write: (t) => chunks.push(String(t)) };
   const store = { lastDiffs: [] };

@@ -43,12 +43,12 @@ test('replay resume: 12 tool-call jadi satu ringkasan, nol JSON mentah', async (
   assert.ok(!text.includes('{"command"'), text);
   assert.ok(!text.includes('hasil mentah'), text);
   assert.ok(!text.includes('total 0,0 dtk'), 'durasi lama tidak dikarang: ' + text);
-  // Detail utuh: 12 langkah, label terkupas bash -c/echo, tanpa JSON.
+  // Detail utuh: 12 langkah, label jujur (bash -c ditandai, echo tidak dibuang), tanpa JSON.
   assert.strictEqual(detailLines.length, 12);
   for (let i = 1; i <= 12; i++) {
     assert.ok(detailLines[i - 1].includes(`grep -nE "pola${i}" berkas.py`), detailLines[i - 1]);
     assert.ok(!detailLines[i - 1].includes('{"command"'), detailLines[i - 1]);
-    assert.ok(!detailLines[i - 1].includes('echo ==='), detailLines[i - 1]);
+    assert.ok(detailLines[i - 1].includes('echo ==='), detailLines[i - 1]);
   }
   // /expand langkah membuka detail yang sama (ctx.lastTree dari replay).
   const { processSlash } = require('../lib/cli-slash');

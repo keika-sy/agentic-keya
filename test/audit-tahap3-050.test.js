@@ -71,7 +71,7 @@ test('audit3-9: provider/skill list, doctor, error models terbungkus 40/50 kolom
     // Doctor tanpa provider: tidak ada fetch jaringan, baris tetap panjang.
     const doctor = runCli(empty, ['doctor'], { columns: w, cwd: proj });
     assertWidth(doctor.out, w, 'doctor');
-    assert.match(ui.strip(doctor.out), /provider belum terkonfigurasi/);
+    assert.match(ui.strip(doctor.out), /provider belum\s+terkonfigurasi/);
 
     const models = runCli(empty, ['models'], { columns: w });
     assert.strictEqual(models.status, 1, models.out);
@@ -97,11 +97,11 @@ test('audit3-9: REPL pipa COLUMNS=40 — banner + output slash + error tidak mel
   assert.ok(!r.out.includes('\x1b['), 'NO_COLOR/TERM=dumb tanpa ANSI');
 });
 
-test('audit3-9: wrapBlock sanitasi escape tak tepercaya, SGR sendiri utuh, JSON config tidak dibungkus', () => {
+test('audit3-9: wrapBlock sanitasi escape tak tepercaya (pipa tanpa ANSI), JSON config tidak dibungkus', () => {
   const evil = '✗ error \x1b[31mmerah\x1b[0m \x1b]8;;https://jahat.invalid\x07tautan' +
     '\x1b]8;;\x07 \x1b[2Jbersih kata kata kata kata';
   const out = ui.wrapBlock(evil, 40);
-  assert.ok(out.includes('\x1b[31m'), 'SGR warna sendiri dipertahankan');
+  assert.ok(!out.includes('\x1b['), 'pipa/non-TTY: SGR tak tepercaya ikut dibuang, tanpa ANSI bocor (temuan 35)');
   assert.ok(!out.includes('jahat.invalid'), 'payload OSC dibuang');
   assert.ok(!out.includes('\x1b[2J'), 'CSI non-SGR dibuang');
   assertWidth(out, 40, 'wrapBlock');

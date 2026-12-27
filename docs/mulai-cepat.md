@@ -94,14 +94,14 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `keya provider` | Menu interaktif provider (non-TTY: daftar + bantuan) |
 | `keya provider list` | Daftar provider (nama, model, yang aktif) |
 | `keya provider add` | Wizard tambah provider (`--name --base-url --api-key --model` untuk non-interaktif) |
-| `keya provider use [nama]` | Jadikan provider aktif (tanpa nama: pilih pakai panah) |
+| `keya provider use [nama]` | Jadikan provider aktif (tanpa nama: pilih pakai panah di terminal; di pipa/non-interaktif nama wajib disebut) |
 | `keya provider rename <lama> <baru>` | Ganti nama provider |
-| `keya provider remove [nama]` | Hapus provider (`--force` untuk yang aktif) |
+| `keya provider remove [nama] [--force]` | Hapus provider (terminal: konfirmasi, tanpa nama pilih pakai panah; pipa/non-interaktif: nama + `--force` wajib untuk provider mana pun, bukan hanya yang aktif) |
 | `keya skill` | Tanpa subcommand: daftar skill + bantuan subcommand |
 | `keya skill list` | Daftar skill terpasang (global + project) |
 | `keya skill show <nama>` | Tampilkan isi skill |
-| `keya skill add <folder\|url-git> [--force]` | Pasang skill ke `~/.keya/skills` |
-| `keya skill remove <nama> [--force]` | Hapus skill global |
+| `keya skill add <folder\|url-git> [--force]` | Pasang skill ke `~/.keya/skills` (`--force` menimpa skill yang sudah terpasang) |
+| `keya skill remove <nama> [--force]` | Hapus skill global (terminal: konfirmasi; pipa/non-interaktif: `--force` wajib) |
 | `keya models` | Daftar model dari provider aktif |
 | `keya doctor` | Cek kesehatan config/provider/skills/agent/hook/MCP/Node/git/folder project (tidak mengubah file; menghubungi provider) |
 | `keya config` | Tampilkan semua provider (API key ter-mask) |
@@ -120,7 +120,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 
 | Perintah | Fungsi |
 |---|---|
-| `/help` | Bantuan |
+| `/help [kategori\|semua\|/perintah]` | Bantuan ringkas per kategori; `/help <kategori>` detail seksi, `/help semua` daftar penuh, `/help /model` detail satu perintah |
 | `/provider [nama]` | Pilih/ganti provider aktif (menu panah; pipa: picker bernomor) — tersimpan di config |
 | `/model [nama]` | Pilih model semua provider berkelompok (filter nama model/provider); nama di provider lain memindah sekalian, ambigu ditolak, bentuk `<provider>/<model>` diterima bila tidak bentrok — tersimpan di config |
 | `/models` | Alias `/model`: picker model lintas provider (pipa: daftar bernomor berkelompok; refresh per provider di dalam picker) |
@@ -140,7 +140,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/checkpoint hapus <nomor\|id>` | Hapus checkpoint (argumen wajib) |
 | `/rollback [id]` | Balikkan file ke checkpoint (default terakhir) |
 | `/cost` | Rincian tokens sesi per model+provider (subagent berlabel `subagent:<nama>`) |
-| `/budget [angka\|off]` | Budget token sesi mode hemat kuota (mati bila belum diatur; peringatan 80% + kompresi agresif, habis ditanya/berhenti) |
+| `/budget [angka\|off]` | Budget tokens sesi mode hemat kuota (mati bila belum diatur; peringatan 80% + kompresi agresif, habis ditanya/berhenti) |
 | `/fallback [nama1,nama2\|off]` | Urutan provider cadangan failover otomatis (provider aktif config tidak berubah) |
 | `/queue [batal <nomor\|id\|semua>\|kirim]` | Antre prompt offline: daftar, batalkan, coba kirim sekarang |
 | `/lanjut` | Lanjutkan giliran terputus tanpa mengulang tool yang hasilnya tercatat |
@@ -202,7 +202,7 @@ Semua state lokal ada di `~/.keya/`:
 | `~/.keya/sessions/` | Sesi tersimpan (satu file per sesi, plus sidecar `<file>.cost` rincian tokens) |
 | `~/.keya/backups/` | Backup config dari menu provider |
 | `~/.keya/undo/` | Stack undo write/edit per folder project |
-| `~/.keya/checkpoints/` | Snapshot checkpoint (maks 20 / 50MB) |
+| `~/.keya/checkpoints/` | Snapshot checkpoint (maks 20 / 50 MB) |
 | `~/.keya/history` | Riwayat input REPL (maks 500 baris) |
 | `~/.keya/skills/` | Skill global (satu folder per skill, berisi `SKILL.md`) |
 | `.keya/skills/` | Skill khusus project (menang atas global bila nama sama; bawaan aktif, kelola di `/trust`) |
@@ -267,7 +267,7 @@ Kunci tingkat atas yang dikenal versi ini (semua opsional selain
 | `envAllow` | Nama env tambahan yang boleh diteruskan ke proses anak walau berpola rahasia: array nama atau string pisah koma; digabung dengan `KEYA_ENV_ALLOW` |
 | `updateCheck` | Boolean pemberitahuan versi baru di REPL (bawaan nyala, cek npm maks sekali sehari; `false` mematikan; env `KEYA_UPDATE_CHECK` menang) |
 | `fallbackProviders` | Urutan nama provider cadangan failover otomatis sesudah retry transien habis (array nama atau string pisah koma; atur `/fallback nama1,nama2`; env `KEYA_FALLBACK_PROVIDERS` menang; provider aktif tidak ditimpa) |
-| `tokenBudget` | Budget token sesi mode hemat kuota (angka; tidak diatur = mati; atur `/budget <angka>`; env `KEYA_TOKEN_BUDGET` menang, `0` = mati) |
+| `tokenBudget` | Budget tokens sesi mode hemat kuota (angka; tidak diatur = mati; atur `/budget <angka>`; env `KEYA_TOKEN_BUDGET` menang, `0` = mati) |
 | `offlineQueue` | Boolean antre prompt saat jaringan putus di REPL (bawaan nyala; `false` mematikan; env `KEYA_OFFLINE_QUEUE` menang) |
 | `providerProbe` | Boolean probe hemat status provider: satu `GET /models` saat startup/ganti provider untuk titik status header (bawaan nyala; `false` = titik dari request nyata saja; env `KEYA_PROVIDER_PROBE` menang) |
 | `memoryLite` | Memory-lite `{summary, compactAdvisor}` (summary opt-in mati bawaan; atur `/summary`, `/compact-advisor`) |
@@ -306,7 +306,7 @@ dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_NO_BAR=1` | Matikan status bar/line |
 | `KEYA_BAR=sticky\|line` | Paksa mode status (default: line di Termux, sticky di terminal lain) |
 | `KEYA_DIFF=side\|stack` | Paksa diff izin berdampingan / bertumpuk |
-| `KEYA_MARKDOWN=0\|1` | `0` = matikan render markdown (pipa selalu markdown mentah) |
+| `KEYA_MARKDOWN=0\|1` | `0` = matikan render markdown (pipa selalu markdown mentah untuk skrip/file; render hanya di terminal interaktif) |
 | `KEYA_SYNTAX=0\|1` | `0` = matikan syntax highlighting (kode tampil polos) |
 | `KEYA_TREE_DIFF=0\|1` | `0` = matikan mini-diff isi baris berubah di tree (hitungan saja) |
 | `KEYA_MAX_STEPS` | Batas langkah tool per giliran (berhenti = laporan efek tool terakhir + 1 langkah penutup tanpa tool) |
@@ -325,7 +325,7 @@ dengan pesan jelas dan tidak pernah ditimpa diam-diam.
 | `KEYA_ENV_ALLOW` | Nama env tambahan yang boleh diteruskan ke proses anak (bash/job/hook/goal), pisah koma — lihat catatan env rahasia di bawah |
 | `KEYA_UPDATE_CHECK=0\|1` | `0` = matikan pemberitahuan versi baru di REPL |
 | `KEYA_FALLBACK_PROVIDERS` | Urutan provider cadangan failover pisah koma (kosong = tanpa cadangan; menang atas config `fallbackProviders`) |
-| `KEYA_TOKEN_BUDGET` | Budget token sesi (`0` = mati; menang atas config `tokenBudget`) |
+| `KEYA_TOKEN_BUDGET` | Budget tokens sesi (`0` = mati; menang atas config `tokenBudget`) |
 | `KEYA_OFFLINE_QUEUE=0\|1` | `0` = matikan antre prompt offline REPL |
 | `KEYA_OFFLINE_PROBE_MS` | Jeda awal probe koneksi antre offline (bawaan 5000 ms, backoff berlipat maks 60 detik) |
 | `KEYA_PROVIDER_PROBE=0\|1` | `0` = matikan probe hemat status provider saat startup/ganti provider |

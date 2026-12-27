@@ -136,8 +136,8 @@ fs.renameSync = (a, b) => {
 };
 `);
   const out = runPipe(home, proj, '/model satu/grup/model-03\n/models\nq\n/exit\n', {}, ['-r', preload]);
-  assert.match(out, /model: grup\/model-03 · provider: satu \(⚠ tidak tersimpan ke config \(izin ditolak uji\) — berlaku sesi ini saja\)/);
-  assert.match(out, /grup\/model-03 • aktif/, 'sesi tetap memakai model baru walau gagal simpan');
+  assert.match(out, /model: grup\/model-03 · provider: satu \(⚠ tidak tersimpan ke config \(izin ditolak uji \(kode EACCES\)\) — berlaku sesi ini saja\)/);
+  assert.match(out, /• aktif grup\/model-03/, 'sesi tetap memakai model baru walau gagal simpan');
   const cfg = readConfig(home);
   assert.strictEqual(cfg.providers.satu.model, 'grup/model-00', 'config lama tidak rusak/setengah tertulis');
   assert.strictEqual(cfg.providers.satu.apiKey, 'kunci-uji-rahasia');

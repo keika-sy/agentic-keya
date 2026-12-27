@@ -2,6 +2,43 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.53.0** — perbaikan audit tahap 4c (temuan SEDANG 30–36,
+  konsistensi/tampilan). (30) `--force` pipa terdokumentasi di
+  `--help`/docs dengan cakupan benar (provider mana pun + skill
+  add/remove, bukan hanya provider aktif); `provider use/remove`
+  tanpa nama di pipa memberi satu pesan jujur (belum ada provider /
+  nama wajib + pilihan), bukan pesan nama-kosong bertumpuk.
+  (31) Error mentah Inggris dibungkus manusiawi lewat satu helper:
+  JSON rusak, koneksi ditolak, port tidak valid, DNS/timeout/reset,
+  izin/ruang disk, URL/regex tidak valid — kode teknis hanya
+  keterangan ringkas dalam kurung. (32) Satu kebijakan format
+  angka: satuan jumlah `tokens`, ukuran `256,0 KB`/`5,0 MB`,
+  durasi terukur `65,0 dtk`/`1 mnt 5 dtk` (batas kalimat penuh
+  `60 menit`), confidence `0,3` — di semua permukaan.
+  (33) `README.npm.md` disinkronkan fitur saat ini (plan jujur,
+  konteks model tanpa persona bawaan, eksekusi tool live,
+  `/review --thermos`, `/advisor`, `/swarm`, memory-lite, tempel
+  aman, `/help` per kategori, picker sesi berpaging) dan README
+  mencatat jujur paket npm masih tertinggal di 0.30.0 — publish
+  npm/Release sengaja belum dilakukan, menunggu perintah eksplisit.
+  (34) Contoh nama model/provider pribadi di komentar kode diganti
+  generik; guard scan diperkuat menangkap pola ID model berprefix
+  dan keluarga model/provider sekelas. (35) Pipa/`NO_COLOR`/
+  `TERM=dumb` bersih ANSI (termasuk teks tak tepercaya dan catatan
+  agent); banner pipa baris polos terbaca, bukan kotak lebar;
+  markdown pipa tetap mentah sebagai pilihan desain skrip/file,
+  kini dicatat jujur di help/docs. (36) Lebar HP 40–50 kolom:
+  deskripsi/path commands/agents/trust dipotong elipsis/clip
+  tengah, `/help` ringkas per kategori (`/help <kategori>`,
+  `/help semua`, `/help /perintah` — isi tidak hilang), picker
+  sesi berpaging 8/halaman (`n`/`p`, nomor global tetap), banner
+  model+provider berbagi ruang (provider tidak dibuang utuh),
+  penanda `• aktif` sejajar, wrap tanpa yatim/pemisah `·`
+  menggantung, tree clip tengah nama file, brief bash jujur
+  (`(di folder)`, `(bash -c)`, segmen tidak dibuang diam-diam).
+  Eksekusi tool tetap tampil live; persona tetap dicabut dari
+  konteks model.
+
 - **v0.52.0** — perbaikan audit tahap 4b (temuan SEDANG 21–29,
   keamanan). (21) `SKILL.md` symlink ditolak di jalur pasang/intip/
   kandidat tanpa membaca targetnya — symlink ke `.env` tidak lagi

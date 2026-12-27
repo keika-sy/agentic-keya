@@ -225,9 +225,9 @@ test('tahap2-6+7: konteks penuh berulang -> compact boleh ulang maks 2x, notifik
     assert.strictEqual(seen.compact, 2, 'compact diulang sesudah masih penuh (dulu sekali lalu menyerah)');
     assert.strictEqual(seen.chat, 3);
     assert.strictEqual(seen.maxTokens, 2048, 'ringkasan dibatasi max_tokens');
-    assert.ok(r.notes.some(n => /auto-compact: konteks ~[\d.]+ token .*meringkas/.test(n)),
+    assert.ok(r.notes.some(n => /auto-compact: konteks ~[\d.]+ tokens .*meringkas/.test(n)),
       'pemberitahuan mulai: ' + r.notes.join(' | '));
-    assert.ok(r.notes.some(n => /konteks dipadatkan ~[\d.]+ → ~[\d.]+ token/.test(n)),
+    assert.ok(r.notes.some(n => /konteks dipadatkan ~[\d.]+ → ~[\d.]+ tokens/.test(n)),
       'pemberitahuan hasil token: ' + r.notes.join(' | '));
     const compactRow = Object.values(stats.byKey).find(row => row.label === 'compact');
     assert.ok(compactRow && compactRow.total === 2100, 'biaya compact tercatat di /cost: ' + JSON.stringify(stats.byKey));
@@ -264,7 +264,7 @@ test('tahap2-7: estimasi lengkap (skema tool+tool_calls+gambar) + reservasi in-f
   const guardStats = cost.newCostStats();
   cost.reserveTokens(guardStats, 10000);
   const guard = resilience.createBudgetGuard({ stats: guardStats, tokenBudget: 10000, note: () => {} });
-  return assert.rejects(guard.check(), /Budget token sesi habis/);
+  return assert.rejects(guard.check(), /Budget tokens sesi habis/);
 });
 
 test('tahap2-7: retry tercatat di /cost sebagai baris perkiraan terpisah', async () => {

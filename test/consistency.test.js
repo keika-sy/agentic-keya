@@ -56,6 +56,14 @@ const FORBIDDEN = [
   new RegExp('\\b' + 'ban' + 'sos' + '\\b', 'i'),
   new RegExp('cur' + 'sor' + '(?:\\.(?:ai|com)\\b| (?:cli|editor|agent)\\b)', 'i'),
   new RegExp('kei' + 'kanasy' + 'gor', 'i'),
+  // Nama model/provider pribadi berbentuk id berprefix (v0.53.0
+  // temuan 34): pola generik prefix/nama-vX.Y…free — contoh model
+  // pribadi di komentar kode tertangkap tanpa menulis namanya di sini.
+  /\b[a-z]{2,}\/[a-z][a-z0-9]*-v\d+(?:\.\d+)+[a-z0-9-]*free\b/i,
+  new RegExp('\\b' + 'deep' + 'seek' + '\\b', 'i'),
+  new RegExp('\\b' + 'qw' + 'en' + '\\b', 'i'),
+  new RegExp('\\b' + 'lla' + 'ma' + '\\b', 'i'),
+  new RegExp('\\b' + 'mist' + 'ral' + '\\b', 'i'),
   new RegExp('open' + 'ai' + '(?!-(?:compatible|style)| format)', 'i'),
   // Nama pribadi pemilik: pola, bukan mentah; slug repo pemilik
   // (diikuti -) bukan nama pribadi yang bocor ke isi.
@@ -224,7 +232,7 @@ fs.renameSync = (a, b) => {
 };
 `);
   const gagal = runPipe(home, proj, input, {}, ['-r', preload]);
-  assert.strictEqual((gagal.match(/⚠ tidak tersimpan ke config \(izin ditolak uji\) — berlaku sesi ini saja/g) || []).length, 5, gagal);
+  assert.strictEqual((gagal.match(/⚠ tidak tersimpan ke config \(izin ditolak uji \(kode EACCES\)\) — berlaku sesi ini saja/g) || []).length, 5, gagal);
   assert.ok(!/— tersimpan di config/.test(gagal), 'tidak mengklaim tersimpan saat gagal: ' + gagal);
 });
 

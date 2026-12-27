@@ -112,8 +112,8 @@ test('pipa: /models ringkas bernomor + nomor memilih, /model asing ditolak + sar
   });
   const out = stripAnsi(r.stdout + r.stderr);
   assert.match(out, /Pilih model \(132 model · 2 provider\)/);
-  assert.match(out, /satu • aktif/);
-  assert.match(out, /1\. grup\/model-00 • aktif/);
+  assert.match(out, /• aktif satu/);
+  assert.match(out, /1\. • aktif grup\/model-00/);
   assert.match(out, /114 pilihan lain tidak ditampilkan/);
   assert.ok(!out.includes('grup/model-65'), 'daftar pipa tidak memenuhi layar:\n' + out);
   assert.match(out, /model: grup\/model-01 · provider: satu/, 'ketik nomor 2 memilih, bukan chat');
@@ -273,8 +273,8 @@ test('pipa lintas provider: nomor model provider lain memindah, refresh gagal te
   });
   const out = stripAnsi(r.stdout + r.stderr);
   assert.match(out, /Pilih model \(3 model · 2 provider\)/);
-  assert.match(out, /dua\n\s+4\. model-b1/);
-  assert.match(out, /5\. ↻ Ambil daftar model dari provider \(belum ada daftar tersimpan\)/);
+  assert.match(out, /dua\n\s+4\.\s+model-b1/);
+  assert.match(out, /5\.\s+↻ Ambil daftar model dari provider \(belum ada daftar tersimpan\)/);
   assert.match(out, /Gagal ambil model dua:.*pilihan lain tetap bisa dipakai/s);
   assert.match(out, /model: model-b1 · provider: dua \(tersimpan di config\)/);
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));

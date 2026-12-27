@@ -18,8 +18,7 @@
 
 </div>
 
-Coding agent untuk terminal yang kubuat karena ingin agent yang betah
-dipakai dari HP. Di Termux layarnya sempit, keyboard-nya buka-tutup,
+Coding agent untuk terminal yang kubuat karena ingin agent yang betah dipakai dari HP. Di Termux layarnya sempit, keyboard-nya buka-tutup,
 terminalnya suka resize. Agent yang mengasumsikan monitor lebar cepat
 terasa menyiksa di situ.
 
@@ -56,10 +55,9 @@ menentukan.
 
 ## 📦 Instalasi
 
-Syaratnya satu: **Node.js ≥ 13** (`node --version`). Di Termux pasang
-dulu dengan `pkg install -y nodejs`. Ada dua cara, pilih salah satu.
+Syaratnya satu: **Node.js ≥ 13** (`node --version`). Di Termux pasang dulu dengan `pkg install -y nodejs`. Ada dua cara, pilih salah satu.
 
-### Cara 1 — npm (disarankan)
+### Cara 1 — npm
 
 ```sh
 npm install -g agentic-keya
@@ -71,6 +69,8 @@ Update-nya:
 ```sh
 npm update -g agentic-keya
 ```
+
+Catatan jujur: paket npm masih tertinggal di 0.30.0; fitur README ini adalah keadaan repo/git yang jauh lebih baru — untuk versi terbaru pakai Cara 2 (git clone) sampai publish npm berikutnya.
 
 ### Cara 2 — git clone
 
@@ -213,8 +213,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.52.0, suite test 669 hijau. Keya dipakai harian di Termux dan
-Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
+Versi 0.53.0, suite test 682 hijau. Keya dipakai harian di Termux dan Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
 diff, dicatat di [docs/roadmap.md](docs/roadmap.md).

@@ -41,8 +41,15 @@ tersembunyi), lalu model. Sesudah itu beri tugas dalam bahasa
 sehari-hari.
 
 Mode izinnya tiga: `ask` minta izin tiap aksi yang mengubah sesuatu
-(bawaan), `plan` hanya membaca dan merencanakan, `yolo` tanpa gate.
-Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya penuh.
+(bawaan), `plan` tidak mengubah project (tulis/edit/bash/`todo`
+ditolak; web + baca file rahasia tetap minta izin), `yolo` tanpa
+gate. Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya
+penuh.
+
+Konteks yang dikirim ke model hanya instruksi fungsional netral
+tanpa persona bawaan, jadi prompt bawaan provider/model kamu tidak
+bentrok dengan persona dari keya. Eksekusi tool tampil live di tree
+eksekusi saat berjalan, bukan sesudah giliran selesai.
 
 ## Fitur inti
 
@@ -53,7 +60,20 @@ Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya penuh.
 - `/models` menampilkan model semua provider berkelompok; memilih
   model provider lain memindah provider sekalian, tersimpan di config.
 - Checkpoint + `/rollback`, `/rewind`, `/branch`, `/undo`, `/goal`,
-  `/review`.
+  `/review` (termasuk `--thermos`: dua rubrik paralel + sintesis),
+  dan `/advisor` (konsultasi read-only ke provider/model kedua
+  sebelum keputusan besar).
+- Mode swarm (`/swarm`): tugas besar dibagi koordinator ke lane
+  subagent paralel dengan kontrak handoff terverifikasi; tugas
+  kecil dikerjakan langsung. Memory-lite opt-in: `/summary`,
+  `/learn`, `/compact-advisor`.
+- Input multi-baris dan tempelan apa adanya (bracketed paste +
+  tempelan per-baris): Enter di tengah tempelan tidak mengirim
+  setengah pesan, dan tempelan tidak memilih/menjawab sendiri di
+  picker atau prompt izin.
+- `/help` ringkas per kategori (`/help <kategori>` detail seksi,
+  `/help semua` daftar penuh) dan picker sesi `/resume` berpaging
+  (`n`/`p`), muat di layar HP 40-50 kolom.
 - Bisa diperluas: skills, custom commands, rules, subagent, hooks,
   server MCP (stdio + streamable HTTP).
 - `multi_edit` atomik, tool `todo` persisten per project antar
@@ -63,7 +83,7 @@ Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya penuh.
   diagnostik sintaks sesudah edit,
   headless `keya run --json` + prompt stdin, cari/ekspor sesi.
 - Failover provider cadangan (`/fallback`), antre prompt offline
-  (`/queue` + `/lanjut`), budget token sesi (`/budget`).
+  (`/queue` + `/lanjut`), budget tokens sesi (`/budget`).
 - `/cost` per model+provider, `/context`, dan `/doctor` cek kesehatan
   config/provider/skills/agent/hook/MCP/Node/git/folder project
   (tidak mengubah file; menghubungi provider).
