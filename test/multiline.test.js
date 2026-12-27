@@ -143,10 +143,15 @@ test('ketikan manusia: Enter tetap kirim (ditahan 100 ms saja)', async () => {
   assert.strictEqual(tr.feed('\r'), '', 'Enter ditahan sebentar');
   await new Promise(r => setTimeout(r, 180));
   assert.deepStrictEqual(flushed, ['\r'], 'sunyi = Enter diteruskan');
-  // Jawaban izin pendek tidak ditahan sama sekali.
-  const tr2 = new InputTransformer({ onFlush: () => {} });
+  // Jawaban izin pendek ditahan sebentar (v0.51.0 temuan 14:
+  // tempelan per-baris "y\r" tidak boleh menjawab sebelum baris
+  // lanjutan membuktikan tempelan), lalu terkirim utuh saat sunyi.
+  const flushed2 = [];
+  const tr2 = new InputTransformer({ onFlush: (x) => flushed2.push(x) });
   tr2.multiline = false;
-  assert.strictEqual(tr2.feed('y\r'), 'y\r');
+  assert.strictEqual(tr2.feed('y\r'), 'y');
+  await new Promise(r => setTimeout(r, 220));
+  assert.deepStrictEqual(flushed2, ['\r']);
 });
 
 test('paste saat prompt izin: satu baris, tidak menjawab berkali-kali', () => {

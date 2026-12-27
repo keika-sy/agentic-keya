@@ -2,6 +2,43 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.51.0** — perbaikan audit tahap 4a (temuan SEDANG 13–20).
+  (13) Parser SSE tidak lagi rapuh: `content` array part dibaca
+  teksnya (bukan `[object Object]`), `tool_calls` bukan array
+  diabaikan jujur, nama tool kumulatif (`ba`→`bash`) tidak jadi
+  `babash`, event `data:` multi-baris digabung per event, dan
+  `finish_reason: length` dicatat jujur ke pengguna + riwayat
+  (jawaban terpotong tidak lagi tampil seolah utuh). (14) Tempelan
+  per-baris tanpa penanda tidak lagi memilih/menjawab sendiri:
+  Enter yang menempel karakter di picker/filter/choice dan jawaban
+  izin ditahan sebentar — baris lanjutan membuktikan tempelan
+  (Enter jadi pemisah/dibuang), sunyi berarti Enter manusia dan
+  diteruskan apa adanya; char aksi choice (`1\r`) ikut ditahan.
+  (15) Heuristik burst tidak lagi menelan Enter manusia sesudah
+  chunk IME/burst (Enter mandiri ditahan lalu terkirim), kontrol
+  dan ANSI di tempelan mentah dibuang (Ctrl+C/Ctrl+U tempelan
+  tidak lolos; tombol manusia sebagai chunk sendiri tetap jalan),
+  dan cap 1MB ditegakkan juga untuk tempelan mentah lintas chunk
+  dengan penanda terpotong jujur. (16) Bracketed paste dashboard
+  dibatasi cap + timeout dan Ctrl+C/Esc di dalamnya tetap
+  membatalkan — tanpa penanda akhir TUI tidak lagi terkunci
+  menelan input. (17) Eksekusi live untuk tool paralel dan lane
+  swarm: tiap tool/lane mengumumkan mulai saat itu juga (bukan
+  sesudah batch, layar tidak lagi tertahan fase provider) dan
+  cabang hasil membawa durasi nyata eksekusinya. (18) Prompt
+  interaktif lane swarm terserialisasi satu antrean: izin,
+  `ask_user`, dan prompt batas token pertama tidak lagi berebut
+  stdin bersamaan. (19) MCP HTTP tidak macet permanen: sesi 404
+  dibuang dan di-re-init sekali lalu request diulang, respons
+  ber-id tidak cocok ditolak jujur, body dibaca berbatas 4MB saat
+  mengalir, dan timeout body dibedakan dari Ctrl+C pengguna.
+  (20) Compact: timeout 60 detik per kandidat provider (bukan
+  satu timer untuk semua), pesan timeout menyebut batas waktu —
+  bukan menyamar dibatalkan pengguna — dan kandidat cadangan
+  dicoba; cap transkrip total 60KB dari v0.49.0 terverifikasi.
+  Eksekusi tool tetap terlihat live, konteks model tetap tanpa
+  persona, pipa/`NO_COLOR`/`TERM=dumb` tetap tanpa ANSI.
+
 - **v0.50.0** — perbaikan audit tahap 3 (temuan 9–12, tampilan
   lebar HP 40–50 kolom). (9) Semua output CLI di luar REPL
   (`provider list`, `doctor`, error `models`, `skill list`,
