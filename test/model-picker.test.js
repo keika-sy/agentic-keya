@@ -57,7 +57,7 @@ test('filterSelect 66 item: jendela 12, posisi, aktif ditandai, angka = filter',
   await new Promise(r => setTimeout(r, 10));
   let txt = output.text();
   assert.ok(txt.includes('posisi 1/66'), txt);
-  assert.ok(txt.includes('grup/model-00 • aktif'), txt);
+  assert.ok(txt.includes('• aktif grup/model-00'), txt); // v0.50.0: penanda kolom kiri
   assert.ok(txt.includes('aktif'), txt);
   assert.ok(txt.includes('grup/model-11'), txt);
   assert.ok(!txt.includes('grup/model-12'), 'jendela awal maks 12 item: ' + txt);
@@ -214,7 +214,7 @@ print('REQUESTS_JSON=' + json.dumps(requests))
   const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
   assert.ok(flat.includes('Pilih model'), out);
   assert.ok(flat.includes('posisi 1/134'), out);
-  assert.ok(flat.includes('grup/model-00 • aktif'), out);
+  assert.ok(flat.includes('• aktif grup/model-00'), out); // v0.50.0: penanda kolom kiri
   assert.ok(flat.includes('Pilih model: satu · grup/model-42'), out);
   assert.ok(flat.includes('Pilih provider: dua'), out);
   assert.ok((flat.match(/tersimpan di config/g) || []).length >= 2, 'pilihan model + provider terkonfirmasi tersimpan permanen:\n' + out);

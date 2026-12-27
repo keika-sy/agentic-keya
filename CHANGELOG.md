@@ -2,6 +2,28 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.50.0** — perbaikan audit tahap 3 (temuan 9–12, tampilan
+  lebar HP 40–50 kolom). (9) Semua output CLI di luar REPL
+  (`provider list`, `doctor`, error `models`, `skill list`,
+  error/catatan di luar kotak giliran) kini lewat `wrapBlock` yang
+  sama: menghormati lebar terminal/`COLUMNS`, hanging indent,
+  sanitasi escape tak tepercaya (warna sendiri utuh); JSON
+  `config`/`run --json` dan isi `skill show` sengaja tidak
+  dibungkus. (10) Picker tidak lagi memotong kasar: penanda
+  `• aktif` jadi kolom tetap di kiri, nama/hint/grup yang tidak
+  muat dipotong elipsis, hint dipilih per prioritas supaya
+  Enter/Esc (dan posisi) selalu terlihat di 40–50 kolom. (11)
+  Header dashboard mencadangkan ruang status provider +
+  mode/yolo + swarm; yang menyusut elipsis adalah nama
+  model/provider, lalu merek/versi — info keselamatan tidak lagi
+  hilang di 40 kolom atau karena nama panjang (panel monitoring
+  sama). (12) Contoh `--help` diperbaiki jadi
+  `keya --yolo run "jalankan tes"` (flag global hanya dibaca
+  sebelum perintah) + tes yang mem-parse semua contoh help dan
+  menyapu README/docs supaya urutan flag salah tidak terulang.
+  Eksekusi tool tetap terlihat live, konteks model tetap tanpa
+  persona, pipa/`NO_COLOR`/`TERM=dumb` tetap tanpa ANSI.
+
 - **v0.49.0** — perbaikan audit tahap 2 (temuan 4–8, hemat token).
   (4) File sesi format v3: snapshot per giliran kini offset/delta ke
   riwayat, bukan salinan utuh per snapshot (fixture 169 pesan:
