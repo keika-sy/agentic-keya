@@ -5,7 +5,7 @@ Pertanyaan yang sering muncul. Kembali ke [README](../README.md).
 **Provider apa saja yang bisa dipakai?**
 Apa pun yang menyediakan endpoint chat OpenAI-compatible (`/chat/completions`
 + `/models`) dengan tool calling: layanan cloud, gateway/router milikmu
-sendiri, atau server lokal. Isi `baseURL`, API key, dan nama modelnya —
+sendiri, atau server lokal. Isi `baseURL`, kunci API, dan nama modelnya —
 selesai.
 
 **Kenapa di Termux statusnya tidak nempel di bawah layar?**
@@ -42,4 +42,37 @@ koordinator jadi lane `spawn_agent` yang jalan paralel lalu
 disintesis; tugas kecil tetap dikerjakan langsung supaya tidak boros
 token. Matikan dengan `/swarm off`. Detail: [fitur](fitur.md).
 
+**Kenapa Keya tidak punya persona di system prompt?**
+Sengaja dicabut (v0.47.0). Persona/identitas/gaya bahasa di system
+prompt bentrok dengan prompt bawaan sebagian model/provider —
+jawabannya jadi tarik-menarik dua persona. Yang dikirim ke model
+sekarang hanya instruksi fungsional netral (direktori kerja, baca
+sebelum edit, pakai tool, verifikasi). Nama dan tampilan UI tetap
+Agentic Keya; gaya jawaban mengikuti model/provider yang kamu pilih
+dan instruksi project-mu sendiri (AGENTS.md/KEYA.md, rules).
 
+**Mode `/bebas` ke mana?**
+Dihapus di v0.47.0 bersama pencabutan persona di atas. `/bebas`
+(v0.46.0) dulu memangkas system prompt per provider yang berprompt
+bawaan; sesudah persona dicabut untuk semua, mode itu tidak punya
+fungsi lagi. Config lama yang masih punya `"bebas": true` tetap
+terbaca aman dan diabaikan — tidak perlu dibersihkan manual.
+
+**Item project (hook/MCP/skill) tidak jalan — kenapa?**
+Hook dan server MCP project adalah kode pihak ketiga: wajib kamu
+izinkan sekali per sidik isi lewat `/trust` (daftarnya menampilkan
+perintah/URL yang akan dijalankan sebelum kamu setujui). Isi
+berubah = izin lagi. Item prompt (command/rule/skill/agent/
+instruksi) bawaan langsung aktif, bisa dimatikan per item di
+`/trust`, atau mode ketat (`/trust ketat`) membuat semuanya wajib
+izin per sidik isi.
+
+**Prompt saya hilang saat jaringan putus?**
+Tidak: prompt yang gagal terkirim karena jaringan diantre persisten
+(`~/.keya/queue.json`) dan dikirim otomatis saat koneksi balik.
+Lihat/batalkan lewat `/queue`. Giliran yang terputus di tengah
+dilanjutkan dari riwayat tercatat — tool yang hasilnya sudah
+tercatat tidak dieksekusi ulang.
+
+**Di mana melaporkan masalah keamanan?**
+Lihat [SECURITY.md](../SECURITY.md).

@@ -11,7 +11,7 @@ dipaksakan kecil.
 
 Zero dependencies: hanya Node.js builtins.
 Providernya bebas, endpoint OpenAI-compatible apa pun, tanpa preset
-bawaan. Endpoint, API key, dan model kamu yang menentukan.
+bawaan. Endpoint, kunci API, dan model kamu yang menentukan.
 
 ## Instalasi
 
@@ -36,7 +36,7 @@ cd ~/project-saya
 keya
 ```
 
-Wizard menanyakan nama, baseURL endpoint, API key (input
+Wizard menanyakan nama, baseURL endpoint, kunci API (input
 tersembunyi), lalu model. Sesudah itu beri tugas dalam bahasa
 sehari-hari.
 

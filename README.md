@@ -29,7 +29,7 @@ sesuatu melewati gate izin, kode pihak ketiga yang benar-benar
 dijalankan (hook/server MCP project) wajib izin terpisah per hash
 isi, sedangkan item prompt project secara bawaan langsung aktif —
 jadi bukan semua hal ditanyakan, dan batasnya disebut apa adanya. Providernya bebas, endpoint OpenAI-compatible apa
-pun, tanpa preset bawaan. Endpoint, API key, dan model kamu yang
+pun, tanpa preset bawaan. Endpoint, kunci API, dan model kamu yang
 menentukan.
 
 <div align="center">
@@ -107,7 +107,7 @@ keya
 ```
 
 Wizard provider menanyakan nama, baseURL endpoint OpenAI-compatible,
-API key (input tersembunyi), lalu model. Sesudah itu beri tugas dalam
+kunci API (input tersembunyi), lalu model. Sesudah itu beri tugas dalam
 bahasa sehari-hari, misalnya "audit script ini, jangan ubah apa-apa,
 aku cuma mau review".
 
@@ -213,7 +213,7 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.54.0, suite test 692 hijau. Keya dipakai harian di Termux dan Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
+Versi 0.55.0, suite test 707 hijau. Keya dipakai harian di Termux dan Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
 fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
 diff, dicatat di [docs/roadmap.md](docs/roadmap.md).

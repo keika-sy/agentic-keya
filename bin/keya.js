@@ -27,19 +27,18 @@ if (argv[0] === '--version' || argv[0] === '-v') {
 }
 
 async function main(argv) {
+  // Lazy require per perintah (temuan 49): jalur ringan tidak
+  // memuat graph penuh agent/REPL/dashboard. provider/skill hanya
+  // modulnya; config/doctor/models/run/repl memuat yang dipakai.
+  if (argv[0] === 'provider' || argv[0] === 'skill') {
+    const { cmdProvider, cmdSkill } = require('../lib/cli-provider');
+    return argv[0] === 'provider' ? cmdProvider(argv.slice(1)) : cmdSkill(argv.slice(1));
+  }
   const { loadConfig, publicConfig } = require('../lib/config');
-  const { listModels, fetchModels } = require('../lib/agent');
-  const { runDoctor } = require('../lib/doctor');
   const ui = require('../lib/ui');
   const { C } = ui;
   const copy = require('../lib/copy');
-  const { cmdProvider, cmdSkill } = require('../lib/cli-provider');
   const { parseFlags } = require('../lib/cli-session');
-  const { cmdRun } = require('../lib/cli-run');
-  const { repl } = require('../lib/cli-repl');
-  const { replTui } = require('../lib/cli-dashboard');
-  if (argv[0] === 'provider') return cmdProvider(argv.slice(1));
-  if (argv[0] === 'skill') return cmdSkill(argv.slice(1));
   const { flags, rest } = parseFlags(argv);
   const cfg = loadConfig();
   ui.setTheme(cfg.theme);
@@ -48,6 +47,8 @@ async function main(argv) {
 
   if (rest[0] === 'config') return console.log(JSON.stringify(publicConfig(cfg), null, 2));
   if (rest[0] === 'doctor') {
+    const { runDoctor } = require('../lib/doctor');
+    const { fetchModels } = require('../lib/agent');
     const r = await runDoctor({ cfg, cwd, fetchModelsImpl: fetchModels });
     console.log(ui.wrapBlock(r.text));
     if (r.bad) process.exitCode = 1;
@@ -56,6 +57,7 @@ async function main(argv) {
   if (rest[0] === 'models') {
     if (cfg.providerConfigured === false) { console.error(ui.wrapBlock(C.red('✗ ' + copy.NO_PROVIDER_TEXT))); process.exitCode = 1; return; }
     try {
+      const { listModels } = require('../lib/agent');
       const models = await listModels(cfg);
       console.log(ui.wrapBlock(C.boldCyan(`${copy.fmtInt(models.length)} model`) + C.dim(` · provider ${cfg.provider || '-'}:`)));
       if (models.length) console.log(ui.wrapBlock(models.join('\n')));
@@ -74,10 +76,12 @@ async function main(argv) {
       process.exitCode = 1;
       return;
     }
-    return cmdRun(prompt, cfg, flags, cwd);
+    return require('../lib/cli-run').cmdRun(prompt, cfg, flags, cwd);
   }
   if (rest.length) { console.error(ui.wrapBlock(C.red('✗ Perintah tidak dikenal. Lihat keya --help'))); process.exitCode = 1; return; }
   // v0.4.0 "Simpel": default = REPL linear simpel. Dashboard opt-in saja.
-  if (flags.dashboard && process.stdout.isTTY && process.stdin.isTTY) return replTui(cfg, flags, cwd);
-  return repl(cfg, flags, cwd);
+  if (flags.dashboard && process.stdout.isTTY && process.stdin.isTTY) {
+    return require('../lib/cli-dashboard').replTui(cfg, flags, cwd);
+  }
+  return require('../lib/cli-repl').repl(cfg, flags, cwd);
 }

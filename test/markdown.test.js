@@ -176,14 +176,17 @@ test('tabel: sejajar + align kanan/tengah, header tebal, sel kode berisi pipa', 
   assert.ok(widths.every(w => w === widths[0]), JSON.stringify(p));
 });
 
-test('tabel sempit: kolom menyusut dipotong …, terlalu banyak kolom jadi tumpuk', () => {
+test('tabel sempit: sel terpotong jadi tumpuk utuh (48), terlalu banyak kolom jadi tumpuk', () => {
   const shrink = md([
     '| Kolom pertama panjang | Kolom kedua panjang |',
     '|---|---|',
     '| isi yang sangat panjang sekali | isi lain yang juga panjang |',
   ].join('\n'), 40);
   for (const l of shrink) assert.ok(ui.visLen(l) <= 40, l);
-  assert.ok(shrink.some(l => l.includes('…')), shrink.join('\n'));
+  // Temuan 48: di 40 kolom isi tidak lagi dipotong elipsis —
+  // mode tumpuk membungkus utuh.
+  assert.ok(shrink.join(' ').replace(/\s+/g, ' ').includes('isi yang sangat panjang sekali'), shrink.join('\n'));
+  assert.ok(!shrink.some(l => l.includes('…')), shrink.join('\n'));
   const stacked = md([
     '| A | B | C | D | E | F |',
     '|---|---|---|---|---|---|',

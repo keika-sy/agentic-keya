@@ -200,7 +200,7 @@ test('fitur: sesi cari dari isi + ekspor markdown/json', async () => {
   assert.ok(!sessions.sessionMatchesQuery(msgs, 'tidak-ada'));
   assert.match(sessions.sessionSnippet(msgs, 'parser'), /parser token/);
   const md = sessions.sessionToMarkdown(msgs, { date: '2026-01-01' });
-  assert.match(md, /## Kamu\n\ntolong perbaiki parser token/);
+  assert.match(md, /## You\n\ntolong perbaiki parser token/);
   assert.match(md, /\[tool: edit_file\]/);
   assert.ok(!md.includes('system rahasia'), 'system prompt tidak ikut ekspor');
   const json = JSON.parse(sessions.sessionToJson(msgs, { date: '2026-01-01' }));

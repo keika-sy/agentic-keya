@@ -82,7 +82,7 @@ test('README+docs: semua anchor internal menunjuk heading yang ada', () => {
   // Landing README + docs/*.md + CHANGELOG: anchor seberkas dan
   // lintas berkas (docs/x.md#anchor, ../README.md#anchor) wajib valid.
   const root = path.join(__dirname, '..');
-  const files = ['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md',
+  const files = ['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md',
     ...fs.readdirSync(path.join(root, 'docs')).filter(f => f.endsWith('.md')).sort().map(f => 'docs/' + f)];
   const headings = {};
   for (const f of files) {

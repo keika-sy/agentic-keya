@@ -44,13 +44,14 @@ test('compact: split menjaga 2 giliran terakhir utuh, head sisanya', () => {
   assert.strictEqual(split.head[split.head.length - 1].content, 'jawab 3');
 });
 
-test('compact: buildCompacted = system + ringkasan + ack + tail', () => {
+test('compact: buildCompacted = system + ringkasan gabung tail, tanpa ack karangan (46)', () => {
   const out = buildCompacted(convo(4), 'RINGKASAN_X');
   assert.strictEqual(out[0].role, 'system');
+  assert.strictEqual(out[1].role, 'user');
   assert.match(out[1].content, /RINGKASAN_X/);
-  assert.strictEqual(out[2].role, 'assistant');
-  assert.strictEqual(out[3].content, 'tanya 3');
-  assert.strictEqual(out.length, 1 + 2 + 4);
+  assert.match(out[1].content, /tanya 3/);
+  assert.ok(!out.some(m => /Siap, saya lanjutkan/.test(String(m.content || ''))), 'tidak ada ack persona palsu');
+  assert.strictEqual(out.length, 1 + 4);
 });
 
 test('compact: potongan tidak mengyatimkan pesan tool (batas di pesan user)', () => {

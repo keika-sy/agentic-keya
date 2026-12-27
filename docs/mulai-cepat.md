@@ -14,7 +14,7 @@ mengubah provider/preferensi, atau migrasi format config lama
 
 - Node.js **≥ 13** (`node --version`). Di Termux:
   `pkg install -y nodejs`.
-- Provider OpenAI-compatible + API key-nya (atau endpoint lokal tanpa key)
+- Provider OpenAI-compatible + kunci API-nya (atau endpoint lokal tanpa key)
 
 ### Cara 1 — npm (disarankan)
 
@@ -60,7 +60,7 @@ Wizard akan menanyakan empat hal:
 2. **baseURL** — alamat endpoint OpenAI-compatible, mis.
    `https://api.example.com/v1` atau `http://127.0.0.1:11434/v1` untuk
    layanan lokal.
-3. **API key** — input tersembunyi, tidak pernah tampil di layar.
+3. **kunci API** — input tersembunyi, tidak pernah tampil di layar.
 4. **Model** — ambil daftar dari provider lalu saring dengan ketikan,
    atau ketik nama model manual.
 
@@ -104,7 +104,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `keya skill remove <nama> [--force]` | Hapus skill global (terminal: konfirmasi; pipa/non-interaktif: `--force` wajib) |
 | `keya models` | Daftar model dari provider aktif |
 | `keya doctor` | Cek kesehatan config/provider/skills/agent/hook/MCP/Node/git/folder project (tidak mengubah file; menghubungi provider) |
-| `keya config` | Tampilkan semua provider (API key ter-mask) |
+| `keya config` | Tampilkan semua provider (kunci API ter-mask) |
 | `keya --help` / `keya -h` | Bantuan (hanya sebagai argumen pertama) |
 | `keya --version` / `keya -v` | Versi (hanya sebagai argumen pertama) |
 
@@ -200,7 +200,7 @@ Semua state lokal ada di `~/.keya/`:
 |---|---|
 | `~/.keya/config.json` | Provider, tema, dan preferensi (mode `0600`) |
 | `~/.keya/sessions/` | Sesi tersimpan (satu file per sesi, plus sidecar `<file>.cost` rincian tokens) |
-| `~/.keya/backups/` | Backup config dari menu provider |
+| `~/.keya/backups/` | Cadangan config dari menu provider |
 | `~/.keya/undo/` | Stack undo write/edit per folder project |
 | `~/.keya/checkpoints/` | Snapshot checkpoint (maks 20 / 50 MB) |
 | `~/.keya/history` | Riwayat input REPL (maks 500 baris) |
@@ -219,7 +219,7 @@ Semua state lokal ada di `~/.keya/`:
 | `.keya/mcp.json` | Server MCP project (wajib izin per hash sebelum di-start, kelola di `/trust`) |
 | `.keya/worktrees/` | Git worktree Keya (`/worktree`, isolasi subagent) |
 | `AGENTS.md` / `KEYA.md` | Instruksi project di root (bawaan dimuat, kelola di `/trust`) |
-| `~/.keya/config.json.bak` | Backup config lama saat migrasi format (mode `0600`) |
+| `~/.keya/config.json.bak` | Cadangan config lama saat migrasi format (mode `0600`) |
 | `~/.keya/config.json.lock` | Lock antarproses saat config ditulis (sementara; hilang sesudah tulis selesai, lock yatim diambil alih) |
 | `~/.keya/checkpoints/<id>/` | Satu checkpoint: `manifest.json` + `files/` snapshot isinya |
 | `~/.keya/sessions/<file>.cost` | Sidecar rincian tokens per sesi (di samping file sesinya) |

@@ -228,7 +228,7 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 - Instruksi project dari `AGENTS.md` / `KEYA.md` masuk system prompt
   secara bawaan (maks 64 KB per file); bisa dimatikan di `/trust`,
   dan di mode ketat baru dimuat sesudah diizinkan per hash.
-- **Search internet** — tool `web_search` + `web_fetch` tanpa API key:
+- **Search internet** — tool `web_search` + `web_fetch` tanpa kunci API:
   keya bisa mencari info terkini/dokumentasi dan mengambil isi halaman,
   lalu mengutip URL sumbernya (lihat [Search internet](#search-internet)).
 - **Skills** — instruksi khusus tersimpan sebagai folder `SKILL.md`; indeks
@@ -276,16 +276,16 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 ### Provider
 
 - **Provider apa pun yang OpenAI-compatible** — alamat endpoint (`baseURL`),
-  API key, dan model kamu yang menentukan; tidak ada preset bawaan.
+  kunci API, dan model kamu yang menentukan; tidak ada preset bawaan.
   Parameter generasi per provider bisa diatur di config:
   `temperature` (0–2), `maxTokens`, `topP` (0–1) diteruskan ke
   provider; nilai di luar rentang tidak diteruskan dan dilaporkan
   `/doctor`. Tanpa parameter itu, bawaan provider yang berlaku.
 - **Menu provider interaktif** — `keya provider` membuka menu panah <kbd>↑</kbd><kbd>↓</kbd>:
-  daftar, tambah, pakai, ganti model, hapus, ganti nama, ganti API key,
+  daftar, tambah, pakai, ganti model, hapus, ganti nama, ganti kunci API,
   tes koneksi (latensi + jumlah model), segarkan daftar model, cari model
-  lintas provider, backup/restore config, validasi config.
-- **Wizard tambah provider** — nama → baseURL → API key (input tersembunyi)
+  lintas provider, cadangan/pulihkan config, validasi config.
+- **Wizard tambah provider** — nama → baseURL → kunci API (input tersembunyi)
   → model (ambil daftar dari provider lalu saring dengan ketikan, atau
   ketik manual) → ringkasan sebelum simpan.
 - Banyak provider sekaligus di satu config. `/models` menampilkan
@@ -373,7 +373,8 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   (`GET /models`) dan menjalankan `git --version`. Offline tampil
   sebagai peringatan jujur, bukan vonis rusak.
 - **`/cost`** — rincian tokens sesi per model+provider (request, masuk,
-  keluar, total); usage asli provider bila ada, perkiraan ditandai bila
+  keluar, total, dan token dari cache provider bila provider
+  melaporkannya); usage asli provider bila ada, perkiraan ditandai bila
   tidak. Persisten per sesi (ikut `/resume`). Tanpa harga uang — tarif
   tiap model/provider tidak diketahui keya.
 - **`/context`** — estimasi pemakaian konteks request berikutnya per
@@ -592,7 +593,10 @@ Tanpa semicolon. Fungsi baru wajib ada test-nya.
 - `/trust` tanpa argumen = pengaturan: daftar semua item project
   berkelompok per jenis + statusnya (`aktif` / `dimatikan` /
   `belum diizinkan (eksekusi)` / `belum dipercaya` di mode ketat) +
-  cara mengubahnya. Startup hanya menampilkan satu baris ringkas
+  cara mengubahnya — item eksekusi menampilkan perintah hook dan
+  command/URL MCP yang akan dijalankan/dihubungi sebelum kamu
+  menyetujui (nilai env/header tidak ditampilkan). Startup hanya
+  menampilkan satu baris ringkas
   bila ada item eksekusi yang belum diizinkan (atau item apa pun di
   mode ketat).
 - Matikan per item atau semua: `/trust matikan <jenis>/<nama>`,
@@ -755,7 +759,7 @@ keduanya jalan, global dulu lalu project:
 - **Input stdin** — JSON `{event, tool, args, cwd, session_id, mode}`
   (PostToolUse tambahan `result` ringkas + `is_error`; Stop tambahan
   `status`). `args` diringkas: nilai besar dipotong, field bernama
-  rahasia (`apiKey`, `token`, …) disembunyikan — API key tidak pernah
+  rahasia (`apiKey`, `token`, …) disembunyikan — kunci API tidak pernah
   diteruskan ke hook, termasuk lewat environment.
 - **`timeout`** — detik, default 10, maks 60. Perintah jalan via
   `/bin/sh -c` di folder project.
@@ -885,7 +889,7 @@ izin per hash dikelola di `/trust`):
   `plan` server tidak di-start sama sekali.
 - **Env anak bersih**: hanya variabel dasar (`PATH`, `HOME`, `LANG`,
   `TERM`, `TMPDIR`, `USER`, `SHELL`) + `env` eksplisit config.
-  API key provider tidak pernah bocor ke server MCP.
+  kunci API provider tidak pernah bocor ke server MCP.
 - Server mati/error/timeout dilaporkan jujur sebagai error tool,
   sesi tidak jatuh; panggilan berikut mencoba start ulang. Proses
   server dibersihkan saat keya keluar. `/mcp` mendaftar server +
@@ -958,7 +962,7 @@ izin per hash dikelola di `/trust`):
 
 ## Search internet
 
-Keya punya akses internet lewat dua tool, tanpa API key dan tanpa
+Keya punya akses internet lewat dua tool, tanpa kunci API dan tanpa
 dependensi tambahan:
 
 - **`web_search`** — mencari di web dan mengembalikan daftar hasil

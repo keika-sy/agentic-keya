@@ -2,6 +2,50 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.55.0** — perbaikan audit tahap 4e (temuan RENDAH 42–49,
+  penutup audit 49 temuan). (42) `/trust` menampilkan apa yang
+  akan dipercaya sebelum setuju: perintah hook, command/URL MCP
+  (kredensial teredaksi, nilai env/header tidak ditampilkan).
+  (43) Sanitasi terminal konsisten: bidi override/isolate +
+  zero-width dibuang di helper pusat; skill show, nama
+  model/provider, todo/queue/jobs, dan cuplikan sesi bersih.
+  (44) Residual keamanan: redirect provider lintas origin ditolak
+  (body 307/308 tidak dikirim ulang ke host lain, same-origin
+  diikuti maks 5 hop), body respons dibaca berbatas saat
+  mengalir (compact/models/OAuth/update-check), `redactUrl`
+  meredaksi query `?api_key=`/`?token=`, endpoint OAuth https ke
+  IP privat literal ditolak, file antre rusak dicadangkan sebelum
+  ditimpa, ekspor sesi tidak menimpa file tanpa konfirmasi/
+  `--force`, scrub secret menangkap JSON `"apiKey": …`.
+  (45) Spasi pertama tidak mengunci retry/fase `menjawab` (hanya
+  teks bermakna); 429 kuota habis tidak di-retry ke provider yang
+  sama (failover cadangan tetap boleh); `Retry-After` dihormati
+  sampai batas wajar 120 detik, di atasnya berhenti jujur bukan
+  memotong tunggu. Putus jaringan tengah stream sebelum teks
+  bermakna kini transient (retry/antre mengenalinya).
+  (46) Drain antre offline + pemberitahuan tidak menyela ketikan
+  (menunggu baris prompt kosong); replay `/resume` cabang merah
+  untuk bash `[exit]` nonzero/dibatalkan/status tak diketahui;
+  finalisasi tree tidak redraw buta sesudah resize (keyboard HP);
+  token pertama ganti/batal tidak menggandakan pesan user saat
+  kirim ulang; Ctrl+C/Esc menu bukan error merah; ack karangan
+  compact dicabut (ringkasan berlabel jujur, tanpa persona palsu).
+  (47) CHANGELOG v0.46.0 dilengkapi, FAQ menjelaskan pencabutan
+  persona + `/bebas`, `SECURITY.md` ditambah. (48) Satu istilah
+  per konsep (kunci API, You, cadangan), label tree
+  multi_edit/todo/glob manusiawi, header `[tag]` konsisten,
+  timeout `10 dtk` (bukan `10d`), markdown sempit 40–50 kolom:
+  tabel yang selnya terpotong jadi mode tumpuk utuh, label panjang
+  baris sendiri, blockquote dibatasi. (49) Lazy require per
+  perintah di `bin/keya.js` (jalur ringan tidak memuat graph
+  penuh), animasi startup ±640 → ±240 ms, render markdown TUI
+  inkremental per entri (bukan render ulang utuh tiap delta),
+  token cache provider dilaporkan di `/cost` bila provider
+  mengirimnya, skema tool jarang diringkas (±85 tokens/request
+  hemat, kemampuan sama; trade-off panduan model lebih sedikit).
+  Eksekusi tool tetap tampil live; persona tetap dicabut dari
+  konteks model. Audit 49 temuan tuntas di versi ini.
+
 - **v0.54.0** — perbaikan audit tahap 4d (temuan SEDANG 37–41,
   performa/konteks). (37) Riwayat kirim dipruning: hasil tool lama
   (termasuk `load_skill` 256 KB), tempelan/`@file` lama, dan argumen
@@ -218,6 +262,15 @@ Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
   (perintah, config per provider, env, penanda header); config lama
   yang masih punya `"bebas": true` tetap terbaca aman dan diabaikan.
   Tampilan UI tidak berubah.
+
+- **v0.46.0** — mode `/bebas` per provider. Provider yang sudah
+  membawa prompt/persona bawaan sendiri bisa ditandai bebas
+  (`/bebas on`, config per provider, env): system prompt Keya
+  dipangkas supaya tidak bentrok dengan prompt bawaan provider
+  itu, penanda tampil di header. (Mode ini dicabut lagi di
+  v0.47.0 — akar bentroknya persona di system prompt itu sendiri,
+  jadi persona dicabut untuk semua provider dan `/bebas` tidak
+  lagi diperlukan.)
 
 - **v0.45.0** — tempelan tanpa bracketed paste tidak lagi terkirim
   per baris. Terminal yang tidak mendukung penanda tempelan mengirim

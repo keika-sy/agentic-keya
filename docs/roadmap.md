@@ -4,14 +4,14 @@ Kembali ke [README](../README.md).
 
 ## Status
 
-Agentic Keya dipakai harian di Termux dan Linux, versi 0.54.0, suite
-test 692 hijau. Fitur di [docs/fitur.md](fitur.md) adalah yang sudah
+Agentic Keya dipakai harian di Termux dan Linux, versi 0.55.0, suite
+test 707 hijau. Fitur di [docs/fitur.md](fitur.md) adalah yang sudah
 jalan dan teruji; yang belum terbukti di HP pengguna tidak diklaim
 selesai.
 
 ## Keputusan yang disengaja
 
-- Tidak ada preset provider bawaan. Endpoint, API key, dan model
+- Tidak ada preset provider bawaan. Endpoint, kunci API, dan model
   ditentukan pengguna sendiri lewat wizard.
 - Zero dependencies dipertahankan: hanya Node.js builtins dan
   `fetch` bawaan, supaya install di HP tetap ringan.
