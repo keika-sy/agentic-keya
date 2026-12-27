@@ -41,7 +41,7 @@ lib/cli-provider.js    Subcommand provider + skill
 lib/cli-session.js     Sesi, riwayat input, completer, resume
 lib/history-replay.js  Replay /resume: run tool-call diringkas satu kotak tree
 lib/cli-model.js       Provider/model/tema sesi + picker model/provider/sesi
-lib/cli-picker.js      Picker tema/skills/agents/commands/trust
+lib/cli-picker.js      Picker tema/skills/agents/commands/trust/mcp/fallback/rewind/todo/jobs/queue
 lib/cli-slash.js       Slash command + /trust + /goal + /review
 lib/cli-run.js         Mode sekali jalan (keya run, --json, prompt stdin)
 lib/cli-repl.js        REPL linear simpel

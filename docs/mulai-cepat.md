@@ -137,13 +137,13 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/expand [file]` · `/full [file]` | Diff perubahan terakhir tampil penuh (hanya sesi ini) |
 | `/doctor` | Cek kesehatan config/provider/skills/agent/hook/MCP/Node/git/folder project (tidak mengubah file; menghubungi provider) |
 | `/checkpoint [nama\|file…]` | Snapshot file untuk `/rollback` |
-| `/checkpoints` | Daftar checkpoint tersimpan |
+| `/checkpoints` | Picker titik rollback checkpoint file (terminal; pipa: daftar tersimpan) |
 | `/checkpoint hapus <nomor\|id>` | Hapus checkpoint (argumen wajib) |
-| `/rollback [id]` | Balikkan file ke checkpoint (default terakhir) |
+| `/rollback [id]` | Balikkan file ke checkpoint (tanpa argumen di terminal: picker titik + konfirmasi; pipa default terakhir) |
 | `/cost` | Rincian tokens sesi per model+provider (subagent berlabel `subagent:<nama>`) |
 | `/budget [angka\|off]` | Budget tokens sesi mode hemat kuota (mati bila belum diatur; peringatan 80% + kompresi agresif, habis ditanya/berhenti) |
-| `/fallback [nama1,nama2\|off]` | Urutan provider cadangan failover otomatis (provider aktif config tidak berubah) |
-| `/queue [batal <nomor\|id\|semua>\|kirim]` | Antre prompt offline: daftar, batalkan, coba kirim sekarang |
+| `/fallback [nama1,nama2\|off]` | Urutan provider cadangan failover otomatis (tanpa argumen di terminal: picker tambah/hapus/naik-turun; provider aktif config tidak berubah) |
+| `/queue [batal <nomor\|id\|semua>\|kirim]` | Antre prompt offline (tanpa argumen di terminal: picker detail/Ctrl+D batalkan; coba kirim sekarang `/queue kirim`) |
 | `/lanjut` | Lanjutkan giliran terputus tanpa mengulang tool yang hasilnya tercatat |
 | `/context` | Estimasi konteks per kategori + persen window bila diketahui |
 | `/commands` | Picker custom command + status trust/bentrok (Enter menjalankan; argumen ditanya bila command membutuhkannya) |
@@ -153,7 +153,7 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/trust [matikan\|nyalakan\|ketat\|bawaan\|semua\|<jenis>/<nama>]` | Pengaturan trust project dua lapis: prompt bawaan aktif, hook/MCP wajib izin per hash; tanpa argumen di terminal picker item aktif untuk cabut izin (konfirmasi berisi detail hook/MCP), di pipa daftar + status; matikan/nyalakan per item atau semua, `ketat` = semua item wajib izin per hash, `bawaan` = kembali ke dua lapis (alias lama `longgar` juga diterima) |
 | `/<nama> [argumen]` | Custom command dari `.keya/commands/<nama>.md` |
 | `/bg <perintah>` | Jalankan perintah bash di background |
-| `/jobs` · `/job <id>` · `/job stop <id>` | Daftar / output / hentikan tugas background |
+| `/jobs` · `/job <id>` · `/job stop <id>` | Picker (terminal) / output / hentikan tugas background; Enter detail, Ctrl+D hentikan |
 | `/undo` | Pulihkan perubahan file terakhir |
 | `/diff` | Daftar file berubah sesi ini |
 | `/revert <nomor\|path>` | Kembalikan file ke isi sebelum sesi ini |
@@ -168,16 +168,16 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 | `/sessions cari <kata>` | Cari sesi tersimpan dari isinya |
 | `/sessions hapus <nomor\|id\|semua>` | Hapus sesi tersimpan (konfirmasi y/n; sesi aktif tidak bisa dihapus) |
 | `/sessions ekspor [md\|json] [path]` | Ekspor sesi aktif ke file project (markdown/json) |
-| `/rewind [n] [--files]` | Mundur n giliran percakapan (default 1); `--files` sekalian rollback file ke checkpoint bersesuaian |
+| `/rewind [n] [--files]` | Mundur n giliran percakapan (tanpa argumen di terminal: picker titik rollback; pipa default 1); `--files` sekalian rollback file ke checkpoint bersesuaian |
 | `/branch [nama]` | Fork sesi jadi sesi baru (asal utuh), lanjut di branch |
 | `/goal <kondisi> [--check "<perintah>"] [--max N]` | Loop sampai `GOAL_DONE` + check kode keluar 0 (bawaan maks 10 iterasi) |
 | `/goal` · `/goal clear` | Status goal / batalkan goal |
 | `/review [--thermos] [provider/model]` | Review read-only git diff staged+unstaged; `--thermos` dua rubrik paralel + sintesis |
 | `/advisor <pertanyaan>` | Checkpoint konsultasi read-only ke provider/model kedua; verdict proceed/proceed-with-changes/stop |
-| `/mcp` | Daftar server MCP + tool + status trust/OAuth |
+| `/mcp` | Picker server MCP + status trust/OAuth (Enter login/logout/detail; pipa: daftar) |
 | `/mcp login <nama> [url-redirect\|kode]` | Login OAuth server MCP HTTP (`"oauth": true` di config): URL otorisasi dibuka/ditampilkan, redirect loopback atau tempel manual |
 | `/mcp logout <nama>` | Cabut token OAuth server MCP (revokasi + hapus lokal) |
-| `/todo [tambah <teks>\|mulai\|selesai\|buka\|hapus <nomor>\|bersih]` | Todo persisten per project (`~/.keya/todos`, di luar repo); sesi baru tidak menampilkannya sampai `/todo` dibuka atau sesi lama dilanjutkan |
+| `/todo [tambah <teks>\|mulai\|selesai\|buka\|hapus <nomor>\|bersih]` | Todo persisten per project (`~/.keya/todos`, di luar repo; tanpa argumen di terminal: picker Enter tandai/buka, Ctrl+D hapus); sesi baru tidak menampilkannya sampai `/todo` dibuka atau sesi lama dilanjutkan |
 | `/swarm [on\|off\|<2-10>]` | Mode swarm otomatis: tugas besar dibagi koordinator ke lane subagent paralel (maks lane, bawaan 5), tugas kecil dikerjakan langsung; tersimpan di config |
 | `/worktree [new <nama>\|list\|rm <nama> [--force] [--branch]]` | Git worktree Keya di `.keya/worktrees/<nama>` |
 | `/clear` | Bersihkan sesi |

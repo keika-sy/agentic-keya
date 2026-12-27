@@ -2,6 +2,26 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.61.0** — picker `/mcp`, `/fallback`, `/rewind` (+
+  `/checkpoints`, `/rollback` tanpa argumen), `/todo`, `/jobs`, dan
+  `/queue` di terminal interaktif (menu panah + ketik filter,
+  komponen yang sama dengan `/models` dan `/sessions`). `/mcp`
+  menampilkan status tiap server; Enter membuka aksi kontekstual
+  (login OAuth bila belum login, logout sesudah konfirmasi
+  berbawaan Batal bila sudah login, atau detail) — server project
+  belum dipercaya tidak di-start dan tidak ditawari login, mode
+  plan hanya discovery. `/fallback` mengatur urutan provider
+  cadangan dari picker (tambah/hapus/naik-turun, provider aktif
+  ditandai, tersimpan config). `/rewind` memilih titik rollback
+  snapshot giliran/checkpoint file; konfirmasi menyebut waktu +
+  cakupan (percakapan saja atau sekalian file), batal tidak
+  mengubah apa pun. `/todo` Enter menandai selesai/membuka lagi,
+  Ctrl+D menghapus sesudah konfirmasi, refresh di tempat; sesi
+  baru tetap tidak menampilkan todo lama sampai `/todo` dibuka.
+  `/jobs` + `/queue` Enter detail, Ctrl+D membatalkan/menghentikan
+  item terpilih sesudah konfirmasi; job selesai ditandai dan tidak
+  bisa dibatalkan. Berlaku mode simpel dan dashboard; slash
+  berargumen dan pipa/non-TTY tetap perilaku teks lama.
 - **v0.60.0** — picker `/theme`, `/skills`, `/agents`, `/commands`,
   dan `/trust` di terminal interaktif (menu panah + ketik filter,
   komponen yang sama dengan `/models` dan `/sessions`; j/k ikut

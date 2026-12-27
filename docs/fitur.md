@@ -169,7 +169,10 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   lock antar-proses, di luar repo — folder project tidak dikotori;
   project pindah folder berarti daftar baru). Kelola manual lewat
   `/todo` (`tambah <teks>`, `mulai|selesai|buka|hapus <nomor>`,
-  `bersih` menghapus yang selesai, `hapus semua`); daftar yang sama
+  `bersih` menghapus yang selesai, `hapus semua`); tanpa argumen di
+  terminal interaktif `/todo` membuka picker (Enter menandai
+  selesai/membuka lagi, Ctrl+D menghapus sesudah konfirmasi,
+  daftar refresh di tempat; pipa tetap daftar teks). Daftar yang sama
   dipakai tool `todo` model. Tool `todo` tunduk gate izin kategori
   **todo** sendiri (mode `ask` minta izin, `[a]` auto todo saja;
   mode `plan` menolak karena mutasi persisten; `/todo` manual olehmu
@@ -219,7 +222,8 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   sebelum sesi ini, dengan cek konflik hash.
 - **Checkpoint** — `/checkpoint [nama|file…]` men-snapshot file yang
   berubah sesi ini (atau file yang disebut) ke `~/.keya/checkpoints/`;
-  `/checkpoints` mendaftar, `/rollback [id]` membalikkan semuanya
+  `/checkpoints` membuka picker titik rollback di terminal
+  (pipa: daftar teks), `/rollback [id]` membalikkan semuanya
   sekaligus (default checkpoint terakhir; file yang dibuat sesudah
   checkpoint dihapus — daftar file yang ditimpa/dihapus/dibuat ulang
   ditampilkan dan dikonfirmasi sekali di mode ask, dan keadaan
@@ -233,7 +237,10 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
   Retensi maks 20 checkpoint / 50 MB.
 - **Tugas background** — `/bg <perintah>` (atau tool `bash` dengan
   `background:true`) menjalankan perintah lama di belakang; keya tetap
-  bisa diajak ngobrol. `/jobs` daftar + status + durasi, `/job <id>`
+  bisa diajak ngobrol. `/jobs` di terminal membuka picker
+  (status + durasi; Enter detail output, Ctrl+D menghentikan
+  sesudah konfirmasi, job selesai ditandai dan tidak bisa
+  dibatalkan; pipa: daftar teks), `/job <id>`
   output terakhir, `/job stop <id>` menghentikan (SIGTERM ke grup
   proses, eskalasi SIGKILL bila diabaikan, dan ditunggu sampai
   proses benar-benar mati sebelum status `dihentikan`; keluar dari
@@ -324,8 +331,10 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 - **Failover provider otomatis** — sesudah retry transien provider
   utama habis (408/425/429/5xx/jaringan putus), request yang sama
   dicoba ke provider cadangan berikutnya sesuai urutan config
-  `fallbackProviders` (array nama; atur juga lewat
-  `/fallback nama1,nama2`, kosongkan `/fallback off`, env
+  `fallbackProviders` (array nama; atur juga lewat picker
+  `/fallback` tanpa argumen di terminal — lihat urutan sekarang,
+  tambah/hapus/naik-turun, provider aktif ditandai, tersimpan
+  config — atau `/fallback nama1,nama2`, kosongkan `/fallback off`, env
   `KEYA_FALLBACK_PROVIDERS` pisah koma menang). Cadangan memakai
   model + kunci miliknya sendiri. Catatan jujur tampil di giliran
   (pindah dari X ke Y + alasan) dan kotak selesai menyebut provider
@@ -340,7 +349,10 @@ Detail semua kemampuan Agentic Keya. Ringkasannya ada di [README](../README.md).
 - **Tahan jaringan putus (REPL)** — prompt yang gagal terkirim
   karena jaringan diantre persisten di `~/.keya/queue.json`
   (mode `0600`, maks 20 prompt): status antre terlihat, daftar/
-  batal lewat `/queue` dan `/queue batal <nomor|id|semua>`, coba
+  batal lewat picker `/queue` tanpa argumen di terminal (Enter
+  detail, Ctrl+D batalkan sesudah konfirmasi, termasuk giliran
+  terputus yang menunggu lanjut otomatis) atau
+  `/queue batal <nomor|id|semua>`, coba
   sekarang `/queue kirim`. Probe koneksi ringan (`GET /models`)
   dengan backoff berlipat 5→60 detik (hemat baterai/kuota);
   prompt terkirim otomatis begitu koneksi balik. Antre selamat
@@ -826,7 +838,14 @@ dari sidecar `.meta` tanpa mem-parse penuh tiap file. Sesi format lama
 bisa di-`/resume` — snapshotnya diturunkan dari batas pesan user, lalu
 termigrasi aditif saat disimpan lagi.
 
-- `/rewind` mundur 1 giliran, `/rewind 3` mundur 3 giliran. `n` tidak
+- `/rewind` tanpa argumen di terminal interaktif membuka picker
+  titik rollback (snapshot giliran percakapan + checkpoint file
+  folder ini; Enter memilih titik, lalu konfirmasi menyebut waktu
+  titik + cakupan yang dikembalikan — percakapan saja atau sekalian
+  rollback file — berbawaan Batal; batal tidak mengubah apa pun).
+  `/checkpoints` dan `/rollback` tanpa argumen membuka picker yang
+  sama. Di pipa `/rewind` mundur 1 giliran; `/rewind 3` mundur 3
+  giliran di mana pun. `n` tidak
   valid atau melewati awal sesi ditolak jujur, tidak ada yang diubah.
   Token sesi yang sudah terpakai tidak kembali.
 - File **tidak** pernah di-rollback diam-diam. Bila ada checkpoint
@@ -934,8 +953,12 @@ izin per hash dikelola di `/trust`):
   kunci API provider tidak pernah bocor ke server MCP.
 - Server mati/error/timeout dilaporkan jujur sebagai error tool,
   sesi tidak jatuh; panggilan berikut mencoba start ulang. Proses
-  server dibersihkan saat keya keluar. `/mcp` mendaftar server +
-  tool + status; `/doctor` memeriksa config + status trust server
+  server dibersihkan saat keya keluar. `/mcp` tanpa argumen di
+  terminal membuka picker server + status trust/OAuth (Enter aksi
+  kontekstual: login OAuth bila belum login, logout sesudah
+  konfirmasi bila sudah login, atau lihat detail; server project
+  belum dipercaya tidak di-start dan tidak ditawari login; pipa:
+  daftar teks); `/doctor` memeriksa config + status trust server
   MCP tanpa men-start server-nya (cakupan lengkapnya di bagian Sesi).
 - Subagent hanya menerima tool MCP yang disebut eksplisit di
   allowlist `tools:` definisinya (nama penuh `mcp__<server>__<tool>`);
