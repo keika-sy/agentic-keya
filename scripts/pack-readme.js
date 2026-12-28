@@ -22,7 +22,7 @@ function restore() {
 function swap() {
   restore(); // sisa pack yang mati di tengah: pulihkan dulu
   if (!fs.existsSync(NPM_README)) {
-    console.error('✗ README.npm.md tidak ada, pack dibatalkan');
+    console.error('✗ README.npm.md missing, pack cancelled');
     process.exit(1);
   }
   fs.copyFileSync(README, BACKUP);

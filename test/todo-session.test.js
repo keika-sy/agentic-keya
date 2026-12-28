@@ -44,14 +44,14 @@ test('todo session baru: system prompt bersih, /todo opening + sebut /todo bersi
   // /todo menampilkan daftar + jalan bersih, dan opening konteks.
   const r = await processSlash('/todo', ctx);
   assert.match(r.output, /tugas lama belum done/);
-  assert.match(r.output, /\/todo bersih/);
+  assert.match(r.output, /\/todo clear/);
   assert.match(r.output, /\/todo delete semua/);
   assert.ok(buildSystemPrompt(proj, {}, ctx).includes('tugas lama belum done'),
     'sesudah /todo model melihat daftarnya');
 
   // /clear = session baru lagi: tertutup kembali.
   const c = await processSlash('/clear', ctx);
-  assert.match(c.output, /session dibersihkan/);
+  assert.match(c.output, /session cleared/);
   assert.ok(!ctx.messages[0].content.includes('tugas lama'),
     '/clear tidak membawa todo lama');
   assert.ok(!buildSystemPrompt(proj, {}, ctx).includes('tugas lama'));
@@ -74,7 +74,7 @@ test('todo resume: melanjutkan session lama opening todo lagi', async () => {
   const ctx = slashCtx(home, proj);
   assert.ok(!buildSystemPrompt(proj, {}, ctx).includes('tugas lama'));
   const out = doResumeSession(ctx, { path: file, file: 'session.json', date: 'kemarin' });
-  assert.match(out, /session dimuat/);
+  assert.match(out, /session loaded/);
   assert.ok(buildSystemPrompt(proj, {}, ctx).includes('tugas lama belum done'),
     'resume membawa todo session itu');
 });

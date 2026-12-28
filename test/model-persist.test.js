@@ -45,7 +45,7 @@ test('pipa: picker nomor + /model <nama> + /provider tersimpan, field lain utuh,
   writeConfig(home);
 
   let out = runPipe(home, proj, '/models\n2\n/exit\n');
-  assert.match(out, /model: grup\/model-01 · provider: satu \(tersimpan di config\)/);
+  assert.match(out, /model: grup\/model-01 · provider: satu \(saved to config\)/);
   let cfg = readConfig(home);
   assert.strictEqual(cfg.providers.satu.model, 'grup/model-01', 'pilihan picker tertulis ke config');
   assert.strictEqual(cfg.providers.satu.apiKey, 'kunci-uji-rahasia', 'apiKey tidak tersentuh');
@@ -56,12 +56,12 @@ test('pipa: picker nomor + /model <nama> + /provider tersimpan, field lain utuh,
 
   out = runPipe(home, proj, '/model satu/grup/model-03\n/exit\n');
   assert.match(out, /grup\/model-01 · satu/, 'banner restart memakai model tersimpan, bukan model awal');
-  assert.match(out, /model: grup\/model-03 · provider: satu \(tersimpan di config\)/);
+  assert.match(out, /model: grup\/model-03 · provider: satu \(saved to config\)/);
   assert.strictEqual(readConfig(home).providers.satu.model, 'grup/model-03');
 
   out = runPipe(home, proj, '/provider\n2\n/exit\n');
   assert.match(out, /grup\/model-03 · satu/, 'banner sebelum ganti provider konsisten');
-  assert.match(out, /\[provider active: dua · model grup\/model-07 · tersimpan di config\]/);
+  assert.match(out, /\[provider on: dua · model grup\/model-07 · saved to config\]/);
   cfg = readConfig(home);
   assert.strictEqual(cfg.activeProvider, 'dua', 'provider active tertulis ke config');
   assert.strictEqual(cfg.providers.satu.model, 'grup/model-03', 'model provider lama tidak ikut berubah');
@@ -136,8 +136,8 @@ fs.renameSync = (a, b) => {
 };
 `);
   const out = runPipe(home, proj, '/model satu/grup/model-03\n/models\nq\n/exit\n', {}, ['-r', preload]);
-  assert.match(out, /model: grup\/model-03 · provider: satu \(⚠ tidak tersimpan ke config \(izin denied uji \(kode EACCES\)\) — berlaku session ini saja\)/);
-  assert.match(out, /• active grup\/model-03/, 'session tetap memakai model baru walau failed save');
+  assert.match(out, /model: grup\/model-03 · provider: satu \(⚠ not saved to config \(izin denied uji \(code EACCES\)\) — this session only\)/);
+  assert.match(out, /• on grup\/model-03/, 'session tetap memakai model baru walau failed save');
   const cfg = readConfig(home);
   assert.strictEqual(cfg.providers.satu.model, 'grup/model-00', 'config lama tidak rusak/setengah tertulis');
   assert.strictEqual(cfg.providers.satu.apiKey, 'kunci-uji-rahasia');

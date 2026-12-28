@@ -1,6 +1,6 @@
 # Architecture
 
-Code layout dan state lokal Agentic Keya. Kembali ke [README](../README.md).
+Code layout and state local Agentic Keya. Back to [README](../README.md).
 
 ## Diagram
 
@@ -20,15 +20,15 @@ flowchart LR
     A --> SES["Sesi + cost<br/>~/.keya/"]
 ```
 
-Satu giliran mengalir kiri ke kanan: prompt masuk lewat REPL,
-agent loop bertukar stream dengan provider, dan setiap aksi tool
-yang mengubah sesuatu melewati gate izin dulu. Gate itu tidak
-melindungi pemuatan ekstensi project: item prompt pihak ketiga
-(skills, commands, rules, subagent, instruksi) secara bawaan
-langsung active dan masuk konteks tanpa gate, sedangkan hook dan
-server MCP project adalah eksekusi pihak ketiga yang jalurnya
-terpisah — wajib izin trust per hash isi sebelum jalan/di-start,
-di mode apa pun. Mode ketat mewajibkan izin per hash juga untuk
+One turn mengalir kiri to kanan: prompt in via REPL,
+agent loop bertukar stream with provider, and each action tool
+that changing something over gate permission first. Gate that not
+melindungi pemuatan ekstensi project: item prompt third-party
+(skills, commands, rules, subagent, instructions) by default
+directly active and in context without gate, while hook and
+server MCP project is execution third-party that jalurnya
+separate — required permission trust per hash content before runs/in-start,
+in mode what even. Mode strict requires permission per hash also for
 item prompt.
 
 ## Code layout
@@ -88,7 +88,7 @@ lib/mcp-oauth.js       OAuth 2.1 MCP HTTP: discovery PRM/AS, registrasi client, 
 lib/todo.js            Todo persisten per project (~/.keya/todos, atomik + lock antar-proses) untuk tool todo + /todo
 lib/update-check.js    Pemberitahuan versi baru (cek npm sekali sehari, cache, bisa dimatikan)
 lib/resilience.js      Ketahanan jaringan: failover provider, antre offline persisten, probe koneksi, lanjut giliran terputus, budget tokens session
-lib/worktree.js        Git worktree .keya/worktrees + branch keya/<nama>
+lib/worktree.js        Git worktree .keya/worktrees + branch keya/<name>
 lib/trust.js           Trust project dua lapis (prompt bawaan active, eksekusi izin per hash) + instruksi AGENTS.md/KEYA.md
 lib/checkpoint.js      Snapshot checkpoint ~/.keya/checkpoints + rollback + retensi
 lib/cost.js            Rincian tokens session per model+provider (/cost, sidecar .cost)
@@ -114,11 +114,11 @@ scripts/lint.js        Lint ringan zero-deps (npm run lint)
 test/                  Suite node:test (builtin, tetap zero deps)
 ```
 
-Alur satu giliran: prompt kamu (+ lampiran `@file` + instruksi project)
-dikirim ke provider sebagai stream; teks jawaban dirender markdown sambil
-mengalir; setiap tool call melewati gate izin, dieksekusi, hasilnya
-dikembalikan ke model; loop berlanjut sampai model done atau batas
-steps tercapai — lalu kotak ditutup kotak done melengkung
-(judul `done · durasi · steps` di border atas, isi
+Alur one turn: prompt you (+ lampiran `@file` + instructions project)
+sent to provider as stream; text answer dirender markdown sambil
+mengalir; each tool call over gate permission, dieksekusi, its result
+dikembalikan to model; loop berlanjut until model done or limit
+steps reached — then box closed box done melengkung
+(judul `done · durasi · steps` in border over, content
 `model · provider · session · total tokens`, semuanya terpusat)
-dan session disimpan.
+and session stored.

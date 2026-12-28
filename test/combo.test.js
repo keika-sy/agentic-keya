@@ -182,15 +182,15 @@ test('combo: anggota provider terdelete/model hilang dilewati + dilaporkan; semu
       { provider: 'dua', model: 'model-c' },
     ];
     const problems = comboLib.comboProblems(cfg, 'hemat');
-    assert.ok(problems.some(p => /sudah-delete.*dilewati/.test(p)), problems.join(';'));
-    assert.ok(problems.some(p => /model-hilang.*dilewati/.test(p)), problems.join(';'));
+    assert.ok(problems.some(p => /sudah-delete.*skipped/.test(p)), problems.join(';'));
+    assert.ok(problems.some(p => /model-hilang.*skipped/.test(p)), problems.join(';'));
     const res = await streamChat(cfg, [{ role: 'user', content: 'x' }], {});
     assert.strictEqual(res.content, 'masih jalan');
 
     const dead = comboCfg(base);
     dead.combos.hemat.members = [{ provider: 'sudah-delete', model: 'model-z' }];
     await assert.rejects(streamChat(dead, [{ role: 'user', content: 'x' }], {}),
-      (e) => e.code === 'KEYA_COMBO_NO_MEMBER' && /tidak punya anggota/.test(e.message));
+      (e) => e.code === 'KEYA_COMBO_NO_MEMBER' && /no usable member/.test(e.message));
   } finally { srv.close(); }
 });
 
@@ -257,8 +257,8 @@ test('combo vote: mayoritas menang, biaya disebut sebelum jalan, akuntansi per a
     const stats = costLib.newCostStats();
     await turn(cfg, 'pertanyaan singkat', events, stats);
     const notes = events.filter(e => e.startsWith('note:')).join('\n');
-    assert.match(notes, /vote: jawaban teks singkat — menanyakan ke 2 model lain juga \(total 3 model, biaya tokens kira-kira 3×/);
-    assert.match(notes, /mayoritas 2\/3 suara: satu\/model-a/);
+    assert.match(notes, /vote: short text answer — asking 2 more models too \(total 3 models, token cost roughly 3×/);
+    assert.match(notes, /majority 2\/3 votes: satu\/model-a/);
     assert.ok(events.includes('text:jawaban sama'));
     assert.ok(!events.some(e => e.startsWith('toolStart')), 'tool dari vote not run');
     // Anggota tambahan ditanya TANPA tool.
@@ -308,7 +308,7 @@ test('combo vote: giliran butuh tool tidak divote; budget habis vote tambahan ti
     cfg.tokenBudget = 10;
     await turn(cfg, 'halo', events, stats);
     assert.strictEqual(calls2.length, 1, 'vote tambahan tidak dikirim saat budget habis');
-    assert.match(events.join('\n'), /budget tokens session habis — vote tambahan tidak dikirim/);
+    assert.match(events.join('\n'), /session token budget exhausted — extra votes not sent/);
     assert.ok(events.includes('text:sendiri saja'));
   } finally { second.srv.close(); }
 });
@@ -357,7 +357,7 @@ test('combo di /models: entri ditandai combo+strategi, memilihnya mengaktifkan +
     assert.match(item.label, /combo hemat \[rotasi\]/);
     return { value: item.value, summarized: true };
   });
-  assert.match(result.output, /combo active: hemat \[rotasi\]/);
+  assert.match(result.output, /combo on: hemat \[rotasi\]/);
   assert.strictEqual(ctx.cfg.activeCombo, 'hemat');
   const saved = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
   assert.strictEqual(saved.activeCombo, 'hemat');
@@ -369,7 +369,7 @@ test('combo di /models: entri ditandai combo+strategi, memilihnya mengaktifkan +
     'satu', 'model-a', 20, comboPickerList(ctx));
   ctx.picker = { type: 'model', items: pipe.entries, overrides: {} };
   const out = await resolvePicker(ctx, '1');
-  assert.match(out, /combo active: hemat/);
+  assert.match(out, /combo on: hemat/);
   assert.strictEqual(ctx.cfg.activeCombo, 'hemat');
   assert.ok(seenItems.length >= 3);
 });
@@ -468,26 +468,26 @@ test('slash pipa /combo: buat/daftar/pakai/strategi/delete + vote diperingatkan'
     getMessages: () => [{ role: 'system', content: 'x' }], setMessages() {},
   };
   let r = await processSlash('/combo buat suara vote satu/model-a,dua/model-c', ctx);
-  assert.match(r.output, /combo "suara" \[vote\] dibuat/);
-  assert.match(r.output, /biaya tokens kira-kira 2×/);
+  assert.match(r.output, /combo "suara" \[vote\] created/);
+  assert.match(r.output, /token cost roughly 2×/);
   r = await processSlash('/combo buat sendiri vote satu/model-a', ctx);
-  assert.match(r.output, /minimal 2 anggota/);
+  assert.match(r.output, /at least 2 members/);
   r = await processSlash('/combo daftar', ctx);
   assert.match(r.output, /suara \[vote\]/);
   assert.match(r.output, /1\. satu\/model-a/);
   r = await processSlash('/combo pakai suara', ctx);
-  assert.match(r.output, /combo active: suara \[vote\]/);
-  assert.match(r.output, /biaya tokens kira-kira 2×/);
+  assert.match(r.output, /combo on: suara \[vote\]/);
+  assert.match(r.output, /token cost roughly 2×/);
   assert.strictEqual(ctx.cfg.activeCombo, 'suara');
   r = await processSlash('/combo strategi suara rotasi', ctx);
-  assert.match(r.output, /strategi combo "suara": rotasi/);
+  assert.match(r.output, /combo "suara" strategy: rotasi/);
   r = await processSlash('/combo pakai off', ctx);
-  assert.match(r.output, /dimatikan/);
+  assert.match(r.output, /\[combo\] off/);
   assert.strictEqual(ctx.cfg.activeCombo, null);
   r = await processSlash('/combo delete suara', ctx);
-  assert.match(r.output, /combo "suara" didelete/);
+  assert.match(r.output, /combo "suara" deleted/);
   r = await processSlash('/combo daftar', ctx);
-  assert.match(r.output, /belum ada combo/);
+  assert.match(r.output, /no combos yet/);
   const saved = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
   assert.deepStrictEqual(saved.combos, {});
   assert.strictEqual(saved.activeCombo, undefined);
@@ -530,7 +530,7 @@ test('picker /combo: buat (nama+strategi+anggota) lalu pakai, muat 40 kolom', as
   };
   const askText = async () => ({ value: 'gilir' });
   const result = await chooseComboInteractive(ctx, pick, askText);
-  assert.match(result.output, /combo active: gilir \[rotasi\]/);
+  assert.match(result.output, /combo on: gilir \[rotasi\]/);
   assert.strictEqual(ctx.cfg.activeCombo, 'gilir');
   const saved = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
   assert.strictEqual(saved.activeCombo, 'gilir');

@@ -84,7 +84,7 @@ test('audit1: abort di dalam gate.ask lalu jawab y — write_file TIDAK writing,
   assert.ok(!fs.existsSync(path.join(cwd, 'b.txt')), 'b.txt tidak ditulis sesudah abort');
   const toolMsgs = messages.filter(m => m.role === 'tool');
   assert.strictEqual(toolMsgs.length, 2, 'msgs tool dibatalkan untuk call ini + sisa');
-  assert.ok(toolMsgs.every(m => /Dibatalkan/.test(m.content)), 'isi msgs tool = dibatalkan');
+  assert.ok(toolMsgs.every(m => /Cancelled/.test(m.content)), 'isi msgs tool = dibatalkan');
   assert.deepStrictEqual(toolMsgs.map(m => m.tool_call_id), ['call_a', 'call_b']);
 });
 
@@ -162,7 +162,7 @@ test('audit2: redirect manual per hop — ke privat/file denied, publik diikuti,
     () => web.webFetch('https://publik.example.org/mulai', {
       fetchImpl: async () => mockResponse('', { status: 302, headers: { location: 'file:///etc/passwd' } }),
     }),
-    /hanya http\/https/);
+    /only http\/https/);
 
   // Redirect relatif publik diikuti sampai URL akhir.
   const page = await web.webFetch('https://publik.example.org/lama', {
@@ -208,16 +208,16 @@ test('audit2: mode plan web minta izin seperti ask; plan non-interactive denied 
   assert.strictEqual(await checkPermission(gatePlan, 'web_search', { query: 'x' }, cwd), true);
   assert.match(asked[0], /web_search/);
   const gatePlanNo = { mode: 'plan', interactive: true, auto: false, ask: async () => 'n' };
-  assert.strictEqual(await checkPermission(gatePlanNo, 'web_fetch', { url: 'https://e.example.org' }, cwd), 'Denied oleh user.');
+  assert.strictEqual(await checkPermission(gatePlanNo, 'web_fetch', { url: 'https://e.example.org' }, cwd), 'Denied by user.');
   assert.match(
     await checkPermission({ mode: 'plan', interactive: false, auto: false, ask: async () => 'y' }, 'web_search', { query: 'x' }, cwd),
-    /butuh izin|mode plan/);
+    /needs permission|plan mode/);
   // Tool tulis di plan tetap denied tanpa prompt.
   let writeAsked = 0;
   assert.match(
     await checkPermission({ mode: 'plan', interactive: true, ask: async () => { writeAsked++; return 'y'; } },
       'write_file', { path: 'a.txt', content: 'x' }, cwd),
-    /mode plan \(project tidak diubah\)/);
+    /plan mode \(project unchanged\)/);
   assert.strictEqual(writeAsked, 0);
 });
 
@@ -320,5 +320,5 @@ test('audit7: gate.auto boolean lama = semua kategori; autoCats objek dihormati'
     ask: async () => 'n',
   };
   assert.strictEqual(await checkPermission(gateSet, 'bash', { command: 'ls' }, cwd), true);
-  assert.strictEqual(await checkPermission(gateSet, 'web_search', { query: 'x' }, cwd), 'Denied oleh user.');
+  assert.strictEqual(await checkPermission(gateSet, 'web_search', { query: 'x' }, cwd), 'Denied by user.');
 });

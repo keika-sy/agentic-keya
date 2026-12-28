@@ -88,7 +88,7 @@ test('42: guard brand/domain memindai semua file tracked, satu daftar terlarang'
 test('43: slash README <-> SLASH_HELP dua arah sama persis', () => {
   const helpBlock = binSrc.split('const SLASH_HELP = [')[1].split('];')[0];
   const code = new Set([...helpBlock.matchAll(/\['\/([a-z]+)/g)].map(m => m[1]));
-  const sec = docs['docs/mulai-cepat.md'].split('### Slash command di REPL')[1].split('## Config')[0];
+  const sec = docs['docs/mulai-cepat.md'].split('### Slash commands in REPL')[1].split('## Config')[0];
   const doc = new Set();
   for (const line of sec.split('\n')) {
     if (!line.startsWith('| `/')) continue;
@@ -106,13 +106,13 @@ test('43+51: env kode = tabel README = HELP, semantik 0|1 disebut', () => {
       for (const m of src.matchAll(/(?:process\.env|env)\.(KEYA_[A-Z_]+)/g)) code.add(m[1]);
     }
   }
-  const envSec = docs['docs/mulai-cepat.md'].split('### Environment variable')[1];
+  const envSec = docs['docs/mulai-cepat.md'].split('### Environment variables')[1];
   const doc = new Set([...envSec.matchAll(/KEYA_[A-Z_]+/g)].map(m => m[0]));
   const help = new Set(require('../lib/cli-help').HELP_ENV.flatMap(g => g[1].map(v => v[0])));
   assert.deepStrictEqual([...code].sort(), [...doc].sort(), 'kode vs README');
   assert.deepStrictEqual([...code].sort(), [...help].sort(), 'kode vs HELP');
-  assert.match(allDocs, /hanya menerima persis `1`[\s\S]{0,80}nilai lain diabaikan/);
-  assert.match(require('../lib/cli-help').helpText(80), /nilai lain diabaikan/);
+  assert.match(allDocs, /only accept exactly `1`[\s\S]{0,80}other values ignored/);
+  assert.match(require('../lib/cli-help').helpText(80), /other values ignored/);
 });
 
 test('44+46+47: CLI + signature slash terdokumentasi di README dan HELP', () => {
@@ -126,8 +126,8 @@ test('44+46+47: CLI + signature slash terdokumentasi di README dan HELP', () => 
     assert.ok(help.includes(s), 'HELP memuat ' + s);
   }
   for (const s of ['`keya provider list`', '`keya skill`', '`keya -h`', '`keya -v`',
-    '/checkpoint delete <nomor\\|id>', '/theme [nama\\|nomor]',
-    '/trust [matikan\\|nyalakan\\|ketat\\|bawaan\\|semua\\|<jenis>/<nama>]', '/revert <nomor\\|path>', '/quit']) {
+    '/checkpoint delete <number\\|id>', '/theme [name\\|number]',
+    '/trust [matikan\\|nyalakan\\|ketat\\|bawaan\\|semua\\|<kind>/<name>]', '/revert <number\\|path>', '/quit']) {
     assert.ok(allDocs.includes(s), 'README/docs memuat ' + s);
   }
   assert.ok(!help.includes('/revert [nomor|path]'), 'revert wajib argumen, bukan []');
@@ -144,9 +144,9 @@ test('45: --help/--version/-h/-v hanya argumen pertama', () => {
   // Posisi bukan pertama = argumen perintah, bukan bantuan/versi.
   const p = run(['provider', '--help']);
   assert.ok(!p.stdout.includes('Usage:'), 'provider --help tidak opening bantuan');
-  assert.match(p.stderr, /✗ Sub-perintah provider tidak dikenal: --help/);
+  assert.match(p.stderr, /✗ Unknown provider subcommand: --help/);
   const v = run(['skill', '-v']);
-  assert.match(v.stderr, /✗ Sub-perintah skill tidak dikenal: -v/);
+  assert.match(v.stderr, /✗ Unknown skill subcommand: -v/);
 });
 
 test('48+49+50: semua tool, file arsitektur, dan path state terdokumentasi', () => {
@@ -171,7 +171,7 @@ test('48+49+50: semua tool, file arsitektur, dan path state terdokumentasi', () 
 
 test('40: klaim data dibatasi, pengecualian web/clone disebut', () => {
   assert.ok(!allDocs.includes('yang\n  dikirim quit hanya request ke provider'));
-  assert.match(allDocs, /Pengecualian[\s\S]{0,200}web_search[\s\S]{0,200}install_skill[\s\S]{0,120}clone/);
+  assert.match(allDocs, /Exceptions[\s\S]{0,200}web_search[\s\S]{0,200}install_skill[\s\S]{0,120}clone/);
 });
 
 test('52+53: contoh tampilan hasil renderer + istilah tokens/session seragam', () => {
@@ -185,7 +185,7 @@ test('52+53: contoh tampilan hasil renderer + istilah tokens/session seragam', (
   assert.ok(!readme.includes('↑ Kembali ke atas'), 'README tanpa tombol kembali ke atas (vonis user)');
   assert.match(readme, /\btokens\b/, 'README memakai "tokens" (pilihan eksplisit user)');
   assert.ok(!/total [\d.]+ token\b/.test(allDocs), 'docs tanpa "total N token" singular');
-  assert.ok(!/ON —|OFF —/.test(binSrc), 'status active/mati, bukan ON/OFF');
+  assert.ok(!/ON —|OFF —/.test(binSrc), 'status on/mati, bukan ON/OFF');
 });
 
 function writeConfig(home) {
@@ -213,7 +213,7 @@ test('41: theme/swarm/markdown/syntax/treediff tersimpan; failed tulis = peringa
   writeConfig(home);
   const input = '/theme mono\n/swarm on\n/tampilan markdown off\n/tampilan syntax off\n/tampilan treediff off\n/exit\n';
   const out = runPipe(home, proj, input);
-  assert.strictEqual((out.match(/tersimpan di config/g) || []).length, 5, out);
+  assert.strictEqual((out.match(/saved to config/g) || []).length, 5, out);
   const cfg = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.strictEqual(cfg.theme, 'mono');
   assert.strictEqual(cfg.swarm.enabled, true);
@@ -232,8 +232,8 @@ fs.renameSync = (a, b) => {
 };
 `);
   const failed = runPipe(home, proj, input, {}, ['-r', preload]);
-  assert.strictEqual((failed.match(/⚠ tidak tersimpan ke config \(izin denied uji \(kode EACCES\)\) — berlaku session ini saja/g) || []).length, 5, failed);
-  assert.ok(!/— tersimpan di config/.test(failed), 'tidak mengklaim tersimpan saat failed: ' + failed);
+  assert.strictEqual((failed.match(/⚠ not saved to config \(izin denied uji \(code EACCES\)\) — this session only/g) || []).length, 5, failed);
+  assert.ok(!/— saved to config/.test(failed), 'tidak mengklaim tersimpan saat failed: ' + failed);
 });
 
 test('51: env boolean nilai selain 0/1 diabaikan, catatan env jujur', () => {
@@ -241,18 +241,18 @@ test('51: env boolean nilai selain 0/1 diabaikan, catatan env jujur', () => {
   const proj = tmp('keya-cons-proj-');
   writeConfig(home);
   const aneh = runPipe(home, proj, '/tampilan\n/exit\n', { KEYA_MARKDOWN: 'banana' });
-  assert.match(aneh, /markdown — render markdown penuh di jawaban terminal: active \(on\)/);
-  assert.ok(!aneh.includes('(dari env KEYA_MARKDOWN)'), aneh);
+  assert.match(aneh, /markdown — full markdown rendering in terminal answers: on/);
+  assert.ok(!aneh.includes('(from env KEYA_MARKDOWN)'), aneh);
   const nol = runPipe(home, proj, '/tampilan\n/exit\n', { KEYA_MARKDOWN: '0' });
-  assert.match(nol, /markdown — render markdown penuh di jawaban terminal: mati \(off\) \(dari env KEYA_MARKDOWN\)/);
+  assert.match(nol, /markdown — full markdown rendering in terminal answers: off \(from env KEYA_MARKDOWN\)/);
 });
 
 test('54: error tampil pengguna berawalan ✗ Bahasa Indonesia', () => {
   const home = tmp('keya-cons-home-');
   const env = { ...process.env, HOME: home };
   const run = (args) => spawnSync('node', [BIN, ...args], { env, encoding: 'utf8', timeout: 20000 });
-  assert.match(run(['provider', 'ngawur']).stderr, /^✗ Sub-perintah provider tidak dikenal: ngawur/m);
-  assert.match(run(['skill', 'show']).stderr, /^✗ Usage: keya skill show <nama>/m);
+  assert.match(run(['provider', 'ngawur']).stderr, /^✗ Unknown provider subcommand: ngawur/m);
+  assert.match(run(['skill', 'show']).stderr, /^✗ Usage: keya skill show <name>/m);
   assert.match(run(['ngawur']).stderr, /^✗ Unknown command/m);
   for (const f of ['bin/keya.js', 'lib/cli-help.js', 'lib/tui.js', 'lib/jobs.js', 'lib/agent.js']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8');

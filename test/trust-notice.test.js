@@ -49,18 +49,18 @@ test('startup pipa: 18 item jadi satu lines ringkas, /trust detail berkelompok',
   writeSkills(proj, 18);
   writeFile(proj, 'AGENTS.md', 'aturan project\n');
   const out = runPipe(home, proj, '/trust\n/exit\n');
-  const notice = out.split('\n').filter(l => l.includes('item project untrusted'));
+  const notice = out.split('\n').filter(l => l.includes('untrusted project items'));
   assert.strictEqual(notice.length, 1, 'satu lines ringkas startup mode ketat:\n' + out);
-  assert.match(out, /Trust project \(kepercayaan item project\): mode ketat/);
-  assert.match(notice[0].trim(), /^⚠ 19 item project untrusted · \/trust untuk melihat$/);
+  assert.match(out, /Trust project: strict/);
+  assert.match(notice[0].trim(), /^⚠ 19 untrusted project items · \/trust to view$/);
   assert.ok(!notice[0].includes('skill-'), 'lines startup tanpa daftar nama');
   assert.match(out, /Skill \(18\):/);
-  assert.match(out, /Instruksi \(1\):/);
+  assert.match(out, /Instructions \(1\):/);
   assert.match(out, /skills\/skill-00 — /);
   assert.match(out, /instruksi\/AGENTS\.md — /);
   assert.match(out, /skills\/skill-00 — untrusted/);
-  assert.match(out, /\/trust matikan <jenis>\/<nama>/);
-  assert.match(out, /\/trust nyalakan <jenis>\/<nama>/);
+  assert.match(out, /\/trust matikan <kind>\/<name>/);
+  assert.match(out, /\/trust nyalakan <kind>\/<name>/);
   assert.match(out, /\/trust bawaan/);
 });
 
@@ -69,7 +69,7 @@ test('startup pipa: 1 item disebut namanya, 0 item tidak ada lines', () => {
   writeConfig(home);
   writeSkills(proj, 1);
   const one = runPipe(home, proj, '/exit\n');
-  assert.match(one, /⚠ 1 item project untrusted \(skills\/skill-00\) · \/trust untuk melihat/);
+  assert.match(one, /⚠ 1 untrusted project items \(skills\/skill-00\) · \/trust to view/);
 
   const home2 = tmp('keya-tn-home-'); const proj2 = tmp('keya-tn-proj-');
   writeConfig(home2);
@@ -129,9 +129,9 @@ print(clean)
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
   const lines = out.split(/[\r\n]/);
-  const notice = lines.filter(l => l.includes('item project untrusted'));
+  const notice = lines.filter(l => l.includes('untrusted project items'));
   assert.strictEqual(notice.length, 1, 'tepat satu lines ringkas:\n' + out);
-  assert.strictEqual(notice[0].trim(), '⚠ 18 item project untrusted · /trust untuk melihat');
+  assert.strictEqual(notice[0].trim(), '⚠ 18 untrusted project items · /trust to view');
   const pad = notice[0].length - notice[0].trimStart().length;
   assert.ok(Math.abs(pad - (72 - pad - [...notice[0].trim()].length)) <= 1,
     'lines terpusat: "' + notice[0] + '"');
@@ -147,20 +147,20 @@ test('bawaan: startup nol lines trust, skill project active, /trust pengaturan m
   const out = runPipe(home, proj,
     '/skills\n/trust\n/trust matikan skills/skill-00\n/trust\n/trust nyalakan skills/skill-00\n/trust ketat\n/exit\n',
     { KEYA_TRUST_PROJECT: '' });
-  assert.ok(!out.includes('item project untrusted'), 'awalan bawaan bersih:\n' + out);
+  assert.ok(!out.includes('untrusted project items'), 'awalan bawaan bersih:\n' + out);
   assert.match(out, /skill-00/, 'skill project tampil active di /skills');
-  assert.match(out, /Trust project \(kepercayaan item project\): mode bawaan/);
+  assert.match(out, /Trust project: default/);
   assert.match(out, /skills\/skill-00 — active/);
-  assert.match(out, /\[trust\] skills\/skill-00 dimatikan/);
-  assert.match(out, /skills\/skill-00 — dimatikan/);
-  assert.match(out, /\[trust\] skills\/skill-00 dipercaya/);
-  assert.match(out, /\[trust\] mode ketat/);
+  assert.match(out, /\[trust\] skills\/skill-00 off/);
+  assert.match(out, /skills\/skill-00 — off/);
+  assert.match(out, /\[trust\] skills\/skill-00 trusted/);
+  assert.match(out, /\[trust\] strict mode/);
   const cfg = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.strictEqual(cfg.trustProject, false, 'mode ketat tersimpan di config');
   // Sesi berikut tanpa env: config ketat yang bicara, lines ringkas balik.
   const strictOut = runPipe(home, proj, '/trust bawaan\n/exit\n', { KEYA_TRUST_PROJECT: '' });
-  assert.match(strictOut, /item project untrusted/);
-  assert.match(strictOut, /\[trust\] mode bawaan/);
+  assert.match(strictOut, /untrusted project items/);
+  assert.match(strictOut, /\[trust\] default mode/);
   const cfg2 = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.strictEqual(cfg2.trustProject, true);
 });

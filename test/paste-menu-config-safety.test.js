@@ -191,13 +191,13 @@ test('13: paste raksasa terpotong jujur, memori terbatas', () => {
   const out = tr.feed(PS + '1234567890' + 'ABCDEF' + PE);
   const isi = tr.restore(out);
   assert.ok(isi.startsWith('1234567890'), isi);
-  assert.ok(isi.includes('[tempelan terpotong: 6 karakter dibuang, batas 10]'), isi);
+  assert.ok(isi.includes('[paste truncated: 6 chars dropped, limit 10]'), isi);
   assert.ok(!isi.includes('ABCDEF'), 'kelebihan benar-benar dibuang');
   // Overflow lintas chunk dihitung juga.
   const tr2 = new InputTransformer({ pasteMaxChars: 5 });
   tr2.feed(PS + 'abcde');
   const out2 = tr2.feed('fgh' + PE);
-  assert.ok(tr2.restore(out2).includes('3 karakter dibuang'), tr2.restore(out2));
+  assert.ok(tr2.restore(out2).includes('3 chars dropped'), tr2.restore(out2));
 });
 
 test('13: paste tak tertutup melewati batas durasi ditutup dengan penanda', async () => {
@@ -209,7 +209,7 @@ test('13: paste tak tertutup melewati batas durasi ditutup dengan penanda', asyn
   assert.strictEqual(flushed.length, 1);
   assert.strictEqual(
     tr.restore(flushed[0]),
-    'halo\nlines kedua\n[tempelan tidak tertutup: dipotong sesudah batas waktu]');
+    'halo\nlines kedua\n[paste not closed: cut after timeout]');
   assert.strictEqual(tr.feed('x\r'), 'x\r', 'input berikutnya tidak tertelan');
 });
 
@@ -243,10 +243,10 @@ const readCfg = () => fs.readFileSync(cfgPath, 'utf8');
 
 test('14: config "halo" — baca error, save model menolak, file utuh', () => {
   writeCfg('"halo"');
-  assert.throws(() => cfgLib.loadStore(false), /harus objek JSON, bukan string/);
+  assert.throws(() => cfgLib.loadStore(false), /must be a JSON object, not string/);
   const r = cfgLib.persistProviderModel('default', 'model-baru');
   assert.strictEqual(r.saved, false);
-  assert.match(r.error, /harus objek JSON, bukan string/);
+  assert.match(r.error, /must be a JSON object, not string/);
   assert.throws(
     () => cfgLib.saveStore({ activeProvider: 'x', providers: { x: { model: 'm' } }, theme: 'default' }),
     cfgLib.ConfigError);
@@ -262,20 +262,20 @@ test('14: config "halo" — loadConfig stopped dengan msgs jelas (child)', () =>
       { env: { ...process.env, HOME: tmpHome }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) { status = e.status; stderr = e.stderr || ''; }
   assert.strictEqual(status, 1);
-  assert.match(stderr, /Config rusak di ~\/.keya\/config\.json: isi config harus objek JSON, bukan string/);
+  assert.match(stderr, /Broken config at ~\/.keya\/config\.json: config content must be a JSON object, not string/);
   assert.strictEqual(readCfg(), '"halo"');
 });
 
 test('14: array/angka/null/providers rusak — semua error jujur, file utuh', () => {
   const kasus = [
-    ['[1,2]', /bukan array/],
-    ['42', /bukan number/],
-    ['null', /bukan null/],
-    ['true', /bukan boolean/],
-    ['{"providers":"bukan-objek"}', /field "providers" harus objek, bukan string/],
-    ['{"providers":[1]}', /field "providers" harus objek, bukan array/],
-    ['{"providers":{"a":"bukan-objek"}}', /provider "a" harus objek, bukan string/],
-    ['{"providers":{"a":null}}', /provider "a" harus objek, bukan null/],
+    ['[1,2]', /must be a JSON object, not array/],
+    ['42', /must be a JSON object, not number/],
+    ['null', /must be a JSON object, not null/],
+    ['true', /must be a JSON object, not boolean/],
+    ['{"providers":"bukan-objek"}', /field "providers" must be an object, not string/],
+    ['{"providers":[1]}', /field "providers" must be an object, not array/],
+    ['{"providers":{"a":"bukan-objek"}}', /provider "a" must be an object, not string/],
+    ['{"providers":{"a":null}}', /provider "a" must be an object, not null/],
   ];
   for (const [txt, pola] of kasus) {
     writeCfg(txt);

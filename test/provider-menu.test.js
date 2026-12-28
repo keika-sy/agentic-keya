@@ -79,12 +79,12 @@ test('menu e2e: daftar→pakai→model→rename→key→tes→segarkan→cari→
   assert.ok(!h.output.text().includes('kunci-baru'), 'apiKey baru tidak bocor ke layar');
   // Switch model satu sempat jalan sebelum didelete: terbukti dari log.
   assert.ok(h.logs.some(l => l.includes('Model satu: beta-2')), h.logs.join(' | '));
-  assert.ok(h.logs.some(l => l.includes('Provider active: dua')));
-  assert.ok(h.logs.some(l => l.includes('List model satu diperbarui: 3 model')));
-  assert.ok(h.shown.some(s => s.includes('✓ dua-baru terhubung') && s.includes('3 model')), h.shown.join(' | '));
+  assert.ok(h.logs.some(l => l.includes('Provider on: dua')));
+  assert.ok(h.logs.some(l => l.includes('Model list satu updated: 3 models')));
+  assert.ok(h.shown.some(s => s.includes('✓ dua-baru connected') && s.includes('3 model')), h.shown.join(' | '));
   assert.ok(h.shown.some(s => s.includes('satu:alpha-1') && s.includes('dua-baru:alpha-9')), 'cari model ketemu lintas provider');
-  assert.ok(h.shown.some(s => s.includes('✓ provider active "dua-baru" ada')), 'validasi active ok');
-  assert.ok(h.shown.some(s => s.includes('⚠ satu: API key kosong')), 'validasi peringatan key kosong');
+  assert.ok(h.shown.some(s => s.includes('✓ active provider "dua-baru" in list')), 'validasi active ok');
+  assert.ok(h.shown.some(s => s.includes('⚠ satu: API key empty')), 'validasi peringatan key kosong');
   const backups = fs.readdirSync(path.join(h.keyaDir, 'backups'));
   assert.strictEqual(backups.length, 1);
   assert.strictEqual(fs.statSync(path.join(h.keyaDir, 'backups', backups[0])).mode & 0o777, 0o600, 'backup 0600');
@@ -112,7 +112,7 @@ test('menu: tambah provider lewat wizard lalu kembali ke menu', async () => {
   h.session.close();
   assert.strictEqual(h.store.providers.tiga.baseURL, 'https://api.example.com/v1');
   assert.strictEqual(h.store.providers.tiga.model, 'model-tiga');
-  assert.ok(h.logs.some(l => l.includes('Provider "tiga" tersimpan')));
+  assert.ok(h.logs.some(l => l.includes('Provider "tiga" saved')));
   fs.rmSync(h.dir, { recursive: true, force: true });
 });
 
@@ -155,7 +155,7 @@ test('menu: restore backup mengembalikan config + backup-otomatis tercipta', asy
   const cfg = JSON.parse(fs.readFileSync(h.configPath, 'utf8'));
   assert.strictEqual(cfg.activeProvider, 'lama', 'config hasil restore');
   const files = fs.readdirSync(backupsDir);
-  assert.ok(files.some(f => f.includes('sebelum-restore')), 'backup-otomatis tercipta: ' + files.join(','));
+  assert.ok(files.some(f => f.includes('before-restore')), 'backup-otomatis tercipta: ' + files.join(','));
   assert.ok(h.shown.some(s => s.includes('lama — model-lama')), 'daftar sesudah restore pakai store baru');
   fs.rmSync(h.dir, { recursive: true, force: true });
 });
@@ -168,7 +168,7 @@ test('menu: validasi menangkap provider active hilang', async () => {
   h.send(ESC);
   await p;
   h.session.close();
-  assert.ok(h.shown.some(s => s.includes('✗ provider active "hantu" tidak ada')), h.shown.join(' | '));
+  assert.ok(h.shown.some(s => s.includes('✗ active provider "hantu" not in provider list')), h.shown.join(' | '));
   fs.rmSync(h.dir, { recursive: true, force: true });
 });
 
@@ -183,7 +183,7 @@ test('menu: Esc di sub-steps kembali ke menu, Ctrl+C melempar CancelError', asyn
   await assert.rejects(p, (e) => e instanceof CancelError && e.ctrlC === true);
   h.session.close();
   assert.strictEqual(h.store.activeProvider, 'satu', 'tidak ada perubahan');
-  assert.ok(h.logs.some(l => l.includes('kembali ke menu')));
+  assert.ok(h.logs.some(l => l.includes('back to menu')));
   fs.rmSync(h.dir, { recursive: true, force: true });
 });
 

@@ -149,7 +149,7 @@ test('mcp e2e: initialize + tools/list + tools/call, sanitasi nama, env apiKey t
     assert.ok(log.some(e => e.method === 'tools/list'));
     assert.ok(log.some(e => e.method === 'tools/call'));
     await assert.rejects(() => mgr.callTool('mcp__dummy__gagal', {}), /dummy gagal total/, 'isError jadi error jujur');
-    await assert.rejects(() => mgr.callTool('mcp__tidakada__x', {}), /tidak dikenal|tidak tersedia/);
+    await assert.rejects(() => mgr.callTool('mcp__tidakada__x', {}), /unknown\/unavailable/);
   } finally {
     delete process.env.KEYA_API_KEY;
     await mgr.closeAll();
@@ -190,7 +190,7 @@ test('mcp timeout + server mati: error jujur, session lanjut, restart panggilan 
     await mgr.toolDefs();
     await assert.rejects(() => mgr.callTool('mcp__dummy__lambat', {}), /timeout/i);
     assert.strictEqual(await mgr.callTool('mcp__dummy__sapa', { nama: 'B' }), 'halo B', 'sesudah timeout server tetap bisa dipanggil');
-    await assert.rejects(() => mgr.callTool('mcp__dummy__mati', {}), /mati|quit|putus/i);
+    await assert.rejects(() => mgr.callTool('mcp__dummy__mati', {}), /down mid-call|process exited/i);
     assert.strictEqual(await mgr.callTool('mcp__dummy__sapa', { nama: 'C' }), 'halo C', 'server di-restart panggilan berikut');
   } finally { await mgr.closeAll(); }
 });
@@ -215,7 +215,7 @@ test('mcp gate: plan menolak, ask prompt, yolo lolos, non-interactive menolak', 
   const { checkPermission } = require('../lib/agent');
   const name = 'mcp__dummy__sapa';
   const plan = await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'y' }, name, { nama: 'A' }, '/tmp');
-  assert.match(String(plan), /mode plan \(project tidak diubah\)/, 'plan menolak tool MCP: ' + plan);
+  assert.match(String(plan), /plan mode \(project unchanged\)/, 'plan menolak tool MCP: ' + plan);
   let summary = '';
   const askNo = await checkPermission(
     { mode: 'ask', interactive: true, auto: false, ask: async (s) => { summary = s; return 'n'; } },
@@ -258,7 +258,7 @@ test('mcp runTurn: tool terekspos ke model, hasil balik; plan denied tanpa meman
       cwd: proj, home, out: outSink(), mcp: mgr,
       gate: { mode: 'plan', interactive: false, auto: false, ask: async () => 'n' },
     });
-    assert.match(messages2.find(m => m.role === 'tool').content, /Denied: mode plan/);
+    assert.match(messages2.find(m => m.role === 'tool').content, /Denied: plan mode/);
     assert.strictEqual(fs.readFileSync(logFile, 'utf8').split('tools/call').length, callsBefore,
       'plan: tools/call tidak sampai ke server');
   } finally { await mgr.closeAll(); srv.close(); }
@@ -303,20 +303,20 @@ test('worktree: new/list/rm, duplikat denied, branch dipertahankan tanpa --branc
   assert.strictEqual(wt.branch, 'keya/fitur-a');
   assert.strictEqual(wt.path, path.join(proj, '.keya', 'worktrees', 'fitur-a'));
   assert.strictEqual(fs.readFileSync(path.join(wt.path, 'a.txt'), 'utf8'), 'awal\n');
-  assert.throws(() => createWorktree({ cwd: proj, name: 'fitur-a' }), /sudah ada/);
+  assert.throws(() => createWorktree({ cwd: proj, name: 'fitur-a' }), /already exists/);
   const list = listWorktrees({ cwd: proj });
   assert.ok(list.some(w => w.name === 'fitur-a' && w.branch === 'keya/fitur-a' && !w.dirty), JSON.stringify(list));
   const rm = removeWorktree({ cwd: proj, name: 'fitur-a' });
   assert.ok(!fs.existsSync(wt.path), 'worktree terdelete');
   assert.match(git('branch', '--list', 'keya/fitur-a'), /keya\/fitur-a/, 'branch dipertahankan tanpa --branch');
-  assert.match(rm.text, /branch.*dipertahankan|dipertahankan.*branch/i);
+  assert.match(rm.text, /Branch .* kept/);
   // Buat lagi nama sama sesudah rm: branch lama masih ada -> tolak jujur.
-  assert.throws(() => createWorktree({ cwd: proj, name: 'fitur-a' }), /branch.*sudah ada|sudah ada.*branch/i);
+  assert.throws(() => createWorktree({ cwd: proj, name: 'fitur-a' }), /branch .* already exists/i);
   git('branch', '-D', 'keya/fitur-a');
   createWorktree({ cwd: proj, name: 'fitur-b' });
   const rm2 = removeWorktree({ cwd: proj, name: 'fitur-b', branch: true });
   assert.strictEqual(git('branch', '--list', 'keya/fitur-b').trim(), '', '--branch mengdelete branch');
-  assert.match(rm2.text, /branch.*didelete|didelete.*branch/i);
+  assert.match(rm2.text, /Branch .* deleted/);
 });
 
 test('worktree: kotor denied tanpa --force, --force mengdelete', () => {
@@ -325,7 +325,7 @@ test('worktree: kotor denied tanpa --force, --force mengdelete', () => {
   const wt = createWorktree({ cwd: proj, name: 'kotor' });
   writeFile(wt.path, 'baru.txt', 'belum commit\n');
   assert.ok(listWorktrees({ cwd: proj }).find(w => w.name === 'kotor').dirty, 'status kotor terdeteksi');
-  assert.throws(() => removeWorktree({ cwd: proj, name: 'kotor' }), /kotor|belum.*commit|--force/i);
+  assert.throws(() => removeWorktree({ cwd: proj, name: 'kotor' }), /dirty|uncommitted|--force/i);
   assert.ok(fs.existsSync(wt.path), 'denied = tidak terdelete');
   removeWorktree({ cwd: proj, name: 'kotor', force: true });
   assert.ok(!fs.existsSync(wt.path));
@@ -335,12 +335,12 @@ test('worktree: nama invalid + bukan repo git denied jujur', () => {
   const { createWorktree, listWorktrees, validateWorktreeName } = require('../lib/worktree');
   const { proj } = gitRepo();
   for (const bad of ['../x', 'a b', '', '-x', 'a..b', 'a/b', '.tersembunyi', 'x'.repeat(100)]) {
-    assert.throws(() => validateWorktreeName(bad), /nama/i, JSON.stringify(bad));
-    assert.throws(() => createWorktree({ cwd: proj, name: bad }), /nama/i, JSON.stringify(bad));
+    assert.throws(() => validateWorktreeName(bad), /invalid worktree name/i, JSON.stringify(bad));
+    assert.throws(() => createWorktree({ cwd: proj, name: bad }), /invalid worktree name/i, JSON.stringify(bad));
   }
   const bukan = tmp('keya-v029-bukan-git-');
-  assert.throws(() => createWorktree({ cwd: bukan, name: 'x' }), /bukan repo git/i);
-  assert.throws(() => listWorktrees({ cwd: bukan }), /bukan repo git/i);
+  assert.throws(() => createWorktree({ cwd: bukan, name: 'x' }), /not a git repo/i);
+  assert.throws(() => listWorktrees({ cwd: bukan }), /not a git repo/i);
 });
 
 test('pipa: /worktree new/list/rm + /help memuat /mcp dan /worktree', () => {
@@ -355,8 +355,8 @@ test('pipa: /worktree new/list/rm + /help memuat /mcp dan /worktree', () => {
   assert.ok(!fs.existsSync(path.join(proj, '.keya', 'worktrees', 'coba')), 'rm lewat pipa mengdelete');
   const bukan = tmp('keya-v029-bukan-git-');
   const r2 = runPipe(home, bukan, '/worktree list\n/mcp\n/exit\n');
-  assert.match(r2.out, /bukan repo git/i, r2.out);
-  assert.match(r2.out, /belum ada server MCP|belum ada.*mcp/i, r2.out);
+  assert.match(r2.out, /not a git repo/i, r2.out);
+  assert.match(r2.out, /no MCP servers yet/i, r2.out);
 });
 
 // ---------- spawn_agent isolation worktree ----------
@@ -409,7 +409,7 @@ test('spawn_agent isolation: plan menolak, nilai asing denied, tool def memuat i
   await assert.rejects(
     () => spawnSubagent({ cfg, cwd: proj, home, task: 'x', isolation: 'worktree',
       gate: { mode: 'plan', interactive: false, auto: false, ask: async () => 'n' } }),
-    /mode plan \(project tidak diubah\)/, 'plan menolak membuat worktree');
+    /plan mode \(project unchanged\)/, 'plan menolak membuat worktree');
   await assert.rejects(
     () => spawnSubagent({ cfg, cwd: proj, home, task: 'x', isolation: 'kotak-pasir', gate: gateYolo() }),
     /isolation/, 'nilai isolation asing denied jujur');

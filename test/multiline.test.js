@@ -40,7 +40,7 @@ test('paste besar: token ringkasan di lines input, isi utuh saat restore', () =>
   const tr = new InputTransformer();
   const isi = Array.from({ length: 50 }, (_, i) => 'lines ' + (i + 1)).join('\n');
   const out = tr.feed(PS + isi + PE);
-  assert.strictEqual(out, '[tempelan 50 lines #1]');
+  assert.strictEqual(out, '[paste 50 lines #1]');
   assert.strictEqual(tr.restore('cek ini: ' + out), 'cek ini: ' + isi);
   // Token yang diubah user tidak diekspansi (terkirim apa adanya).
   assert.strictEqual(tr.restore('[tempelan 50 lines]'), '[tempelan 50 lines]');
@@ -132,7 +132,7 @@ test('paste besar tanpa penanda: token ringkasan, isi utuh', () => {
   const tr = new InputTransformer({ onFlush: () => {} });
   const isi = Array.from({ length: 20 }, (_, i) => 'lines ' + (i + 1)).join('\r');
   const out = tr.feed(isi);
-  assert.strictEqual(out, '[tempelan 20 lines #1]');
+  assert.strictEqual(out, '[paste 20 lines #1]');
   assert.strictEqual(tr.restore(out), isi.replace(/\r/g, '\n'));
 });
 
@@ -320,7 +320,7 @@ print(clean)
   assert.ok(out.includes('PASTE_ON:True'), 'bracketed paste diaktifkan: ' + out.slice(0, 500));
   assert.ok(out.includes('PASTE_OFF:True'), 'bracketed paste dimatikan bersih saat quit');
   const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
-  assert.ok(flat.includes('[tempelan 50 lines #1]'), 'token ringkasan tampil di prompt');
+  assert.ok(flat.includes('[paste 50 lines #1]'), 'token ringkasan tampil di prompt');
   assert.ok(flat.includes('error: HTTPError'), 'kotak You memuat semua lines tempelan');
   assert.ok(flat.includes('/expand'), 'slash /help satu lines tetap jalan');
 });

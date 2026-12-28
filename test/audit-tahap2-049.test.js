@@ -117,14 +117,14 @@ test('tahap2-5: anggaran total injeksi system prompt + laporan terpotong untuk /
   });
   assert.ok(sp.length < 27000, 'total prompt dibatasi anggaran: ' + sp.length);
   assert.ok(report.truncated.length >= 2, 'yang terpotong dilaporkan: ' + report.truncated);
-  assert.match(sp, /dipotong: anggaran total injeksi/);
+  assert.match(sp, /trimmed: system-prompt injection budget/);
   const ctx = require('../lib/context');
   const analysis = ctx.analyzeContext({
     messages: [{ role: 'system', content: sp }],
     systemParts: { rules: report.blocks.rules, skills: '', truncated: report.truncated },
     toolDefs: [],
   });
-  assert.match(ctx.formatContext(analysis, {}), /injeksi system prompt terpotong/);
+  assert.match(ctx.formatContext(analysis, {}), /system prompt injection cut/);
 });
 
 test('tahap2-5: cap per sumber — rules total, indeks agent, indeks skill', () => {
@@ -134,21 +134,21 @@ test('tahap2-5: cap per sumber — rules total, indeks agent, indeks skill', () 
   })) };
   const text = rules.alwaysRulesText(many);
   assert.ok(text.length <= rules.MAX_RULES_TOTAL_CHARS + 300, 'rules total dicap: ' + text.length);
-  assert.match(text, /tidak dimuat karena anggaran total rules|dipotong/);
+  assert.match(text, /not loaded, total rules budget|cut/);
 
   const agents = require('../lib/agents');
   const idx = agents.agentIndexPrompt({ agents: Array.from({ length: 80 }, (_, i) => ({
     name: 'agent-' + i, trusted: true, description: 'd'.repeat(1000), model: null,
   })) });
   assert.ok(idx.length < 50 * 200, 'indeks agent dicap: ' + idx.length);
-  assert.match(idx, /30 agent lain tidak diindeks/);
+  assert.match(idx, /30 more agents not indexed/);
 
   const skills = require('../lib/skills');
   const sidx = skills.skillIndexPrompt({ skills: Array.from({ length: 200 }, (_, i) => ({
     name: 'skill-' + i, trusted: true, description: 'd'.repeat(300),
   })) });
   assert.ok(sidx.length < 10000, 'indeks skill dicap: ' + sidx.length);
-  assert.match(sidx, /tidak diindeks \(anggaran indeks/);
+  assert.match(sidx, /not indexed \(index budget/);
 });
 
 // ---------- temuan 6: auto-compact ----------
@@ -159,7 +159,7 @@ test('tahap2-6: ambang 75%, cap transkrip total, deteksi window /models', () => 
   const lines = Array.from({ length: 200 }, (_, i) => 'USER: ' + 'x'.repeat(1000) + i);
   const capped = compact.capTranscript(lines);
   assert.ok(capped.length <= compact.COMPACT_TRANSCRIPT_MAX_CHARS, 'transkrip dicap total');
-  assert.match(capped, /transkrip ringkasan dipotong/);
+  assert.match(capped, /summary transcript cut/);
 
   const { parseModelsContextWindows } = require('../lib/agent-transport');
   const wins = parseModelsContextWindows({ data: [
@@ -189,7 +189,7 @@ test('tahap2-6+7: konteks penuh berulang -> compact boleh ulang maks 2x, notifik
   const { srv, base } = await mockServer(async (req, res) => {
     const body = await readBody(req);
     const text = JSON.stringify(body.messages || []);
-    if (/Ringkas percakapan/.test(text)) {
+    if (/Summarize the conversation/.test(text)) {
       seen.compact++;
       seen.maxTokens = body.max_tokens;
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -225,9 +225,9 @@ test('tahap2-6+7: konteks penuh berulang -> compact boleh ulang maks 2x, notifik
     assert.strictEqual(seen.compact, 2, 'compact diulang sesudah masih penuh (dulu sekali lalu menyerah)');
     assert.strictEqual(seen.chat, 3);
     assert.strictEqual(seen.maxTokens, 2048, 'ringkasan dibatasi max_tokens');
-    assert.ok(r.notes.some(n => /auto-compact: konteks ~[\d.]+ tokens .*meringkas/.test(n)),
+    assert.ok(r.notes.some(n => /auto-compact: context ~[\d.]+ tokens .*summarizing/.test(n)),
       'pemberitahuan mulai: ' + r.notes.join(' | '));
-    assert.ok(r.notes.some(n => /konteks dipadatkan ~[\d.]+ → ~[\d.]+ tokens/.test(n)),
+    assert.ok(r.notes.some(n => /context compacted ~[\d.]+ → ~[\d.]+ tokens/.test(n)),
       'pemberitahuan hasil token: ' + r.notes.join(' | '));
     const compactRow = Object.values(stats.byKey).find(row => row.label === 'compact');
     assert.ok(compactRow && compactRow.total === 2100, 'biaya compact tercatat di /cost: ' + JSON.stringify(stats.byKey));
@@ -264,7 +264,7 @@ test('tahap2-7: estimasi lengkap (skema tool+tool_calls+gambar) + reservasi in-f
   const guardStats = cost.newCostStats();
   cost.reserveTokens(guardStats, 10000);
   const guard = resilience.createBudgetGuard({ stats: guardStats, tokenBudget: 10000, note: () => {} });
-  return assert.rejects(guard.check(), /Budget tokens session habis/);
+  return assert.rejects(guard.check(), /Session token budget exhausted/);
 });
 
 test('tahap2-7: retry tercatat di /cost sebagai lines perkiraan terpisah', async () => {
@@ -304,7 +304,7 @@ test('tahap2-8: cap laporan lane + state cap total per giliran', () => {
   const big = 'x'.repeat(50000);
   const capped = swarm.capLaneReport(big);
   assert.ok(capped.length <= swarm.LANE_REPORT_MAX_CHARS, 'laporan lane dicap');
-  assert.match(capped, /laporan lane dipotong/);
+  assert.match(capped, /lane report cut/);
   assert.strictEqual(swarm.capLaneReport('pendek'), 'pendek');
   const turn = swarm.prepareSwarmTurn(
     { swarm: { enabled: true, maxAgents: 3 } },
@@ -319,7 +319,7 @@ test('tahap2-8: batch spawn melebihi maxAgents — kelebihan denied jujur, not r
   const { srv, base } = await mockServer(async (req, res) => {
     const body = await readBody(req);
     const msgs = body.messages || [];
-    const isCoordinator = msgs.some(m => m.role === 'system' && /MODE SWARM/.test(String(m.content || '')));
+    const isCoordinator = msgs.some(m => m.role === 'system' && /SWARM MODE/.test(String(m.content || '')));
     const hasTool = msgs.some(m => m.role === 'tool');
     if (isCoordinator && !hasTool) {
       const calls = Array.from({ length: 5 }, (_, i) => ({
@@ -347,7 +347,7 @@ test('tahap2-8: batch spawn melebihi maxAgents — kelebihan denied jujur, not r
     });
     assert.strictEqual(childRuns, 2, 'hanya maxAgents lane yang benar-benar jalan');
     const toolResults = messages.filter(m => m.role === 'tool').map(m => String(m.content));
-    assert.strictEqual(toolResults.filter(t => /batas total lane per giliran/.test(t)).length, 3,
+    assert.strictEqual(toolResults.filter(t => /total lane cap per turn/.test(t)).length, 3,
       '3 kelebihan denied jujur ke model: ' + toolResults.join(' || '));
     assert.strictEqual(messages[messages.length - 1].content, 'sintesis done');
   } finally { srv.close(); }

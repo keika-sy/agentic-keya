@@ -163,7 +163,7 @@ async function editTurn(out, opts) {
   r.endResponse();
   const args = { path: 'app.js', old_string: 'const lama = 1', new_string: 'const baru = 2\nconsole.log(baru)' };
   r.toolStart('edit_file', args, {});
-  r.toolResult('edit_file', 'OK: app.js diedit', false, args, { oldContent: 'const lama = 1\n' });
+  r.toolResult('edit_file', 'OK: app.js edited', false, args, { oldContent: 'const lama = 1\n' });
   r.beginResponse();
   r.text('Beres.\n');
   r.endResponse();
@@ -199,7 +199,7 @@ test('renderer kotak: write 30 lines -> 10 isi + penanda … +20 lines lain', as
   assert.ok(text.includes('+30 −0 lines'), text);
   assert.ok(text.includes('console.log(10);'), text);
   assert.ok(!text.includes('console.log(11);'), text);
-  assert.ok(text.includes('… +20 tersembunyi · /expand'), text);
+  assert.ok(text.includes('… +20 hidden lines · /expand full diff'), text);
   for (const l of text.split('\n').filter(Boolean)) assert.strictEqual(ui.visLen(l), 60, l);
 });
 
@@ -225,9 +225,9 @@ test('renderer: toggle mati / env KEYA_TREE_DIFF=0 / pipa / failed = hitungan sa
   const rg = new LinearRenderer(failed, null, { env: {} });
   const args = { path: 'app.js', old_string: 'const lama = 1', new_string: 'const baru = 2' };
   rg.toolStart('edit_file', args, {});
-  rg.toolResult('edit_file', 'Denied oleh user.', true, args, { oldContent: 'const lama = 1\n' });
+  rg.toolResult('edit_file', 'Denied by user.', true, args, { oldContent: 'const lama = 1\n' });
   rg.flushTree(true);
-  assert.ok(failed.text().includes('Denied oleh user.') && !failed.text().includes('const baru'), failed.text());
+  assert.ok(failed.text().includes('Denied by user.') && !failed.text().includes('const baru'), failed.text());
 });
 
 test('renderer NO_COLOR TTY: mini-diff tampil polos tanpa ANSI di lines-nya', async () => {
@@ -248,7 +248,7 @@ test('dashboard: mini-diff di panel EKSEKUSI, toggle cfg.treeDiff mati', () => {
     tui.draw = () => {};
     const args = { path: 'app.js', old_string: 'const lama = 1', new_string: 'const baru = 2\nconsole.log(baru)' };
     tui.toolStart('edit_file', args);
-    tui.toolResult('edit_file', 'OK: app.js diedit', false, args, { oldContent: 'const lama = 1\n' });
+    tui.toolResult('edit_file', 'OK: app.js edited', false, args, { oldContent: 'const lama = 1\n' });
     return tui.execLines(50).map(l => ui.strip(l));
   };
   const on = mk({ provider: 'p', model: 'm' });
@@ -362,6 +362,6 @@ print('FILE_OK' if open(os.path.join(cwd, 'app.js')).read() == 'const baru = 2\\
   assert.ok(out.includes('+ console.log(baru)'), out);
   assert.ok(out.includes('RAW_SYM_OK'), out);                // simbol −/+ berwarna, nol latar diff
   assert.ok(out.includes('treediff — mini-diff'), out);          // slash status
-  assert.ok(out.includes('[tampilan] treediff off'), out);       // slash off tersimpan
+  assert.ok(out.includes('[display] treediff off'), out);       // slash off tersimpan
   assert.ok(out.includes('FILE_OK'), out);
 });

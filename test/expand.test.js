@@ -55,8 +55,8 @@ test('expandDiffData: semua lines berubah + hitungan, biner/bukan write-edit nul
 });
 
 test('hiddenDiffMarker: petunjuk /expand, memendek di lebar sempit', () => {
-  assert.strictEqual(hiddenDiffMarker(71, 60), '… +71 lines tersembunyi · /expand untuk diff penuh');
-  assert.strictEqual(hiddenDiffMarker(71, 28), '… +71 tersembunyi · /expand');
+  assert.strictEqual(hiddenDiffMarker(71, 60), '… +71 hidden lines · /expand full diff');
+  assert.strictEqual(hiddenDiffMarker(71, 28), '… +71 hidden · /expand');
   assert.ok(hiddenDiffMarker(71, 28).length <= 28);
 });
 
@@ -73,9 +73,9 @@ test('expandDiffText: penuh berkepala, multi-file, filter, kosong, tidak ketemu'
   const satu = expandDiffText(diffs, 'big.js', { width: 60, plain: true });
   assert.ok(satu.includes('src/big.js') && !satu.includes('lain.js'), satu);
   const miss = expandDiffText(diffs, 'tidakada.js', { width: 60, plain: true });
-  assert.ok(miss.includes('tidak ada diff') && miss.includes('src/big.js'), miss);
-  assert.ok(expandDiffText([], '', {}).includes('belum ada perubahan'));
-  assert.ok(expandDiffText(null, '', {}).includes('session baru mulai kosong'));
+  assert.ok(miss.includes('no diff for') && miss.includes('src/big.js'), miss);
+  assert.ok(expandDiffText([], '', {}).includes('no file changes'));
+  assert.ok(expandDiffText(null, '', {}).includes('new session starts empty'));
 });
 
 test('renderer: store session — commit akhir giliran, multi-file, file sama digabung, giliran kosong tidak menimpa', async () => {
@@ -95,7 +95,7 @@ test('renderer: store session — commit akhir giliran, multi-file, file sama di
   assert.strictEqual(store.lastDiffs.length, 2);
   assert.strictEqual(store.lastDiffs[0].path, 'big.js');
   assert.strictEqual(store.lastDiffs[0].lines.length, 32, 'write 30 + edit 2 digabung satu file');
-  assert.ok(out.text().includes('… +20 tersembunyi · /expand'), out.text());
+  assert.ok(out.text().includes('… +20 hidden lines · /expand full diff'), out.text());
   // Giliran berikut tanpa perubahan: diff terakhir tetap yang lama.
   const r2 = new LinearRenderer(fakeOut(60), null, { env: {}, diffStore: store });
   await r2.usage({ total_tokens: 1 }, { provider: 'p', model: 'm' }, { steps: 1, durationMs: 10 });
@@ -110,22 +110,22 @@ test('renderer: store session — commit akhir giliran, multi-file, file sama di
 });
 
 test('briefArgs bash: awalan cd ditandai, tidak dibuang diam-diam (temuan 36)', () => {
-  assert.ok(briefArgs('bash', { command: 'cd ~ && python3 viewsource.py example.com' }).startsWith('(di ~) python3 viewsource.py'));
+  assert.ok(briefArgs('bash', { command: 'cd ~ && python3 viewsource.py example.com' }).startsWith('(in ~) python3 viewsource.py'));
   const cdBrief = briefArgs('bash', { command: 'cd . && ls fetch-output.txt 2>/dev/null && head -5 fetch-output.txt' });
-  assert.ok(cdBrief.startsWith('(di .) ls') && cdBrief.includes('fetch-output.txt'), cdBrief);
-  assert.ok(briefArgs('bash', { command: 'cd "/folder saya" && cd sub; make test' }).includes('(di sub) make test'));
+  assert.ok(cdBrief.startsWith('(in .) ls') && cdBrief.includes('fetch-output.txt'), cdBrief);
+  assert.ok(briefArgs('bash', { command: 'cd "/folder saya" && cd sub; make test' }).includes('(in sub) make test'));
 });
 
 test('formatTree width: label + anak dipotong elipsis, mark/durasi/exit utuh', () => {
   for (const w of [36, 56, 76, 116]) {
     const lines = formatTree([
       { label: '⚙ bash ls fetch-output.txt 2>/dev/null && head -5 fetch-output.txt', mark: '✓', dur: '1,1s', child: '[3] konfirmasi klien terkirim (cc=a4d1efa97f49cc1fb7a6a495d0123456789abcdef)' },
-      { label: '⚙ bash python3 script_panjang.py --argumen-sangat-panjang sekali', mark: '✗', dur: '10,5s', child: 'hasil akhir yang sangat panjang sekali untuk ditampilkan (kode quit 3)' },
+      { label: '⚙ bash python3 script_panjang.py --argumen-sangat-panjang sekali', mark: '✗', dur: '10,5s', child: 'hasil akhir yang sangat panjang sekali untuk ditampilkan (exit 3)' },
     ], { width: w });
     for (const l of lines) assert.ok(ui.visLen(l) <= w, `w=${w}: ${l} (${ui.visLen(l)})`);
     assert.ok(lines[0].endsWith('✓ 1,1s'), lines[0]);
     assert.ok(lines[2].endsWith('✗ 10,5s'), lines[2]);
-    assert.ok(lines[3].endsWith('(kode quit 3)'), lines[3]);
+    assert.ok(lines[3].endsWith('(exit 3)'), lines[3]);
     if (w < 76) assert.ok(lines.some(l => l.includes('…')), lines.join('\n'));
   }
   // Overview ask_user: jawaban sesudah → utuh, pertanyaan dipotong.
@@ -273,7 +273,7 @@ print('LINE30_COUNT', clean.count('console.log(30);'))
   child.stdout.on('data', d => { out += d; });
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
-  assert.ok(out.includes('… +20 lines tersembunyi · /expand untuk diff penuh'), out);
+  assert.ok(out.includes('… +20 hidden lines · /expand full diff'), out);
   assert.ok(out.includes('big.js · +30 −0 lines'), out); // kepala /expand
   const m = out.match(/LINE30_COUNT (\d+)/);
   assert.ok(m && Number(m[1]) >= 2, out); // preview izin + /expand full

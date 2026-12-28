@@ -31,7 +31,7 @@ test('config: file rusak -> exit 1 + msgs jelas, file tidak diubah', () => {
   fs.writeFileSync(cfgPath, '{ ini bukan json,,');
   const r = runWithHome(home);
   assert.strictEqual(r.status, 1);
-  assert.match(r.stderr, /Config rusak di ~\/.keya\/config\.json/);
+  assert.match(r.stderr, /Broken config at ~\/.keya\/config\.json/);
   assert.strictEqual(fs.readFileSync(cfgPath, 'utf8'), '{ ini bukan json,,'); // tidak ditimpa
 });
 

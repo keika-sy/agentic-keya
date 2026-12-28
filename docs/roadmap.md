@@ -1,64 +1,64 @@
 # Roadmap & status
 
-Kembali ke [README](../README.md).
+Back to [README](../README.md).
 
 ## Status
 
-Agentic Keya dipakai harian di Termux dan Linux, versi 0.65.0, suite
-test 769 hijau. Features di [docs/fitur.md](fitur.md) adalah yang sudah
-jalan dan teruji; yang belum terbukti di HP pengguna tidak diklaim
+Agentic Keya used daily in Termux and Linux, version 0.66.0, suite
+test 771 green. Features in [docs/fitur.md](fitur.md) is that already
+runs and tested; that not yet proven in HP user not claimed
 done.
 
 ## Design decisions
 
-- Tidak ada preset provider bawaan. Endpoint, API key, dan model
-  ditentukan pengguna sendiri lewat wizard.
-- Zero dependencies dipertahankan: hanya Node.js builtins dan
-  `fetch` bawaan, supaya install di HP tetap ringan.
-- File project pihak ketiga dua lapis: item prompt (command, rule,
-  agent, skill, instruksi) bawaan langsung active; hook/server MCP
-  (eksekusi) wajib izin per hash. Mode ketat untuk semua item
-  tersedia di `/trust ketat`.
-- Klik mouse untuk opening diff tidak dibuat: di Termux itu merusak
-  seleksi teks dan scroll sentuh. Penggantinya `/expand`.
-- Harga uang tidak ditampilkan di `/cost` karena tarif tiap
-  model/provider tidak diketahui keya.
+- No preset provider default. Endpoint, API key, and model
+  decided user yourself via wizard.
+- Zero dependencies kept: only Node.js builtins and
+  `fetch` default, so that install in HP still light.
+- File project third-party two layers: item prompt (command, rule,
+  agent, skill, instructions) default directly active; hook/server MCP
+  (execution) required permission per hash. Mode strict for all item
+  available in `/trust ketat`.
+- Click mouse for opening diff not created: in Termux that breaks
+  selection text and scroll touch. Its replacement `/expand`.
+- Price money not shown in `/cost` because rates each
+  model/provider unknown keya.
 
-## Kriteria sunset Node 13
+## Node 13 sunset criteria
 
-Dukungan Node.js ≥ 13 dipertahankan selama ketiganya benar:
+Node.js ≥ 13 support kept while all three hold:
 
-1. Masih ada pengguna nyata di Node 13 (Termux lama yang tidak bisa
-   naik versi), bukan sekadar "mungkin ada".
-2. Shim di `lib/compat.js` dan runner `scripts/test-node13.js` masih
-   cukup — tidak ada fitur inti yang terpaksa ditahan atau ditulis
-   dua kali karenanya.
-3. CI Node 13 masih hijau tanpa pengecualian khusus yang menutupi
-   kegagalan sungguhan.
+1. Real users still exist on Node 13 (old Termux that cannot
+   upgrade), not merely "maybe exists".
+2. Shim in `lib/compat.js` and runner `scripts/test-node13.js` still
+   enough — no core feature forced to be held back or written
+   twice because of it.
+3. Node 13 CI still green without a special exception covering
+   real failures.
 
-Sunset dipertimbangkan bila salah satunya gugur, misalnya binary
-Node 13 resmi tidak lagi bisa diunduh CI, atau API yang dibutuhkan
-fitur inti tidak punya shim yang jujur. Sunset adalah perubahan
-breaking: syarat naik disebut di CHANGELOG dan README pada rilis
-yang sama, `engines` di `package.json` dan cek `install.sh` ikut
-naik, dan versi terakhir yang mendukung Node 13 disebut eksplisit
-supaya pengguna lama tahu harus stopped di mana. Detail teknisnya
-di [docs/pengembangan.md](pengembangan.md).
+Sunset considered if one of them falls, e.g. the official
+Node 13 binary can no longer be downloaded in CI, or an API needed
+by core features has no honest shim. Sunset is a breaking
+change: upgrade requirements stated in CHANGELOG and README in that
+same release, `engines` in `package.json` and the `install.sh` check
+also rise, and the last version supporting Node 13 stated explicitly
+so old users know where to stop. Technical details
+in [docs/pengembangan.md](pengembangan.md).
 
 ## Next
 
-Belum dibangun (jujur, bukan janji tanggal):
+Not yet built (honest, not janji date):
 
-- MCP HTTP: stream GET server-initiated (notifikasi dari server di
-  luar request) belum didukung; yang jalan adalah streamable HTTP
+- MCP HTTP: stream GET server-initiated (notifikasi from server in
+  outside request) not yet supported; that runs is streamable HTTP
   request/response (JSON/SSE) + session id + OAuth 2.1
   (`/mcp login`, PKCE, refresh, revokasi).
-- `/sessions ekspor` mengekspor session active; ekspor session tersimpan
-  tertentu dari picker belum ada.
-- Parameter provider (`temperature`/`maxTokens`/`topP`) diatur manual
-  di config; wizard/menu provider belum punya UI untuknya.
-- Pemberitahuan versi baru hanya di REPL simpel, belum di dashboard
-  dan mode `run`.
+- `/sessions ekspor` mengekspor session active; ekspor session stored
+  tertentu from picker none yet.
+- Parameter provider (`temperature`/`maxTokens`/`topP`) set manual
+  in config; wizard/menu provider not yet has UI untuknya.
+- Notice version new only in REPL simple, not yet in dashboard
+  and mode `run`.
 
-Perubahan berikutnya dicatat di [CHANGELOG](../CHANGELOG.md) saat
-benar-benar rilis.
+Changes next dicatat in [CHANGELOG](../CHANGELOG.md) when
+really rilis.

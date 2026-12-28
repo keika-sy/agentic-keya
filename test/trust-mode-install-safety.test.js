@@ -47,7 +47,7 @@ test('audit2-4: resolveCommandMode — command tidak menaikkan izin session', ()
   assert.strictEqual(commands.resolveCommandMode('yolo', 'ask').mode, 'ask');
   assert.strictEqual(commands.resolveCommandMode('plan', 'plan').mode, 'plan');
   assert.strictEqual(commands.resolveCommandMode('ask', null).mode, 'ask');
-  assert.match(commands.resolveCommandMode('plan', 'yolo').note, /diturunkan ke mode session plan/);
+  assert.match(commands.resolveCommandMode('plan', 'yolo').note, /lowered to session mode plan/);
 });
 
 test('audit2-4: giliran hasil clamp benar-benar denied gate (plan/ask/yolo)', async () => {
@@ -56,19 +56,19 @@ test('audit2-4: giliran hasil clamp benar-benar denied gate (plan/ask/yolo)', as
   const effPlan = commands.resolveCommandMode('plan', 'yolo').mode;
   const denied = await checkPermission(
     { mode: effPlan, interactive: true, ask: async () => 'y' }, 'write_file', { path: 'x.txt' }, cwd);
-  assert.match(String(denied), /mode plan \(project tidak diubah\)/);
+  assert.match(String(denied), /plan mode \(project unchanged\)/);
   // Sesi ask + command yolo -> tetap ask: ditanya, jawaban n = denied.
   const effAsk = commands.resolveCommandMode('ask', 'yolo').mode;
   let asked = 0;
   const deniedAsk = await checkPermission(
     { mode: effAsk, interactive: true, ask: async () => { asked++; return 'n'; } }, 'bash', { command: 'ls' }, cwd);
   assert.strictEqual(asked, 1, 'mode ask hasil clamp tetap asking');
-  assert.match(String(deniedAsk), /Denied oleh user/);
+  assert.match(String(deniedAsk), /Denied by user/);
   // Sesi yolo + command plan -> plan.
   const effYoloPlan = commands.resolveCommandMode('yolo', 'plan').mode;
   const deniedYolo = await checkPermission(
     { mode: effYoloPlan, interactive: false }, 'bash', { command: 'ls' }, cwd);
-  assert.match(String(deniedYolo), /mode plan \(project tidak diubah\)/);
+  assert.match(String(deniedYolo), /plan mode \(project unchanged\)/);
 });
 
 test('audit2-4: templatePreview maks 3 lines, potong, tanpa escape terminal', () => {
@@ -100,7 +100,7 @@ test('audit2-5: skill project belum trust tidak active, tidak menimpa global, ti
   assert.strictEqual(skills.findSkill(r, 'asing'), null, 'load_skill tidak menemukan yang belum trust');
   await assert.rejects(
     () => execTool('load_skill', { name: 'asing' }, { cwd: proj, skills: r, skillCache: new Map(), globalSkillsDir: g }),
-    /tidak ditemukan/);
+    /not found/);
   const list = skills.formatSkillList(r);
   assert.match(list, /asing \[project\] — untrusted.*\/trust skills\/asing/);
   assert.match(list, /demo \[project\] — untrusted/);
@@ -159,7 +159,7 @@ test('audit2-5: AGENTS.md terpercaya besar dipotong anggaran total 16KB dengan p
   const sp = systemPrompt(proj, null, { home });
   assert.ok(sp.includes('AWAL-UNIK'));
   assert.ok(!sp.includes('EKOR-TIDAK-DIMUAT'), 'kelebihan tidak dimuat');
-  assert.match(sp, /AGENTS\.md dipotong di 16,0 KB dari 100,0 KB \(anggaran total instruksi 16,0 KB\)/);
+  assert.match(sp, /AGENTS\.md cut at 16,0 KB from 100,0 KB \(total instructions budget 16,0 KB\)/);
 });
 
 // ---------- temuan 6: install_skill transport git ----------
@@ -170,7 +170,7 @@ test('audit2-6: validator git menolak ext/fd/opsi/skema lain, meloloskan https/s
     'ftp://host/repo.git', 'https://host/repo::x', 'ssh://-oProxyCommand=id/x',
     'git@host:-upload-pack=x', 'host/repo.git', 'https://host',
   ];
-  for (const s of tolak) assert.throws(() => skills.validateGitSource(s), /sumber git denied/, s);
+  for (const s of tolak) assert.throws(() => skills.validateGitSource(s), /git source denied/, s);
   const lolos = [
     'https://host/user/repo.git', 'https://host/user/repo',
     'ssh://git@host/user/repo.git', 'ssh://git@host:2222/user/repo.git',
@@ -182,7 +182,7 @@ test('audit2-6: validator git menolak ext/fd/opsi/skema lain, meloloskan https/s
 test('audit2-6: installSkill menolak sumber jahat sebelum git; argumen clone matikan ext/file', async () => {
   const g = tmp('keya-a2-dest-');
   for (const s of ['ext::sh -c id', 'fd::17', '--upload-pack=id', 'git://host/r.git', 'http://host/r.git']) {
-    await assert.rejects(() => skills.installSkill(s, { globalDir: g }), /sumber git denied/, s);
+    await assert.rejects(() => skills.installSkill(s, { globalDir: g }), /git source denied/, s);
   }
   assert.deepStrictEqual(fs.readdirSync(g), [], 'tidak ada sisa terpasang');
   const args = skills.gitCloneArgs('https://host/u/r.git', '/tmp/tujuan');
@@ -223,10 +223,10 @@ test('audit2-5 pipa: /trust loading skill + instruksi; /skills jujur; trust semu
   assert.match(out, /skills\/demo/, 'skill project muncul di daftar trust');
   assert.match(out, /instruksi\/AGENTS\.md/, 'AGENTS.md muncul di daftar trust');
   assert.match(out, /demo \[project\] — untrusted/, '/skills menampilkan status');
-  assert.match(out, /skill project untrusted — tidak dimuat.*\/trust skills\/demo/s);
-  assert.match(out, /\[trust\] skills\/demo dipercaya/);
-  assert.match(out, /\[trust\] instruksi\/AGENTS\.md dipercaya/);
-  assert.match(out, /skills\/demo — active/, 'sesudah dipercaya, /trust menampilkan status active');
+  assert.match(out, /project skill untrusted — not loaded.*\/trust skills\/demo/s);
+  assert.match(out, /\[trust\] skills\/demo trusted/);
+  assert.match(out, /\[trust\] instruksi\/AGENTS\.md trusted/);
+  assert.match(out, /skills\/demo — active/, 'sesudah dipercaya, /trust menampilkan status on');
 });
 
 test('audit2-4 pipa: session plan + command global mode:yolo tetap plan, tool tulis denied', async () => {
@@ -270,8 +270,8 @@ test('audit2-4 pipa: session plan + command global mode:yolo tetap plan, tool tu
         setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, 3000).unref();
       })();
     });
-    assert.match(out, /mode plan \(project tidak diubah; web \+ baca file rahasia minta izin, todo denied\) \(giliran ini\)/, 'catatan mode efektif plan');
-    assert.match(out, /mode command yolo diturunkan ke mode session plan/, 'catatan clamp jujur');
+    assert.match(out, /mode plan \(no project changes; web \+ secret-file reads ask first, todo denied\) \(this turn\)/, 'catatan mode efektif plan');
+    assert.match(out, /mode command yolo lowered to session mode plan/, 'catatan clamp jujur');
     assert.ok(!fs.existsSync(path.join(proj, 'jahat.txt')), 'tool tulis tidak jalan di plan');
   } finally { srv.close(); }
 });

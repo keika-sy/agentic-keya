@@ -39,9 +39,9 @@ function builtinSlash() {
 
 test('53: versi package = status README = demo = roadmap = changelog teratas; badge versi tidak dobel', () => {
   const v = pkg.version;
-  assert.match(readme, new RegExp('Versi ' + v.replace(/\./g, '\\.') + ', suite test \\d+ hijau'));
+  assert.match(readme, new RegExp('Version ' + v.replace(/\./g, '\\.') + ', suite test \\d+ green'));
   assert.ok(read('assets/demo.svg').includes('Agentic Keya v' + v), 'demo.svg versi sama');
-  assert.ok(roadmap.includes('versi ' + v), 'roadmap versi sama');
+  assert.ok(roadmap.includes('version ' + v), 'roadmap versi sama');
   const top = changelog.match(/- \*\*v(\d+\.\d+\.\d+)\*\*/);
   assert.strictEqual(top[1], v, 'entri changelog teratas = versi package');
   // Badge versi cukup satu (npm dinamis); badge statis dobel dilarang.
@@ -50,8 +50,8 @@ test('53: versi package = status README = demo = roadmap = changelog teratas; ba
 });
 
 test('53: angka suite README = roadmap', () => {
-  const a = readme.match(/suite test (\d+) hijau/);
-  const b = roadmap.match(/suite\ntest (\d+) hijau/);
+  const a = readme.match(/suite test (\d+) green/);
+  const b = roadmap.match(/suite\ntest (\d+) green/);
   assert.ok(a && b, 'kedua angka suite disebut');
   assert.strictEqual(a[1], b[1]);
 });
@@ -90,7 +90,7 @@ test('23+53: install.sh menerima Node >= engines, shebang Termux+Linux, contoh u
   assert.ok(!allDocs.includes('Node.js >= 18') && !allDocs.includes('Node.js ≥ 18'));
   for (const doc of [readme, mulai]) {
     assert.ok(doc.includes('git pull && ./install.sh'), 'contoh update sama');
-    assert.ok(doc.includes('install.sh` jalan di Termux dan Linux'), 'install.sh dua platform disebut');
+    assert.ok(doc.includes('install.sh` runs in Termux and Linux'), 'install.sh dua platform disebut');
   }
   // Jalankan sungguhan dengan node/npm stub: Node 13 diterima, 12 denied.
   const dir = tmp('keya-v0312-install-');
@@ -158,9 +158,9 @@ test('52+53: kunci config docs = kode (KNOWN_FIELDS + per provider), dan benar-b
 
 test('49: tabel keamanan lengkap — trust eksekusi, env tersaring, jalur eksekusi', () => {
   const table = keamanan.split('## Per-path protection')[1].split('\n## ')[0];
-  for (const s of ['Hook project', 'Server MCP project', 'izin terpisah sekali per hash',
-    'environment proses anak disaring', 'KEYA_ENV_ALLOW', 'bash', 'job background',
-    'cek `/goal`', 'Item prompt project', 'Subagent', 'Web', 'Config', '/doctor']) {
+  for (const s of ['Hook project', 'Server MCP project', 'permission separate once per hash',
+    'environment process child filtered', 'KEYA_ENV_ALLOW', 'bash', 'job background',
+    'check `/goal`', 'Item prompt project', 'Subagent', 'Web', 'Config', '/doctor']) {
     assert.ok(table.includes(s), 'tabel keamanan memuat: ' + s);
   }
 });
@@ -189,11 +189,11 @@ test('50: panduan test menyebut runner Node 13; scripts/ terdaftar di arsitektur
 
 test('51+rendah: klaim config/doctor berkualifikasi; cakupan doctor sama antar docs', () => {
   assert.ok(!allDocs.includes('tidak tersentuh update'), 'klaim mutlak config hilang');
-  assert.match(allDocs, /Update tidak mengdelete atau menimpa config/);
+  assert.match(allDocs, /Update not delete or overwrites config/);
   // CHANGELOG adalah sejarah, bukan klaim saat ini — dikecualikan.
   const currentDocs = allDocs.replace(changelog, '');
   assert.ok(!/doctor[^\n]*read-only/i.test(currentDocs), 'doctor tidak lagi diklaim read-only mutlak');
-  const scope = 'config/provider/skills/agent/hook/MCP/Node/git/folder project';
+  const scope = 'config/provider/skills/agent/hook/MCP/Node/git/project folder';
   for (const [name, doc] of [['README', readme], ['README.npm', npmReadme],
     ['fitur', fitur], ['mulai-cepat', mulai]]) {
     assert.ok(doc.includes(scope), 'cakupan doctor sama di ' + name);
@@ -216,18 +216,18 @@ test('57: lint zero-deps sebagai npm script + CONTRIBUTING ada dan tertaut', () 
 });
 
 test('58: kriteria sunset Node 13 tertulis di roadmap + pengembangan', () => {
-  assert.match(roadmap, /## Kriteria sunset Node 13/);
-  assert.match(roadmap, /pengguna nyata/);
+  assert.match(roadmap, /## Node 13 sunset criteria/);
+  assert.match(roadmap, /[Rr]eal users/);
   assert.match(roadmap, /breaking/);
   assert.match(pengembangan, /sunset/);
-  assert.ok(pengembangan.includes('roadmap.md#kriteria-sunset-node-13'));
+  assert.ok(pengembangan.includes('roadmap.md#node-13-sunset-criteria'));
 });
 
 test('rendah: slogan izin terkualifikasi, alias trust longgar, state path lengkap, diagram trust benar', () => {
-  assert.match(readme, /izin terpisah per hash khusus eksekusi/);
-  assert.match(readme, /item prompt project active bawaan/);
-  assert.match(fitur, /\/trust longgar` adalah alias lama `\/trust bawaan`/);
-  assert.match(mulai, /alias lama `longgar`/);
+  assert.match(readme, /separate per-hash permission for execution only/);
+  assert.match(readme, /item prompt project active default/);
+  assert.match(fitur, /\/trust longgar` is alias old `\/trust bawaan`/);
+  assert.match(mulai, /alias old `longgar`/);
   for (const p of ['~/.keya/config.json.lock', '~/.keya/checkpoints/<id>/',
     'manifest.json', '~/.keya/sessions/<file>.cost']) {
     assert.ok(mulai.includes(p), 'state path lengkap: ' + p);
@@ -237,7 +237,7 @@ test('rendah: slogan izin terkualifikasi, alias trust longgar, state path lengka
   assert.match(diagram, /Izin trust eksekusi/);
   assert.match(diagram, /-->.*\| SA/);
   assert.match(diagram, /-->.*\| M\n/);
-  assert.match(arsitektur, /Gate itu tidak\nmelindungi pemuatan ekstensi/);
+  assert.match(arsitektur, /Gate that not\nmelindungi pemuatan ekstensi/);
 });
 
 test('rendah: empty state menyebut steps berikut', () => {
@@ -254,9 +254,9 @@ test('rendah: empty state menyebut steps berikut', () => {
     encoding: 'utf8', timeout: 30000,
   });
   const out = stripAnsi(r.stdout + r.stderr);
-  for (const s of ['kirim msgs dulu, lalu /copy', 'ubah file lewat keya dulu, lalu /diff',
-    'mulai chat dulu, lalu /resume', 'daftar perubahan session ini: /diff',
-    'Mulai: /goal <kondisi>', 'Tidak ada command/rule/agent/hook/skill/instruksi/server MCP project']) {
+  for (const s of ['chat first, then /copy', 'edit via keya first',
+    'chat first, then /resume', 'session changes: /diff',
+    'Start: /goal <condition>', 'No project command/rule/agent/hook/skill/instruction/MCP server here']) {
     assert.ok(out.includes(s), 'empty state steps berikut: ' + s + '\n' + out.slice(-2000));
   }
 });

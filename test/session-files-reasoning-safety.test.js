@@ -129,7 +129,7 @@ test('26: /doctor meredaksi userinfo baseURL + error, fetch menggantung kena tim
   const t0 = Date.now();
   r = await runDoctor({ cfg, cwd: tmp('keya-26b-'), timeoutMs: 120, fetchModelsImpl: () => new Promise(() => {}) });
   assert.ok(Date.now() - t0 < 3000, 'doctor menggantung');
-  assert.match(r.text, /batas waktu 0,1s/);
+  assert.match(r.text, /timeout 0,1s/);
 });
 
 // ---------- 27: cost usage kosong/negatif ----------
@@ -158,12 +158,12 @@ test('28: expandDiffData/Text dibatasi lines+byte dengan penanda jujur', () => {
   assert.strictEqual(d.hidden, 3000);
   assert.strictEqual(d.add, 5000, 'hitungan asli tetap jujur');
   const text = expandDiffText([d], '', { width: 60, plain: true });
-  assert.match(text, /3\.000 lines diff tersembunyi tidak ditampilkan/);
+  assert.match(text, /3\.000 hidden diff lines not shown/);
   assert.ok(text.split('\n').length <= EXPAND_MAX_LINES + 2);
 
   const long = expandDiffData('write_file', { path: 'x.js', content: 'x'.repeat(400000) }, { oldContent: null });
   assert.ok(long.lines[0].length <= 256 * 1024);
-  assert.match(expandDiffText([long], '', { width: 60, plain: true }), /lines sangat panjang dipotong/);
+  assert.match(expandDiffText([long], '', { width: 60, plain: true }), /very long lines trimmed/);
 
   const merged = expandDiffData('write_file', { path: 'big.js', content: big }, { oldContent: null });
   mergeExpandDiff(merged, d);
@@ -220,7 +220,7 @@ test('31: token tempelan habis sesudah sekali kirim, isi literal tidak expand ul
   const tr = new InputTransformer();
   const isi = Array.from({ length: 10 }, (_, i) => `lines ${i} ⏎ [tempelan 9 lines #99]`).join('\n');
   const token = tr.feed('\x1b[200~' + isi + '\x1b[201~');
-  assert.match(token, /^\[tempelan 10 lines #1\]$/);
+  assert.match(token, /^\[paste 10 lines #1\]$/);
   assert.strictEqual(tr.restore('cek ' + token), 'cek ' + isi, 'placeholder/token di dalam isi tetap literal');
   assert.strictEqual(tr.restore('lagi ' + token), 'lagi ' + token, 'token kedua kali tidak expand');
 });
@@ -237,7 +237,7 @@ test('32: UTF-8 terpotong antar chunk utuh, selectList/choice kosong tidak crash
   session.feed(buf.slice(2, 5));
   session.feed(buf.slice(5));
   assert.deepStrictEqual(session.keys.map(k => k.ch), ['😀', 'é', 'x']);
-  await assert.rejects(session.selectList({ title: 'Kosong', items: [] }), /kosong/);
+  await assert.rejects(session.selectList({ title: 'Kosong', items: [] }), /empty/);
   const st = ask.createChoiceState({ question: 'q', options: [], allowOther: false, multi: false });
   ask.choiceKey(st, { type: 'down' });
   assert.deepStrictEqual(st.done, { cancelled: true });
@@ -322,12 +322,12 @@ test('36+37: Ctrl+C membuang antrean, session+cost tetap tersimpan sesudah abort
     child.stdin.write('antre-jangan-jalan\n');
     await sleep(200);
     child.kill('SIGINT');
-    assert.ok(await waitFor(() => /dibatalkan/.test(out())), out());
+    assert.ok(await waitFor(() => /cancelled/.test(out())), out());
     child.stdin.write('/cost\n/exit\n');
     child.stdin.end();
     await exited;
     assert.strictEqual(requests, 1, 'lines antrean tidak boleh jalan sesudah Ctrl+C');
-    assert.match(out(), /antrean dibuang/);
+    assert.match(out(), /queued lines dropped/);
     const sessionsDir = path.join(home, '.keya', 'sessions');
     const files = fs.readdirSync(sessionsDir).filter(f => f.endsWith('.json'));
     assert.strictEqual(files.length, 1, files.join(','));
@@ -351,13 +351,13 @@ test('36: askContinue Ctrl+C tidak bocor menelan lines berikutnya', async () => 
   try {
     const { child, exited, out } = spawnKeya({ home, cwd, base, env: { KEYA_MAX_STEPS: '1' } });
     child.stdin.write('baca terus\n');
-    assert.ok(await waitFor(() => /Lanjut 1 steps lagi/.test(out())), out());
+    assert.ok(await waitFor(() => /Continue 1 more\?/.test(out())), out());
     child.kill('SIGINT');
     await sleep(400);
     child.stdin.write('/cost\n/exit\n');
     child.stdin.end();
     await exited;
-    assert.match(out(), /Tokens session ini per model/, '/cost tertelan waiter askContinue:\n' + out());
+    assert.match(out(), /Tokens this session per model/, '/cost tertelan waiter askContinue:\n' + out());
   } finally { server.close(); }
 });
 
@@ -388,7 +388,7 @@ test('36: Ctrl+C membatalkan slash async (/doctor) + antrean, bukan quit proses'
     await sleep(200);
     const t0 = Date.now();
     child.kill('SIGINT');
-    assert.ok(await waitFor(() => /dibatalkan/.test(out()), 4000), out());
+    assert.ok(await waitFor(() => /cancelled/.test(out()), 4000), out());
     assert.ok(Date.now() - t0 < 4000, 'doctor tidak cancel cepat (timeout 5s?)');
     child.stdin.write('/exit\n');
     child.stdin.end();
@@ -410,7 +410,7 @@ test('37: error provider pun menyimpan session+cost', async () => {
     child.stdin.write('halo error\n/exit\n');
     child.stdin.end();
     await exited;
-    assert.match(out(), /Server provider bermasalah \(HTTP 500\)/);
+    assert.match(out(), /Provider server error \(HTTP 500\)/);
     const sessionsDir = path.join(home, '.keya', 'sessions');
     const files = fs.readdirSync(sessionsDir).filter(f => f.endsWith('.json'));
     assert.strictEqual(files.length, 1, files.join(','));
@@ -436,9 +436,9 @@ test('34: note checkpoint otomatis menyebut file skipped (>10MB)', async () => {
     const r = new StubRenderer();
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'edit semua' }];
     await runTurn(mockCfg(base), messages, { cwd, gate: GATE_YOLO, renderer: r });
-    const note = r.notes.find(t => t.includes('checkpoint otomatis'));
+    const note = r.notes.find(t => t.includes('auto checkpoint'));
     assert.ok(note, r.notes.join(' | '));
-    assert.match(note, /TIDAK ikut tersimpan/);
+    assert.match(note, /NOT saved/);
     assert.match(note, /big\.txt/);
   } finally { server.close(); }
 });

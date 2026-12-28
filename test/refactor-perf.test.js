@@ -65,7 +65,7 @@ test('35: markdown tidak kuadratik, rekursi dibatasi, tabel besar dipotong jujur
   const tabel = renderMarkdown('| a | b |\n|---|---|\n' + '| x | y |\n'.repeat(250),
     { width: 40, color: false });
   assert.ok(tabel.length <= 203, 'tabel dibatasi: ' + tabel.length);
-  assert.match(tabel[tabel.length - 1], /50 lines tabel lain dipotong/);
+  assert.match(tabel[tabel.length - 1], /50 more table lines cut/);
 });
 
 test('36/55: grep katastrofik denied, .gitignore dihormati, walk berbatas', async () => {
@@ -175,8 +175,8 @@ test('rendah: glob/briefArgs/tema satu sumber, --version ringan', () => {
   const agent = require('../lib/agent');
   const tui = require('../lib/tui');
   const brief = require('../lib/brief');
-  assert.strictEqual(agent.briefArgs('bash', { command: 'cd x && ls -la' }), '(di x) ls -la');
-  assert.strictEqual(tui.briefArgs('write_file', { path: 'a.js', content: 'xyz' }), 'a.js (3 karakter)');
+  assert.strictEqual(agent.briefArgs('bash', { command: 'cd x && ls -la' }), '(in x) ls -la');
+  assert.strictEqual(tui.briefArgs('write_file', { path: 'a.js', content: 'xyz' }), 'a.js (3 chars)');
   assert.strictEqual(brief.briefArgs('list_dir', {}), '.');
   const ui = require('../lib/ui');
   const config = require('../lib/config');

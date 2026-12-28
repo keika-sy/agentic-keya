@@ -128,14 +128,14 @@ test('kotak done v0.24.4: judul+isi+kotak SEMUA terpusat, bentuk persis kasus pe
 });
 
 test('kotak izin: label "? keya asking" + diff preview + peringatan terpotong', () => {
-  const summary = 'edit_file: lib/ui.js\n- lines lama\n+ lines baru\n⚠ 5 lines diff lain tidak ditampilkan — setujui untuk isi lengkap?';
+  const summary = 'edit_file: lib/ui.js\n- lines lama\n+ lines baru\n⚠ 5 more diff lines hidden — approve for full content?';
   const out = ui.strip(ui.permissionBox(summary, 60));
   const lines = out.split('\n');
   assert.match(lines[0], /^╭─ \? keya asking ─+╮$/);
-  assert.ok(out.includes('⚠ izin: Edit file (edit_file) — lib/ui.js'));
+  assert.ok(out.includes('⚠ permission: Edit file (edit_file) — lib/ui.js'));
   assert.ok(out.includes('- lines lama'));
   assert.ok(out.includes('+ lines baru'));
-  assert.ok(out.includes('tidak ditampilkan'));
+  assert.ok(out.includes('more diff lines hidden'));
   for (const l of lines) assert.strictEqual(ui.visLen(l), 60, l);
 });
 
@@ -425,18 +425,19 @@ test('header v0.24.5: kotak melengkung semua terpusat, nol lines dobel/session-0
       assert.ok(m, `isi berkotak ${w}`);
       assert.ok(Math.abs(m[1].length - m[3].length) <= 1, `isi terpusat ${w}`);
     }
-    assert.ok(body.map(m => m[2]).join(' ').includes('tanya dulu sebelum aksi yang mengubah sesuatu'), text);
-    assert.ok(body.map(m => m[2]).join(' ').includes('/help · Alt+Enter lines baru · Ctrl+C cancel/quit'), text);
+    assert.ok(body.map(m => m[2]).join(' ').includes('ask before anything changes'), text);
+    assert.ok(body.map(m => m[2]).join(' ').includes('/help · Alt+Enter new line'), text);
+    assert.ok(body.map(m => m[2]).join(' ').includes('Ctrl+C cancel/quit'), text);
     assert.ok(!text.includes('session 0') && !text.includes('total 0 tok'), 'nol session-0: ' + text);
     assert.strictEqual((text.match(/mode ask/g) || []).length, 1, 'mode sekali: ' + text);
   }
   // Cwd panjang: elipsis, judul tetap muat; resumed masuk isi kotak.
   const long = ui.strip(ui.banner({ ...info, cwd: '/home/x/project-yang-sangat-panjang-sekali/sub', resumed: 12, width: 72 }));
   for (const l of long.split('\n')) assert.ok(ui.visLen(l) <= 72, l);
-  assert.ok(long.includes('…') && long.includes('session dimuat: 12 msgs'), long);
+  assert.ok(long.includes('…') && long.includes('session loaded: 12 msgs'), long);
   // Yolo: peringatan tetap mencolok di bawah kotak.
   const yolo = ui.strip(ui.banner({ ...info, mode: 'yolo', width: 72 }));
-  assert.ok(yolo.includes('mode yolo') && yolo.includes('⚠ mode yolo (tanpa izin, shell penuh)'), yolo);
+  assert.ok(yolo.includes('mode yolo') && yolo.includes('⚠ yolo mode (no permission, full shell)'), yolo);
 });
 
 test('PTY: startup header kotak terpusat, nol status session-0 (kasus pengguna)', { timeout: 30000 }, async (t) => {

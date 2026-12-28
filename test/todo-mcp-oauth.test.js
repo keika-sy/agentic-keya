@@ -34,7 +34,7 @@ test('todo: persisten antar session, di ~/.keya/todos (repo bersih), 0600, ringk
       { text: 'tes di HP', status: 'pending' },
     ],
   }, { cwd: proj, todosState: state });
-  assert.match(out, /tersimpan persisten/);
+  assert.match(out, /saved persistent/);
   // File di home, bukan di project.
   assert.ok(state.file.startsWith(path.join(home, '.keya', 'todos')), state.file);
   assert.ok(fs.existsSync(state.file));
@@ -46,8 +46,8 @@ test('todo: persisten antar session, di ~/.keya/todos (repo bersih), 0600, ringk
     ['bedah masalah', 'done'], ['tulis kode', 'in_progress'], ['tes di HP', 'pending'],
   ]);
   assert.ok(again.items.every(t => t.id && t.createdAt), 'id+timestamp tersimpan');
-  assert.match(todo.todoSummary(again.items), /1\/3 done · 2 tersisa · berikutnya: tulis kode/);
-  assert.match(todo.todoPromptText(again.items), /Todo persisten project ini[\s\S]*◐ tulis kode/);
+  assert.match(todo.todoSummary(again.items), /1\/3 done · 2 left · next: tulis kode/);
+  assert.match(todo.todoPromptText(again.items), /Persistent todo for this project[\s\S]*◐ tulis kode/);
   // Project lain = daftar lain.
   const other = todo.createTodosState({ cwd: tmp('keya-todo-lain-'), home });
   assert.deepStrictEqual(other.items, []);
@@ -79,11 +79,11 @@ test('todo: tambah/mulai/done/buka/delete/bersih + invarian satu in_progress', (
   assert.deepStrictEqual(cleared.items.map(t => t.text), ['dua', 'tiga']);
   const removed = todo.removeTodo(1, opts);
   assert.strictEqual(removed.removed.text, 'dua');
-  assert.throws(() => todo.removeTodo(9, opts), /nomor todo tidak ada/);
-  assert.throws(() => todo.addTodo('   ', opts), /kosong/);
+  assert.throws(() => todo.removeTodo(9, opts), /todo number missing/);
+  assert.throws(() => todo.addTodo('   ', opts), /empty/);
   assert.throws(() => todo.replaceTodos([
     { text: 'a', status: 'in_progress' }, { text: 'b', status: 'in_progress' },
-  ], opts), /tepat satu/);
+  ], opts), /exactly one/);
 });
 
 test('todo: /todo slash tambah/done/delete/daftar', async () => {
@@ -105,11 +105,11 @@ test('todo: /todo slash tambah/done/delete/daftar', async () => {
   const ctx2 = { ...ctx, todosState: undefined };
   r = await processSlash('/todo', ctx2);
   assert.match(r.output, /1\/2 done/);
-  assert.match(r.output, /Tersave persisten/);
+  assert.match(r.output, /Saved in/);
   r = await processSlash('/todo delete 2', ctx2);
-  assert.match(r.output, /didelete: tulis tes/);
+  assert.match(r.output, /deleted: tulis tes/);
   r = await processSlash('/todo bersih', ctx2);
-  assert.match(r.output, /1 tugas done didelete/);
+  assert.match(r.output, /1 done tasks deleted/);
   r = await processSlash('/todo ngawur', ctx2);
   assert.match(r.output, /Usage: \/todo/);
 });
@@ -335,7 +335,7 @@ test('mcp oauth: login interactive loopback (discovery+DCR+PKCE), token 0600, to
     // Belum login: tool failed dengan arahan login, bukan diam-diam.
     await assert.rejects(() => mgr.toolDefs(), /belum|login|401/i).catch(() => {});
     const r = await mgr.login('web', { interactive: true, log: (m) => logs.push(m) });
-    assert.match(r.text, /berhasil/);
+    assert.match(r.text, /success/);
     assert.ok(logs.some(l => l.includes('/authorize?')), 'URL otorisasi ditampilkan');
     assert.strictEqual(mock.state.hits.prm >= 1, true, 'PRM discovery');
     assert.strictEqual(mock.state.hits.asmeta >= 1, true, 'AS metadata discovery');
@@ -410,13 +410,13 @@ test('mcp oauth: jalur manual tempel URL redirect + state salah denied', async (
     const mgr = createMcpManager({ cwd: proj, home, version: 'uji' });
     const begun = await mgr.login('web', { interactive: false });
     assert.strictEqual(begun.manual, true);
-    assert.match(begun.text, /\/mcp login web <url-redirect-lengkap>/);
+    assert.match(begun.text, /\/mcp login web <full-redirect-url>/);
     const location = await simulateBrowser(begun.authorizationUrl, { followLoopback: false });
     // State diubah = denied, pending tetap hidup untuk percobaan benar.
     const tampered = location.replace(/state=[^&]+/, 'state=penyerang');
-    await assert.rejects(() => mgr.login('web', { input: tampered }), /state.*tidak cocok/);
+    await assert.rejects(() => mgr.login('web', { input: tampered }), /state mismatch/);
     const done = await mgr.login('web', { input: location });
-    assert.match(done.text, /berhasil/);
+    assert.match(done.text, /success/);
     assert.strictEqual(await mgr.callTool('mcp__web__sapa', {}), 'halo dari mock');
     await mgr.closeAll();
   } finally { mock.srv.close(); }
@@ -444,7 +444,7 @@ test('mcp oauth: project untrusted = nol request; logout revokasi + tanpa trust 
     // Logout saat dipercaya: revokasi ke server + token lokal hilang.
     const refreshToken = mock.state.currentRefresh;
     const out = await mgr.logout('web');
-    assert.match(out.text, /dicabut di server/);
+    assert.match(out.text, /revoked at server/);
     assert.deepStrictEqual(mock.state.revoked, [refreshToken], 'refresh token direvokasi');
     const oauthLib = require('../lib/mcp-oauth');
     assert.strictEqual(oauthLib.oauthStatus({ url: mock.url }, home).state, 'none');
@@ -509,8 +509,8 @@ test('mcp oauth: validasi config (oauth+header auth, oauth di stdio, scopes stri
   assert.deepStrictEqual(res.servers[0].oauth.scopes, ['mcp:read', 'mcp:write']);
   assert.strictEqual(res.servers[0].oauth.redirectPort, 8765);
   assert.strictEqual(res.problems.length, 2);
-  assert.match(res.problems.map(p => p.reason).join(' '), /tidak boleh bersamaan/);
-  assert.match(res.problems.map(p => p.reason).join(' '), /hanya untuk server streamable HTTP/);
+  assert.match(res.problems.map(p => p.reason).join(' '), /must not be combined/);
+  assert.match(res.problems.map(p => p.reason).join(' '), /only for streamable HTTP servers/);
 });
 
 test('mcp oauth: /mcp login denied di mode plan, nama tidak dikenal jujur', async () => {
@@ -522,10 +522,10 @@ test('mcp oauth: /mcp login denied di mode plan, nama tidak dikenal jujur', asyn
     getMessages: () => [], setMessages: () => {}, isTTY: false,
   };
   let r = await processSlash('/mcp login web', ctx);
-  assert.match(r.output, /mode plan/);
+  assert.match(r.output, /plan mode/);
   ctx.gate.mode = 'ask';
   r = await processSlash('/mcp login hantu', ctx);
-  assert.match(r.output, /tidak ditemukan/);
+  assert.match(r.output, /not found/);
   r = await processSlash('/mcp ngawur', ctx);
   assert.match(r.output, /Usage: \/mcp/);
 });

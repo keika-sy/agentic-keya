@@ -260,8 +260,8 @@ test('tool status tidak diketahui: terdeteksi + ditandai jujur, tidak ditebak su
   resilience.markUnknownTools(messages, a.pending);
   const tool = messages.find(m => m.role === 'tool');
   assert.strictEqual(tool.tool_call_id, 'c9');
-  assert.match(tool.content, /tidak diketahui/);
-  assert.match(tool.content, /tidak dieksekusi ulang/);
+  assert.match(tool.content, /unknown/);
+  assert.match(tool.content, /not re-run automatically/);
   assert.strictEqual(resilience.analyzePendingTurn(messages).state, 'awaiting-model');
 });
 
@@ -293,7 +293,7 @@ test('REPL: prompt saat offline diantre terlihat, terkirim otomatis saat koneksi
   let srv = null;
   try {
     child.stdin.write('halo saat offline\n');
-    assert.ok(await waitFor(/antre/i, 8000), 'status antre terlihat:\n' + stripAnsi(out).slice(-1500));
+    assert.ok(await waitFor(/queued/i, 8000), 'status antre terlihat:\n' + stripAnsi(out).slice(-1500));
     const queueFile = path.join(home, '.keya', 'queue.json');
     assert.ok(fs.existsSync(queueFile), 'antre persisten di file');
     assert.match(fs.readFileSync(queueFile, 'utf8'), /halo saat offline/);
@@ -419,7 +419,7 @@ test('separator/status menampilkan budget left; /cost ikut menyebutnya', () => {
   const cost = require('../lib/cost');
   const text = cost.formatCost({ total: 850, byKey: {} }, { tokenBudget: 1000 });
   assert.match(text, /budget/i);
-  assert.match(text, /sisa 150/);
+  assert.match(text, /remaining 150/);
 });
 
 test('slash /budget /fallback /queue: tampil, atur, tersimpan config', () => {
@@ -440,10 +440,10 @@ test('slash /budget /fallback /queue: tampil, atur, tersimpan config', () => {
   });
   const out = stripAnsi(r.stdout + r.stderr);
   assert.strictEqual(r.status, 0, out.slice(-2000));
-  assert.match(out, /budget.*(mati|belum diatur)/i);
+  assert.match(out, /budget.*off/i);
   assert.match(out, /200\.000/);
   assert.match(out, /cadangan/);
-  assert.match(out, /antre.*kosong|tidak ada prompt antre/i);
+  assert.match(out, /queue empty/i);
   const saved = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.deepStrictEqual(saved.fallbackProviders, ['cadangan'], 'urutan cadangan tersimpan');
   assert.ok(!saved.tokenBudget, '/budget off mengdelete budget dari config');

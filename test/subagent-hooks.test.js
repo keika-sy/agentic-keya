@@ -124,7 +124,7 @@ test('agents: parsing frontmatter, project untrusted tidak menimpa global, tools
   assert.match(txt, /reviewer \[project\]/);
   assert.match(txt, /untrusted.*\/trust agents\/reviewer/s);
   assert.match(txt, /penulis \[global\]/);
-  assert.match(formatAgents({ agents: [], problems: [] }), /belum ada agent/);
+  assert.match(formatAgents({ agents: [], problems: [] }), /no agents yet/);
 });
 
 // ---------- hooks: parsing + matcher + sanitasi ----------
@@ -163,7 +163,7 @@ test('hooks: parsing, timeout clamp, JSON rusak, event asing, matcher, sanitasi 
   assert.ok(!JSON.stringify(clean).includes('"abc"'), 'token bersarang disembunyikan');
   assert.ok(clean.content.length < 300, 'nilai besar dipotong');
   assert.match(formatHooks(r), /PreToolUse/);
-  assert.match(formatHooks({ hooks: [], files: [], problems: [] }), /belum ada hook/);
+  assert.match(formatHooks({ hooks: [], files: [], problems: [] }), /no hooks yet/);
 });
 
 test('hooks: runHooks blokir exit nonzero + JSON decision, matcher, timeout bukan blokir, payload stdin', async () => {
@@ -347,7 +347,7 @@ test('spawn_agent: mode plan induk diwarisi anak (write denied PLAN)', async () 
     await runTurn({ baseURL: base, apiKey: '', model: 'm', provider: 'satu' }, messages,
       { cwd: proj, home, gate: { mode: 'plan', interactive: false, auto: false, ask: async () => 'n' }, out: outSink() });
     assert.ok(!fs.existsSync(path.join(proj, 'plan.txt')), 'plan: write anak tidak terjadi');
-    assert.match(messages.find(m => m.role === 'tool').content, /mode plan \(project tidak diubah\)/);
+    assert.match(messages.find(m => m.role === 'tool').content, /plan mode \(project unchanged\)/);
   } finally { srv.close(); }
 });
 
@@ -375,7 +375,7 @@ test('spawn_agent: agent project belum trust denied; sesudah trust jalan; agent 
     // Agent tidak ditemukan + tools tidak dikenal: error jujur dari spawnSubagent.
     await assert.rejects(
       spawnSubagent({ cfg, cwd: proj, home, gate: gateYolo(), agentName: 'tidak-ada', task: 'x' }),
-      /tidak ditemukan.*lokal/s);
+      /not found.*lokal/s);
     await assert.rejects(
       spawnSubagent({ cfg, cwd: proj, home, gate: gateYolo(), agentName: 'rusak', task: 'x' }),
       /tool_ngawur/);
@@ -414,7 +414,7 @@ test('spawn_agent: provider definisi + model argumen menang; provider asing erro
     assert.strictEqual(requests[1].body.model, 'model-argumen', 'model argumen spawn menang');
     await assert.rejects(
       spawnSubagent({ cfg, cwd: proj, home, gate: gateYolo(), agentName: 'asing', task: 'x' }),
-      /provider "tidak-ada" tidak ada/);
+      /provider "tidak-ada" not in config/);
   } finally { srv.close(); }
 });
 
@@ -446,7 +446,7 @@ test('hooks runTurn: SessionStart sekali, PreToolUse blokir, PostToolUse, Stop a
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'tulis file' }];
     await runTurn(cfg, messages, { cwd: proj, home, gate: gateYolo(), out: outSink(), hookState, sessionId: 'session-hook' });
     assert.ok(!fs.existsSync(path.join(proj, 'blokir.txt')), 'PreToolUse blokir: file tidak ditulis');
-    assert.match(messages.find(m => m.role === 'tool').content, /diblokir hook PreToolUse.*tulis diblokir kebijakan/s,
+    assert.match(messages.find(m => m.role === 'tool').content, /blocked by PreToolUse hook.*tulis diblokir kebijakan/s,
       'alasan blokir sampai ke model');
     messages.push({ role: 'user', content: 'lagi' });
     await runTurn(cfg, messages, { cwd: proj, home, gate: gateYolo(), out: outSink(), hookState, sessionId: 'session-hook' });
@@ -545,8 +545,8 @@ test('pipa: /agents, /hooks, /help, /trust agents+hooks', () => {
   assert.match(out, /lokal \[project\].*untrusted/s);
   assert.match(out, /PreToolUse.*bash.*cek-bash\.sh/s);
   assert.match(out, /untrusted/, 'hook project untrusted tampil');
-  assert.match(out, /agents\/lokal dipercaya/);
-  assert.match(out, /hooks\/hooks dipercaya|hooks dipercaya/);
+  assert.match(out, /agents\/lokal trusted/);
+  assert.match(out, /hooks\/hooks trusted|hooks trusted/);
 });
 
 test('pipa: custom command agent: mendelegasikan ke subagent; /cost label subagent', async () => {
@@ -586,7 +586,7 @@ test('pipa: command agent: tidak ditemukan / agent project belum trust denied ju
     writeFile(proj, '.keya/agents/lokal.md', 'Kamu lokal.\n');
     writeFile(home, '.keya/commands/lokal.md', '---\nagent: lokal\n---\nKerjakan $ARGUMENTS\n');
     const { out } = await runPipeAsync(home, proj, '/hantu x\n/lokal y\n/exit\n');
-    assert.match(out, /agent "tidak-ada" tidak ditemukan/);
+    assert.match(out, /agent "tidak-ada" not found/);
     assert.match(out, /untrusted.*\/trust agents\/lokal/s);
     assert.strictEqual(calls, 0, 'tidak ada request model');
   } finally { srv.close(); }

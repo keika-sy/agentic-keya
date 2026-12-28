@@ -86,10 +86,10 @@ test('13: jawaban terpotong length dicatat jujur ke user + riwayat', async () =>
       cwd: tmp('keya-051-proj-'), home: tmp('keya-051-home-'), renderer,
       gate: { mode: 'yolo', interactive: false, ask: async () => 'n' },
     });
-    assert.ok(notes.some(n => /terpotong/.test(n) && /length/.test(n)), notes.join(' | '));
+    assert.ok(notes.some(n => /trimmed/.test(n) && /length/.test(n)), notes.join(' | '));
     const last = messages[messages.length - 1];
     assert.match(last.content, /jawaban separuh/);
-    assert.match(last.content, /terpotong.*length/);
+    assert.match(last.content, /trimmed.*length/);
   } finally { srv.close(); }
 });
 
@@ -186,7 +186,7 @@ test('15: kontrol/ANSI tempelan mentah dibuang, cap mentah ditegakkan', async ()
   const big = tr2.feed('x'.repeat(500) + '\r' + 'y'.repeat(500));
   const isi = tr2.restore(big);
   assert.ok(isi.length < 400, 'isi terpotong cap: ' + isi.length);
-  assert.match(isi, /tempelan terpotong/);
+  assert.match(isi, /paste truncated/);
   // Kontrol manusia sebagai chunk sendiri tetap diteruskan.
   const tr3 = new InputTransformer({ onFlush: () => {} });
   assert.strictEqual(tr3.feed('\x03'), '\x03');
@@ -219,14 +219,14 @@ test('16: TUI bracketed paste cap + timeout + Ctrl+C membatalkan', async () => {
   b.handleData(Buffer.from(PS + '1234567890ABCDEF' + PE));
   assert.ok(b.input.startsWith('1234567890'), b.input);
   assert.ok(!b.input.includes('ABCDEF'), 'kelebihan dibuang');
-  assert.match(b.input, /tempelan terpotong/);
+  assert.match(b.input, /paste truncated/);
   // Timeout tanpa penanda akhir.
   const c = mk({ pasteTimeoutMs: 40 });
   c.handleData(Buffer.from(PS + 'halo'));
   assert.strictEqual(c._paste, true);
   await sleep(110);
   assert.strictEqual(c._paste, false, 'paste ditutup sendiri sesudah timeout');
-  assert.match(c.input, /tidak tertutup/);
+  assert.match(c.input, /unclosed paste/);
   c.handleData(Buffer.from('y'));
   assert.ok(c.input.endsWith('y'));
 });
@@ -284,7 +284,7 @@ test('17: tool paralel tampil live saat mulai, durasi nyata di hasil', async () 
 test('17/18: lane swarm tampil live + ask_user antar-lane terserialisasi', async () => {
   const { runTurn } = require('../lib/agent');
   const isCoordinator = (body) => (body.messages || [])
-    .some(m => m.role === 'system' && /MODE SWARM/.test(String(m.content || '')));
+    .some(m => m.role === 'system' && /SWARM MODE/.test(String(m.content || '')));
   const hasToolResult = (body) => (body.messages || []).some(m => m.role === 'tool');
   const { srv, base } = await mockServer((req, res) => readBody(req, (body) => {
     if (isCoordinator(body) && !hasToolResult(body)) {
@@ -409,7 +409,7 @@ test('19: id respons MCP tidak cocok denied jujur', async () => {
     return mcpResponse({ body: out, reader: stringReader(out) });
   };
   const conn = new McpHttpConnection(mcpServerCfg, { version: '0.51.0', fetchImpl });
-  await assert.rejects(conn.request('tools/list', {}), /id tidak cocok/);
+  await assert.rejects(conn.request('tools/list', {}), /mismatched id/);
 });
 
 test('19: body MCP dicap saat reading; timeout body bukan Ctrl+C', async () => {
@@ -427,7 +427,7 @@ test('19: body MCP dicap saat reading; timeout body bukan Ctrl+C', async () => {
     version: '0.51.0',
     fetchImpl: async () => mcpResponse({ reader: bigReader }),
   });
-  await assert.rejects(connBig.request('tools/list', {}), /lebih dari 4,0 MB/);
+  await assert.rejects(connBig.request('tools/list', {}), /over 4,0 MB/);
   assert.strictEqual(bigReader.cancelled, true, 'reader dibatalkan saat cap kena');
   // Timeout saat body menggantung: McpTimeoutError, bukan AbortError.
   const hangingFetch = async (url, opts) => mcpResponse({
@@ -489,12 +489,12 @@ test('20: compact timeout per kandidat, failover, msgs bukan Ctrl+C', async () =
     });
     assert.strictEqual(out, 'ringkasan cadangan');
     assert.strictEqual(failovers.length, 1);
-    assert.match(failovers[0].reason, /batas waktu/);
+    assert.match(failovers[0].reason, /timeout/);
     // Tanpa cadangan: error timeout jujur, bukan AbortError.
     const cfgSolo = { ...cfg, fallbackProviders: [] };
     await assert.rejects(
       summarizeHistory(cfgSolo, head, { timeoutMs: 80 }),
-      (e) => e.name === 'CompactTimeoutError' && /bukan dibatalkan user/.test(e.message));
+      (e) => e.name === 'CompactTimeoutError' && /not cancelled by user/.test(e.message));
     // Ctrl+C user tetap AbortError.
     const ctrl = new AbortController();
     const p = summarizeHistory(cfgSolo, head, { timeoutMs: 5000, signal: ctrl.signal });

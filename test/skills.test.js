@@ -79,9 +79,9 @@ test('skills: file raksasa dilewati + tercatat, symlink quit denied', () => {
   writeSkill(g, 'normal', {});
   const r = skills.discoverSkills({ cwd: proj, globalDir: g });
   assert.deepStrictEqual(r.skills.map(s => s.name), ['normal']);
-  assert.ok(r.problems.some(p => p.name === 'raksasa' && /terlalu besar/.test(p.reason)), JSON.stringify(r.problems));
+  assert.ok(r.problems.some(p => p.name === 'raksasa' && /too large/.test(p.reason)), JSON.stringify(r.problems));
   assert.ok(r.problems.some(p => p.name === 'tautan' && /symlink/.test(p.reason)), JSON.stringify(r.problems));
-  assert.match(skills.formatSkillList(r), /Bermasalah/);
+  assert.match(skills.formatSkillList(r), /Problematic/);
 });
 
 test('skills: indeks system prompt hanya nama+deskripsi, bukan isi', () => {
@@ -112,17 +112,17 @@ test('skills: load_skill isi tanpa frontmatter, cache session, force, nama asing
   assert.ok(first.includes('Langkah satu.'));
   assert.ok(!first.includes('name: demo'), 'frontmatter tidak ikut');
   const second = await execTool('load_skill', { name: 'demo' }, ctx);
-  assert.match(second, /sudah dimuat di session ini/);
+  assert.match(second, /already loaded this session/);
   assert.ok(!second.includes('Langkah satu.'));
   const forced = await execTool('load_skill', { name: 'demo', force: true }, ctx);
   assert.ok(forced.includes('Langkah dua.'));
-  await assert.rejects(() => execTool('load_skill', { name: 'tidak-ada' }, ctx), /tidak ditemukan.*tersedia: demo/s);
+  await assert.rejects(() => execTool('load_skill', { name: 'tidak-ada' }, ctx), /not found.*Available skills: demo/s);
   const list = await execTool('list_skills', {}, ctx);
   assert.match(list, /demo \[global\] — Demo\./);
   // Anak tree load_skill/list_skills/install_skill.
   assert.match(toolChild('load_skill', { name: 'demo' }, first, false), /demo · \d+ lines/);
-  assert.strictEqual(toolChild('list_skills', {}, list, false), '1 skill');
-  assert.strictEqual(toolChild('install_skill', {}, 'OK: skill "x" terpasang di /tmp/x', false), 'terpasang: x');
+  assert.strictEqual(toolChild('list_skills', {}, list, false), '1 skills');
+  assert.strictEqual(toolChild('install_skill', {}, 'OK: skill "x" installed at /tmp/x', false), 'installed: x');
 });
 
 // ---------- pasang dari folder ----------
@@ -138,7 +138,7 @@ test('skills: add folder tersalin, duplikat denied, --force timpa, .git tidak ik
   assert.ok(fs.existsSync(path.join(g, 'punyaku', 'SKILL.md')));
   assert.ok(fs.existsSync(path.join(g, 'punyaku', 'refs', 'catatan.md')));
   assert.ok(!fs.existsSync(path.join(g, 'punyaku', '.git')), '.git tidak tersalin');
-  await assert.rejects(() => skills.installSkill(dir, { globalDir: g }), /sudah terpasang/);
+  await assert.rejects(() => skills.installSkill(dir, { globalDir: g }), /already installed/);
   fs.writeFileSync(path.join(dir, 'SKILL.md'), '---\nname: punyaku\ndescription: Skill saya.\n---\nVersi dua.\n');
   await skills.installSkill(dir, { globalDir: g, force: true });
   assert.match(fs.readFileSync(path.join(g, 'punyaku', 'SKILL.md'), 'utf8'), /Versi dua/);
@@ -147,13 +147,13 @@ test('skills: add folder tersalin, duplikat denied, --force timpa, .git tidak ik
 test('skills: add folder tanpa SKILL.md / nama invalid / terlalu besar denied bersih', async () => {
   const g = tmp('keya-sk-dest-');
   const kosong = tmp('keya-sk-kosong-');
-  await assert.rejects(() => skills.installSkill(kosong, { globalDir: g }), /tidak berisi SKILL\.md/);
+  await assert.rejects(() => skills.installSkill(kosong, { globalDir: g }), /has no SKILL\.md/);
   const jahat = writeSkill(tmp('keya-sk-jahat-'), 'x', { name: '../lolos' });
-  await assert.rejects(() => skills.installSkill(jahat, { globalDir: g }), /nama skill tidak valid/);
+  await assert.rejects(() => skills.installSkill(jahat, { globalDir: g }), /invalid skill name/);
   assert.ok(!fs.existsSync(path.join(path.dirname(g), 'lolos')));
   const besar = writeSkill(tmp('keya-sk-besar-'), 'besar', {});
   fs.writeFileSync(path.join(besar, 'data.bin'), Buffer.alloc(5 * 1024 * 1024 + 1));
-  await assert.rejects(() => skills.installSkill(besar, { globalDir: g }), /terlalu besar/);
+  await assert.rejects(() => skills.installSkill(besar, { globalDir: g }), /too large/);
   assert.deepStrictEqual(fs.readdirSync(g), [], 'tidak ada sisa setengah terpasang');
 });
 
@@ -236,7 +236,7 @@ test('skills: add git https satu skill + banyak skill select nama + tanpa piliha
     'alpha/SKILL.md': skillMd('alpha', 'Alpha.'),
     'beta/SKILL.md': skillMd('beta', 'Beta.'),
   });
-  await assert.rejects(() => skills.installSkill(many, { globalDir: g, allowPrivateClone: true }), /berisi 2 skill \(alpha, beta\)/);
+  await assert.rejects(() => skills.installSkill(many, { globalDir: g, allowPrivateClone: true }), /contains 2 skill \(alpha, beta\)/);
   const picked = await skills.installSkill(many, { globalDir: g, pickName: 'beta', allowPrivateClone: true });
   assert.strictEqual(picked.name, 'beta');
   // choose callback (menu panah CLI) juga jalan.
@@ -263,7 +263,7 @@ test('skills: remove global saja; CLI list/show/add/remove (non-TTY butuh --forc
   });
   let r = run(['skill', 'add', src]);
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /cli-skill.*terpasang/);
+  assert.match(r.stdout, /cli-skill.*installed/);
   r = run(['skill', 'list']);
   assert.match(r.stdout, /cli-skill \[global\] — Via CLI\./);
   r = run(['skill', 'show', 'cli-skill']);
@@ -312,7 +312,7 @@ test('skills: install_skill tunduk izin ask, sesudah pasang load_skill langsung 
   const g = tmp('keya-sk-dest-'); const proj = tmp('keya-sk-proj-');
   const src = writeSkill(tmp('keya-sk-src-'), 'baru', { description: 'Skill baru.', body: 'MARKER-BARU ikuti ini.' });
   // Overview izin menampilkan sumber + nama tujuan.
-  assert.match(summarize('install_skill', { source: src }, proj), new RegExp('install_skill: pasang skill dari .* → ~/\\.keya/skills/baru'));
+  assert.match(summarize('install_skill', { source: src }, proj), new RegExp('install_skill: install skill from .* → ~/\\.keya/skills/baru'));
   let n = 0;
   const bodies = [];
   const { server, base } = await startMock((req, res) => {
@@ -361,7 +361,7 @@ test('skills: install_skill di mode plan denied, tidak terpasang', async () => {
       [{ role: 'system', content: 's' }, { role: 'user', content: 'pasang skill itu' }],
       { cwd: proj, gate, renderer: r, globalSkillsDir: g });
     const inst = r.toolResults.find(t => t.name === 'install_skill');
-    assert.ok(inst && /Denied: mode plan \(project tidak diubah\)/.test(inst.result), JSON.stringify(r.toolResults));
+    assert.ok(inst && /Denied: plan mode \(project unchanged\)/.test(inst.result), JSON.stringify(r.toolResults));
     assert.ok(!fs.existsSync(path.join(g, 'baru')));
   } finally { server.close(); }
 });
@@ -378,10 +378,10 @@ test('skills: /skills picker pipa + /skills <nama> manual masuk konteks', async 
     encoding: 'utf8', timeout: 20000,
   });
   const out = stripAnsi(r.stdout + r.stderr);
-  assert.match(out, /Select skill untuk dimuat/);
+  assert.match(out, /Select skill to load/);
   assert.match(out, /1\. demo \[global\] — Demo pipa\./);
-  assert.match(out, /\[skill demo dimuat \(\d+ lines\) — berlaku mulai giliran berikut\]/);
-  assert.match(out, /Skill tidak ditemukan: ngawur/);
+  assert.match(out, /\[skill demo loaded \(\d+ lines\) — applies from next turn\]/);
+  assert.match(out, /Skill not found: ngawur/);
 });
 
 // ---------- PTY: menu panah /skills + load_skill tree ----------
@@ -454,9 +454,9 @@ print(clean)
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
   assert.ok(out.includes('Select skill'), out);
-  assert.ok(out.includes('Load skill ini'), out);
+  assert.ok(out.includes('Load this skill'), out);
   assert.ok(out.includes('demo'), out);
-  assert.ok(/skill demo dimuat/.test(out), out);
+  assert.ok(/skill demo loaded/.test(out), out);
   assert.ok(out.includes('loading skill demo ✓'), out);
   assert.ok(/demo · \d+ lines/.test(out), out);
   assert.ok(out.includes('Jawaban memakai DEMO-MARKER.'), out);

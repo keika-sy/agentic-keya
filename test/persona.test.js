@@ -57,7 +57,7 @@ test('bebas dicabut: /bebas tidak dikenal, config lama bebas:true aman', () => {
     env: { ...process.env, HOME: home, KEYA_NO_ANIM: '1', TERM: 'xterm' },
   });
   assert.strictEqual(r.status, 0, r.stderr);
-  assert.match(r.stdout, /Slash tidak dikenal: \/bebas/);
+  assert.match(r.stdout, /Unknown slash: \/bebas/);
 });
 
 test('persona: tampilan UI tidak berubah (banner tetap Agentic Keya)', () => {

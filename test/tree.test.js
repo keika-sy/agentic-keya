@@ -79,35 +79,35 @@ test('child edit_file: diff isi penuh via oldContent; fallback potongan string',
 
 test('child bash: sukses -> lines output terakhir; tanpa output -> null', () => {
   assert.strictEqual(toolChild('bash', { command: 'echo hai' }, 'hai', false), 'hai');
-  assert.strictEqual(toolChild('bash', { command: 'true' }, '(tidak ada output)', false), null);
+  assert.strictEqual(toolChild('bash', { command: 'true' }, '(no output)', false), null);
   assert.strictEqual(toolChild('bash', { command: 'x' }, 'satu\ndua\n[exit] 0', false), 'dua');
 });
 
 test('child bash failed: exit != 0 -> anak memuat info exit', () => {
-  assert.strictEqual(toolChild('bash', { command: 'exit 1' }, '[exit] 1', false), 'kode quit 1');
+  assert.strictEqual(toolChild('bash', { command: 'exit 1' }, '[exit] 1', false), 'exit 1');
   const c = toolChild('bash', { command: 'echo failed; exit 3' }, 'failed\n[exit] 3', false);
-  assert.match(c, /kode quit 3/);
+  assert.match(c, /exit 3/);
   assert.match(c, /failed/);
 });
 
 test('child read_file/grep/glob/list_dir: hitungan dari hasil', () => {
   assert.strictEqual(toolChild('read_file', { path: 'a' }, '1\tx\n2\ty\n3\tz', false), '3 lines');
-  assert.strictEqual(toolChild('grep_search', { pattern: 'x' }, '(tidak ditemukan)', false), '0 cocok');
-  assert.strictEqual(toolChild('grep_search', { pattern: 'x' }, 'a.js:1: x\nb.js:2: x', false), '2 cocok');
-  assert.strictEqual(toolChild('glob', { pattern: '*.js' }, '(tidak ada yang cocok)', false), '0 item');
-  assert.strictEqual(toolChild('glob', { pattern: '*.js' }, 'a.js\nb.js', false), '2 item');
-  assert.strictEqual(toolChild('list_dir', {}, '(kosong)', false), '0 item');
-  assert.strictEqual(toolChild('list_dir', {}, 'a/\nb.txt', false), '2 item');
+  assert.strictEqual(toolChild('grep_search', { pattern: 'x' }, '(no matches)', false), '0 matches');
+  assert.strictEqual(toolChild('grep_search', { pattern: 'x' }, 'a.js:1: x\nb.js:2: x', false), '2 matches');
+  assert.strictEqual(toolChild('glob', { pattern: '*.js' }, '(no matches)', false), '0 items');
+  assert.strictEqual(toolChild('glob', { pattern: '*.js' }, 'a.js\nb.js', false), '2 items');
+  assert.strictEqual(toolChild('list_dir', {}, '(empty)', false), '0 items');
+  assert.strictEqual(toolChild('list_dir', {}, 'a/\nb.txt', false), '2 items');
 });
 
 test('child git: status bersih/kotor, diff hitung file', () => {
-  assert.strictEqual(toolChild('git_status', {}, '## main', false), 'bersih');
-  assert.strictEqual(toolChild('git_status', {}, '## main\n M a.js\n?? b.txt', false), '2 perubahan');
+  assert.strictEqual(toolChild('git_status', {}, '## main', false), 'clean');
+  assert.strictEqual(toolChild('git_status', {}, '## main\n M a.js\n?? b.txt', false), '2 changes');
   assert.strictEqual(
     toolChild('git_diff', {}, 'diff --git a/x b/x\nisi\ndiff --git a/y b/y\nisi', false),
-    '2 file berubah'
+    '2 files changed'
   );
-  assert.strictEqual(toolChild('git_diff', {}, '(tidak ada output)', false), null);
+  assert.strictEqual(toolChild('git_diff', {}, '(no output)', false), null);
 });
 
 test('child error: lines pertama msgs error; hasil kosong -> null', () => {
@@ -115,7 +115,7 @@ test('child error: lines pertama msgs error; hasil kosong -> null', () => {
     toolChild('read_file', { path: 'x' }, 'Error: ENOENT: tidak ada file\nstack panjang', true),
     'Error: ENOENT: tidak ada file'
   );
-  assert.strictEqual(toolChild('edit_file', { path: 'x' }, 'Denied oleh user.', true), 'Denied oleh user.');
+  assert.strictEqual(toolChild('edit_file', { path: 'x' }, 'Denied by user.', true), 'Denied by user.');
   assert.strictEqual(toolChild('read_file', { path: 'x' }, '', true), null);
 });
 

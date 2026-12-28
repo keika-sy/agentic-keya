@@ -47,10 +47,10 @@ test('42: /trust menampilkan perintah hook + URL/command MCP, nilai env/header t
       getMessages: () => [], setMessages: () => {}, isTTY: false,
     };
     const r = await processSlash('/trust', ctx);
-    assert.match(r.output, /akan running: PreToolUse \[bash\]: echo hook-rahasia-perintah/);
-    assert.match(r.output, /akan contacting: https:\/\/mcp\.example\.com\/mcp\?api_key=\*\*\*/);
-    assert.match(r.output, /akan running: node server\.js/);
-    assert.match(r.output, /env: TOKEN_X \(nilai tidak ditampilkan\)/);
+    assert.match(r.output, /will run: PreToolUse \[bash\]: echo hook-rahasia-perintah/);
+    assert.match(r.output, /will contact: https:\/\/mcp\.example\.com\/mcp\?api_key=\*\*\*/);
+    assert.match(r.output, /will run: node server\.js/);
+    assert.match(r.output, /env: TOKEN_X \(values not shown\)/);
     assert.ok(!r.output.includes('JANGAN-TAMPIL'), 'nilai kredensial tidak tampil: ' + r.output);
   } finally {
     if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
@@ -105,7 +105,7 @@ test('44: redirect provider lintas origin denied, body tidak terkirim ulang', as
     const { streamChat } = require('../lib/agent');
     await assert.rejects(
       () => streamChat(mockCfg(main.base), [{ role: 'user', content: 'rahasia prompt' }], {}),
-      /redirect HTTP 307 ke origin lain/);
+      /redirect HTTP 307 to another origin/);
     assert.strictEqual(evilHits, 0, 'body tidak diteruskan ke origin lain');
   } finally { main.srv.close(); evil.srv.close(); }
 });
@@ -146,10 +146,10 @@ test('44: queue rusak dicadangkan sebelum ditimpa; ekspor tidak menimpa tanpa ko
     getMessages: () => [{ role: 'user', content: 'halo' }], setMessages: () => {},
   };
   const refused = await processSlash('/sessions ekspor md quit.md', ctx);
-  assert.match(refused.output, /tidak ditimpa tanpa konfirmasi/);
+  assert.match(refused.output, /not overwritten/);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'quit.md'), 'utf8'), 'ISI LAMA');
   const forced = await processSlash('/sessions ekspor md quit.md --force', ctx);
-  assert.match(forced.output, /\[ekspor session\]/);
+  assert.match(forced.output, /\[export session\]/);
   assert.match(fs.readFileSync(path.join(proj, 'quit.md'), 'utf8'), /halo/);
 });
 
@@ -179,7 +179,7 @@ test('44: MCP OAuth menolak endpoint https IP privat literal', async () => {
       cancel: async () => {},
     }) },
   });
-  await assert.rejects(() => oauth.discover(server, { fetchImpl: fetch2 }), /IP privat/);
+  await assert.rejects(() => oauth.discover(server, { fetchImpl: fetch2 }), /private IP/);
 });
 
 // ---------- 45: fase/retry jujur ----------
@@ -194,7 +194,7 @@ test('45: 429 kuota tidak di-retry; Retry-After raksasa tidak dipotong diam-diam
   try {
     await assert.rejects(
       () => streamChat(mockCfg(quota.base), [{ role: 'user', content: 'x' }], {}),
-      /Kuota\/kredit provider habis/);
+      /Provider quota\/credit exhausted/);
     assert.strictEqual(quotaCalls, 1, 'kuota habis tidak di-retry membabi buta');
   } finally { quota.srv.close(); }
 
@@ -242,7 +242,7 @@ test('46: replay cabang merah untuk bash exit nonzero + dibatalkan; hijau untuk 
   const call = (id) => ({ id, function: { name: 'bash', arguments: '{"command":"false"}' } });
   const results = new Map([
     ['a', 'output\n[exit] 1'],
-    ['b', 'Dibatalkan oleh user (Ctrl+C) — tool not run.'],
+    ['b', 'Cancelled by user (Ctrl+C) — tool not run.'],
     ['c', 'semua beres, tidak ada yang failed'],
     ['d', 'Status tool bash tidak diketahui: giliran terputus'],
   ]);
@@ -328,7 +328,7 @@ test('49: animasi startup <= 300ms; cache provider dilaporkan; skema jarang ring
     prompt_tokens: 1000, completion_tokens: 10, total_tokens: 1010,
     prompt_tokens_details: { cached_tokens: 800 },
   });
-  assert.match(cost.formatCost(stats), /dari cache provider 800/);
+  assert.match(cost.formatCost(stats), /from provider cache 800/);
   const { TOOL_DEFS } = require('../lib/tools');
   const names = TOOL_DEFS.map(t => t.function.name);
   for (const n of ['install_skill', 'spawn_agent', 'ask_user', 'todo']) {

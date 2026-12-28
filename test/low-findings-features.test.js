@@ -28,11 +28,11 @@ test('rendah: read_file tanpa lines hantu (newline akhir, file kosong)', async (
   const dir = tmp('keya-low-read-');
   write(dir, 'a.txt', 'satu\ndua\n');
   const a = await execTool('read_file', { path: 'a.txt' }, { cwd: dir });
-  assert.match(a, /lines 1–2 dari total 2/);
+  assert.match(a, /lines 1–2 of total 2/);
   assert.ok(!a.includes('3\t'), 'tidak ada lines 3 hantu');
   write(dir, 'kosong.txt', '');
   const b = await execTool('read_file', { path: 'kosong.txt' }, { cwd: dir });
-  assert.match(b, /offset 1 di luar isi file \(total 0 lines\)/);
+  assert.match(b, /offset 1 past end of file \(total 0 lines\)/);
   write(dir, 'tanpa-nl.txt', 'satu\ndua');
   assert.match(await execTool('read_file', { path: 'tanpa-nl.txt' }, { cwd: dir }), /total 2/);
 });
@@ -58,7 +58,7 @@ test('rendah: multiline chunk besar linear + perilaku utuh', () => {
   const out = t.feed(big);
   // Chunk raksasa tanpa penanda diringkas token tempelan (v0.45.0),
   // isi utuh saat restore.
-  assert.strictEqual(out, '[tempelan 1 lines #1]');
+  assert.strictEqual(out, '[paste 1 lines #1]');
   assert.strictEqual(t.restore(out).length, big.length);
   assert.ok(Date.now() - t0 < 2000, 'chunk 400k tidak kuadratik');
   const t2 = new InputTransformer();
@@ -159,12 +159,12 @@ test('rendah: restore backup validasi dalam + field lain dipertahankan', async (
     save: () => {}, log: (m) => logs.push(String(m)), show: (m) => logs.push(String(m)),
     fetchModels: async () => [],
   });
-  assert.ok(logs.some(l => /Backup tidak valid \(tidak ada daftar provider\)/.test(l)),
+  assert.ok(logs.some(l => /Invalid backup \(no provider list\)/.test(l)),
     'providers array denied: ' + logs.join(' | '));
   const restored = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   assert.strictEqual(restored.webSearch, false, 'field ekstra backup ikut direstore');
   assert.strictEqual(restored.maxSteps, 7);
-  assert.ok(logs.some(l => /Config direstore/.test(l)));
+  assert.ok(logs.some(l => /Config restored/.test(l)));
 });
 
 test('rendah: timer doctor tidak menahan proses sesudah done', () => {
@@ -213,7 +213,7 @@ test('fitur: session cari dari isi + ekspor markdown/json', async () => {
     getMessages: () => msgs, setMessages: () => {}, picker: null,
   };
   const out = await processSlash('/sessions ekspor md', ctx);
-  assert.match(out.output, /\[ekspor session\] keya-session-.*\.md/);
+  assert.match(out.output, /\[export session\] keya-session-.*\.md/);
   const files = fs.readdirSync(dir).filter(f => f.endsWith('.md'));
   assert.strictEqual(files.length, 1);
   assert.match(fs.readFileSync(path.join(dir, files[0]), 'utf8'), /parser token/);
@@ -268,7 +268,7 @@ test('fitur: pemberitahuan versi baru (cache, mati, offline diam)', async () => 
     return { ok: true, json: async () => ({ version: '0.33.0' }) };
   };
   const note = await checkForUpdate({ current: '0.32.1', home, fetchImpl, now: 1000000 });
-  assert.match(note, /Versi baru Agentic Keya 0\.33\.0/);
+  assert.match(note, /New Agentic Keya version 0\.33\.0/);
   assert.match(note, /updateCheck:false/);
   const again = await checkForUpdate({ current: '0.32.1', home, fetchImpl, now: 1000000 + 3600000 });
   assert.match(again, /0\.33\.0/);
@@ -325,7 +325,7 @@ test('fitur: MCP streamable HTTP (JSON + SSE + session id + trust)', async () =>
     // Config tidak valid: command+url sekaligus denied di discovery.
     write(proj, '.keya/mcp.json', JSON.stringify({ servers: { x: { command: 'echo', url: 'https://example.com' } } }));
     const found = mcp.discoverMcp({ cwd: proj, home });
-    assert.ok(found.problems.some(p => /tepat satu/.test(p.reason)));
+    assert.ok(found.problems.some(p => /exactly one/.test(p.reason)));
   } finally { srv.close(); }
 });
 
@@ -380,7 +380,7 @@ test('fitur: tool todo tampil di tree + validasi', async () => {
   assert.match(toolChild('todo', { items: state.items }, out, false, {}), /1\/3 done · ◐ tulis fix/);
   await assert.rejects(
     execTool('todo', { items: [{ text: 'a', status: 'in_progress' }, { text: 'b', status: 'in_progress' }] }, { cwd: ROOT }),
-    /tepat satu/);
+    /exactly one/);
   assert.ok(toolDefsFor({}).some(t => t.function.name === 'todo'));
   assert.ok(toolDefsFor({}).some(t => t.function.name === 'multi_edit'));
 });
@@ -397,28 +397,28 @@ test('fitur: multi_edit atomik satu izin + diagnostik sesudah edit', async () =>
   ];
   assert.strictEqual(toolCategory('multi_edit', { edits }, dir), 'tulis');
   const summary = summarize('multi_edit', { edits }, dir);
-  assert.match(summary, /multi_edit: 2 file diubah atomik/);
+  assert.match(summary, /multi_edit: 2 file\(s\) changed atomically/);
   assert.match(summary, /x\.js/);
   assert.match(summary, /y\.json/);
   // Mode plan menolak; ask non-interactive menolak; yolo jalan.
-  assert.match(await checkPermission({ mode: 'plan', interactive: false }, 'multi_edit', { edits }, dir), /mode plan/);
+  assert.match(await checkPermission({ mode: 'plan', interactive: false }, 'multi_edit', { edits }, dir), /plan mode/);
   const out = await execTool('multi_edit', { edits }, { cwd: dir });
-  assert.match(out, /OK: multi_edit 2 file diubah atomik/);
-  assert.match(out, /\[diagnostik: x\.js sintaks JS OK\]/);
-  assert.match(out, /\[diagnostik: y\.json JSON valid\]/);
+  assert.match(out, /OK: multi_edit 2 file\(s\) changed atomically/);
+  assert.match(out, /\[diag: x\.js JS syntax OK\]/);
+  assert.match(out, /\[diag: y\.json JSON valid\]/);
   // Atomik: edit kedua failed = file pertama tidak berubah.
   await assert.rejects(execTool('multi_edit', {
     edits: [
       { path: 'x.js', old_string: 'a = 2', new_string: 'a = 3' },
       { path: 'y.json', old_string: 'tidak-ada', new_string: 'z' },
     ],
-  }, { cwd: dir }), /old_string tidak ditemukan/);
+  }, { cwd: dir }), /old_string not found/);
   assert.strictEqual(fs.readFileSync(path.join(dir, 'x.js'), 'utf8'), 'const a = 1;\n'.replace('1', '2'));
   // Diagnostik rusak dilaporkan di hasil edit biasa.
   const bad = await execTool('write_file', { path: 'rusak.js', content: 'const = ;\n' }, { cwd: dir });
-  assert.match(bad, /sintaks JS RUSAK/);
+  assert.match(bad, /JS syntax BROKEN/);
   const badJson = await execTool('write_file', { path: 'rusak.json', content: '{rusak' }, { cwd: dir });
-  assert.match(badJson, /JSON TIDAK valid/);
+  assert.match(badJson, /JSON INVALID/);
   const esm = await execTool('write_file', { path: 'mod.mjs', content: 'import fs from "fs";\nexport const x = 1;\n' }, { cwd: dir });
-  assert.match(esm, /modul ESM — cek sintaks dilewati/);
+  assert.match(esm, /ESM module — syntax check skipped/);
 });

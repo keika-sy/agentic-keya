@@ -71,14 +71,14 @@ test('K1: edit_file dengan new_string berisi $& $\' $1 writing persis literal', 
 });
 
 test('K1: toolChild edit_file menghitung diff dari penggantian literal', () => {
-  const child = toolChild('edit_file', { old_string: 'OLD', new_string: '$&' }, 'OK: a diedit', false, { oldContent: 'x OLD y' });
+  const child = toolChild('edit_file', { old_string: 'OLD', new_string: '$&' }, 'OK: a edited', false, { oldContent: 'x OLD y' });
   assert.strictEqual(child, '+1 −1 lines');
 });
 
 // ---------- R1: validasi argumen wajib ----------
 test('R1: write_file tanpa content -> error jelas, file TIDAK tercipta', async () => {
   const cwd = proj();
-  await assert.rejects(execTool('write_file', { path: 'x.txt' }, { cwd }), /argumen tidak valid.*content/);
+  await assert.rejects(execTool('write_file', { path: 'x.txt' }, { cwd }), /invalid args.*content/);
   assert.strictEqual(fs.existsSync(path.join(cwd, 'x.txt')), false);
   await assert.rejects(execTool('write_file', { path: 'x.txt', content: 42 }, { cwd }), /content/);
   // content '' tetap sah (file kosong disengaja):
@@ -130,7 +130,7 @@ test('T1: abort sesudah tool ke-1 -> tool ke-2 TIDAK dieksekusi', async () => {
     assert.strictEqual(fs.existsSync(path.join(cwd, 'f2.txt')), false);
     const toolMsgs = messages.filter(m => m.role === 'tool');
     assert.strictEqual(toolMsgs.length, 2); // placeholder wajib ada untuk call yang dibatalkan
-    assert.match(toolMsgs[1].content, /Dibatalkan/);
+    assert.match(toolMsgs[1].content, /Cancelled by user/);
   } finally { server.close(); }
 });
 
@@ -147,7 +147,7 @@ test('R1: argumen tool bukan JSON valid -> msgs error jelas, tool tidak jalan', 
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'tulis file' }];
     await runTurn(mockCfg(base), messages, { cwd, gate: GATE_YOLO, renderer: new StubRenderer() });
     const toolMsg = messages.find(m => m.role === 'tool');
-    assert.match(toolMsg.content, /bukan JSON valid/);
+    assert.match(toolMsg.content, /not valid JSON/);
     assert.deepStrictEqual(fs.readdirSync(cwd), []); // tidak ada file tercipta
   } finally { server.close(); }
 });
@@ -197,7 +197,7 @@ test('S4: provider selalu minta tool + maxSteps 50 -> stopped di 50 steps + line
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'baca terus' }];
     await runTurn(mockCfg(base), messages, { cwd, gate: GATE_YOLO, renderer: new StubRenderer(), out, maxSteps: 50 });
     assert.strictEqual(n, 51, '50 steps tool + 1 penutup tanpa tool (temuan 59)');
-    assert.match(out.buf, /Limits 50 steps tercapai/);
+    assert.match(out.buf, /Step limit 50 reached/);
   } finally { server.close(); }
 });
 
@@ -209,7 +209,7 @@ test('S1: body /models menggantung -> timeout menembak, bukan hang', async () =>
   });
   try {
     const t0 = Date.now();
-    await assert.rejects(fetchModels({ baseURL: base, apiKey: '' }, { timeoutMs: 400 }), /Provider tidak answering dalam 0,4s/);
+    await assert.rejects(fetchModels({ baseURL: base, apiKey: '' }, { timeoutMs: 400 }), /Provider no answer in 0,4s/);
     assert.ok(Date.now() - t0 < 3000, 'harus done karena timeout, bukan waiting body');
   } finally { if (server.closeAllConnections) server.closeAllConnections(); server.close(); }
 });
@@ -220,9 +220,9 @@ test('S2: pola (a+)+$ denied seketika; pola & panjang berlebih juga denied', asy
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'a'.repeat(45) + 'b');
   fs.writeFileSync(path.join(cwd, 'b.txt'), 'halo dunia');
   const t0 = Date.now();
-  await assert.rejects(execTool('grep_search', { pattern: '(a+)+$' }, { cwd }), /kuantifier bersarang/);
+  await assert.rejects(execTool('grep_search', { pattern: '(a+)+$' }, { cwd }), /nested quantifier/);
   assert.ok(Date.now() - t0 < 2000, 'penolakan harus seketika');
-  await assert.rejects(execTool('grep_search', { pattern: 'x'.repeat(201) }, { cwd }), /terlalu panjang/);
+  await assert.rejects(execTool('grep_search', { pattern: 'x'.repeat(201) }, { cwd }), /too long/);
   const ok = await execTool('grep_search', { pattern: 'halo' }, { cwd });
   assert.match(ok, /b\.txt:1: halo dunia/);
   const okRe = await execTool('grep_search', { pattern: '(halo|dunia)+' }, { cwd }); // grup dikuantifier tapi isi tanpa kuantifier -> sah
@@ -239,8 +239,8 @@ test('S3: file 300MB — limit kecil dibaca via rentang (cepat), tanpa limit den
   const ranged = await execTool('read_file', { path: 'big.txt', limit: 1 }, { cwd });
   assert.match(ranged, /BARIS_SATU/);
   assert.ok(Date.now() - t0 < 3000, 'baca rentang tidak boleh memuat seluruh file');
-  await assert.rejects(execTool('read_file', { path: 'big.txt' }, { cwd }), /terlalu besar/);
-  await assert.rejects(execTool('read_file', { path: 'big.txt', limit: 2000 }, { cwd }), /terlalu besar/);
+  await assert.rejects(execTool('read_file', { path: 'big.txt' }, { cwd }), /file too large/);
+  await assert.rejects(execTool('read_file', { path: 'big.txt', limit: 2000 }, { cwd }), /file too large/);
 });
 
 // ---------- S5: /diff & /revert hanya session ini ----------

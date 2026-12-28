@@ -108,7 +108,7 @@ test('56: read_file .env denied tanpa izin rahasia, .env.example bebas, izin eks
   const proj = tmp('keya-56-');
   fs.writeFileSync(path.join(proj, '.env'), 'KUNCI=abc123\n');
   fs.writeFileSync(path.join(proj, '.env.example'), 'KUNCI=\n');
-  await assert.rejects(execTool('read_file', { path: '.env' }, { cwd: proj }), /file rahasia/);
+  await assert.rejects(execTool('read_file', { path: '.env' }, { cwd: proj }), /secret file/);
   const contoh = await execTool('read_file', { path: '.env.example' }, { cwd: proj });
   assert.match(contoh, /KUNCI=/);
   const dibuka = await execTool('read_file', { path: '.env' }, { cwd: proj, allowSecretPaths: ['.env'] });
@@ -122,9 +122,9 @@ test('56: grep umum melewati file rahasia + catatan; grep eksplisit butuh izin',
   const umum = await execTool('grep_search', { pattern: 'KUNCI' }, { cwd: proj });
   assert.match(umum, /a\.txt/);
   assert.ok(!umum.includes('abc123'), 'isi .env tidak bocor lewat grep umum');
-  assert.match(umum, /file rahasia dilewati/);
+  assert.match(umum, /secret files skipped/);
   await assert.rejects(
-    execTool('grep_search', { pattern: 'abc', path: '.env' }, { cwd: proj }), /file rahasia/);
+    execTool('grep_search', { pattern: 'abc', path: '.env' }, { cwd: proj }), /secret file/);
   const eksplisit = await execTool('grep_search', { pattern: 'abc', path: '.env' },
     { cwd: proj, allowSecretPaths: ['.env'] });
   assert.match(eksplisit, /abc123/);
@@ -138,14 +138,14 @@ test('56: gate kategori rahasia — ask/plan minta izin, non-interactive menolak
   let asked = '';
   const gateAsk = { mode: 'ask', interactive: true, ask: async (s) => { asked = s; return 'y'; } };
   assert.strictEqual(await checkPermission(gateAsk, 'read_file', { path: '.env' }, proj), true);
-  assert.match(asked, /RAHASIA/);
+  assert.match(asked, /SECRET/);
   assert.match(asked, /rahasia only/);
   const gatePlan = { mode: 'plan', interactive: true, ask: async () => 'n' };
-  assert.strictEqual(await checkPermission(gatePlan, 'read_file', { path: '.env' }, proj), 'Denied oleh user.');
+  assert.strictEqual(await checkPermission(gatePlan, 'read_file', { path: '.env' }, proj), 'Denied by user.');
   const gatePlanNo = { mode: 'plan', interactive: false, ask: async () => 'y' };
-  assert.match(await checkPermission(gatePlanNo, 'read_file', { path: '.env' }, proj), /kategori rahasia/);
+  assert.match(await checkPermission(gatePlanNo, 'read_file', { path: '.env' }, proj), /secret-category/);
   const gateAutoLain = { mode: 'ask', interactive: true, autoCats: new Set(['tulis', 'bash', 'web']), ask: async () => 'n' };
-  assert.strictEqual(await checkPermission(gateAutoLain, 'read_file', { path: '.env' }, proj), 'Denied oleh user.');
+  assert.strictEqual(await checkPermission(gateAutoLain, 'read_file', { path: '.env' }, proj), 'Denied by user.');
   const gateYolo = { mode: 'yolo', interactive: false, ask: async () => 'n' };
   assert.strictEqual(await checkPermission(gateYolo, 'read_file', { path: '.env' }, proj), true);
 });
@@ -157,7 +157,7 @@ test('56: @file rahasia denied dengan catatan, @.env.example tetap dilampirkan',
   const r = expandAtFiles('cek @.env dan @.env.example ya', proj);
   assert.ok(!r.text.includes('abc123'), 'isi .env tidak masuk prompt');
   assert.match(r.text, /--- @\.env\.example ---/);
-  assert.match(r.notes.join('\n'), /file rahasia, tidak dilampirkan/);
+  assert.match(r.notes.join('\n'), /secret file, not attached/);
 });
 
 // ---------- 57: arsip compact bebas base64 ----------
@@ -171,7 +171,7 @@ test('57: stripImageData + serializeSession tidak menyimpan base64, riwayat asli
   const clean = sessionsLib.stripImageData(messages);
   assert.ok(!JSON.stringify(clean).includes('data:image'), 'arsip bebas data URI gambar');
   assert.ok(!JSON.stringify(clean).includes('A'.repeat(100)), 'isi base64 tidak ikut');
-  assert.match(clean[1].content, /gambar terlampir: 1 gambar/);
+  assert.match(clean[1].content, /attached images: 1 image/);
   assert.strictEqual(messages[1].content[1].type, 'image_url', 'riwayat hidup tidak diubah');
   const data = sessionsLib.serializeSession({ messages });
   assert.ok(!JSON.stringify(data).includes('data:image'), 'file session + snapshot bebas data URI gambar');
@@ -195,7 +195,7 @@ test('57: transkrip ringkasan /compact tidak mengirim base64 / [object Object]',
     assert.strictEqual(out, 'ringkasan');
     assert.ok(!body.includes('base64'), 'base64 tidak dikirim ulang');
     assert.ok(!body.includes('[object Object]'));
-    assert.match(body, /gambar terlampir: 1 gambar/);
+    assert.match(body, /attached images: 1 image/);
   } finally { server.close(); }
 });
 
@@ -207,11 +207,11 @@ test('58: /context menghitung skema tool; tanpa daftar dilabeli perkiraan bawah'
   const schema = a.categories.find(c => c.key === 'toolSchema');
   assert.ok(schema && schema.tokens > 1000, 'skema tool terhitung: ' + JSON.stringify(schema));
   assert.strictEqual(a.toolSchemaCounted, true);
-  assert.match(contextLib.formatContext(a, {}), /skema tool \(\d+\)\s+~\S+ tokens/);
+  assert.match(contextLib.formatContext(a, {}), /tool schema \(\d+\)\s+~\S+ tokens/);
   const b = contextLib.analyzeContext({ messages });
   assert.strictEqual(b.toolSchemaCounted, false);
   assert.ok(b.total < a.total, 'tanpa skema total lebih kecil (itulah yang dulu disembunyikan)');
-  assert.match(contextLib.formatContext(b, {}), /perkiraan bawah/);
+  assert.match(contextLib.formatContext(b, {}), /lower estimate/);
 });
 
 // ---------- 59: batas steps + penutup ----------
@@ -237,8 +237,8 @@ test('59: mentok batas — efek tool terakhir dilaporkan + steps penutup tanpa t
     assert.strictEqual(n, 3, '2 steps tool + 1 penutup');
     assert.ok(bodies[0].tools && bodies[0].tools.length, 'steps tool membawa skema tool');
     assert.ok(!bodies[2].tools, 'steps penutup TANPA tool');
-    assert.match(r.notes.join('\n'), /Limits 2 steps tercapai/);
-    assert.match(r.notes.join('\n'), /Tool terakhir: read_file ✓/);
+    assert.match(r.notes.join('\n'), /Step limit 2 reached/);
+    assert.match(r.notes.join('\n'), /Last tools: read_file ✓/);
     assert.match(r.texts.join(''), /Overview penutup/);
     assert.strictEqual(messages[messages.length - 1].role, 'assistant');
     assert.match(messages[messages.length - 1].content, /Overview penutup/);
@@ -262,8 +262,8 @@ test('59: penutup failed/kosong dicatat jujur, giliran tidak jatuh', async () =>
     const messages = [{ role: 'user', content: 'baca' }];
     await runTurn(mockCfg(base), messages, { cwd: proj, gate: GATE_YOLO, renderer: r, maxSteps: 1 });
     assert.strictEqual(n, 2, '1 steps tool + 1 penutup yang failed');
-    assert.match(r.notes.join('\n'), /Tool terakhir: read_file ✓/);
-    assert.match(r.notes.join('\n'), /steps penutup failed/);
+    assert.match(r.notes.join('\n'), /Last tools: read_file ✓/);
+    assert.match(r.notes.join('\n'), /wrap-up step failed/);
   } finally { server.close(); }
 });
 
@@ -281,7 +281,7 @@ test('60: lines SSE raksasa tanpa newline dihentikan cap, bukan buffer tanpa bat
   try {
     await assert.rejects(
       runTurn(mockCfg(base), [{ role: 'user', content: 'x' }], { cwd: proj, gate: GATE_YOLO, renderer: new StubRenderer() }),
-      /batas streaming/);
+      /streaming cap/);
   } finally { server.close(); }
 });
 
@@ -301,7 +301,7 @@ test('60: argumen tool raksasa dihentikan cap per tool call', async () => {
   try {
     await assert.rejects(
       runTurn(mockCfg(base), [{ role: 'user', content: 'x' }], { cwd: proj, gate: GATE_YOLO, renderer: new StubRenderer() }),
-      /batas streaming: argumen satu tool call/);
+      /streaming cap: one tool call args/);
   } finally { server.close(); }
 });
 
@@ -326,7 +326,7 @@ test('60: timeout absolut menghentikan tetesan berkala yang menahan timeout diam
     const t0 = Date.now();
     await assert.rejects(
       runTurn(mockCfg(base), [{ role: 'user', content: 'x' }], { cwd: proj, gate: GATE_YOLO, renderer: new StubRenderer() }),
-      /batas waktu absolut/);
+      /absolute time cap/);
     assert.ok(Date.now() - t0 < 3000, 'stopped karena timeout absolut, bukan waiting tetesan done');
   } finally {
     server.close();
@@ -384,8 +384,8 @@ test('61: /provider di REPL menerapkan ulang env + menyebutnya jujur', async () 
   child.stdin.write('/exit\n');
   await Promise.race([new Promise(r => child.on('close', r)), sleep(5000).then(() => child.kill())]);
   const flat = out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
-  assert.match(flat, /provider active: dua · model model-env/, flat);
-  assert.match(flat, /env KEYA_BASE_URL\/KEYA_API_KEY\/KEYA_MODEL tetap menang session ini/, flat);
+  assert.match(flat, /provider on: dua · model model-env/, flat);
+  assert.match(flat, /env KEYA_BASE_URL\/KEYA_API_KEY\/KEYA_MODEL still wins this session/, flat);
 });
 
 // ---------- koreksi 53: tokens ----------
@@ -395,6 +395,6 @@ test('53: tampilan pengguna memakai "tokens" (kotak done, /cost)', () => {
   const stats = costLib.newCostStats();
   costLib.recordCost(stats, { provider: 'p', model: 'm' }, { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 });
   const txt = costLib.formatCost(stats);
-  assert.match(txt, /Tokens session ini per model/);
+  assert.match(txt, /Tokens this session per model/);
   assert.match(txt, /TOTAL session: 15 tokens/);
 });

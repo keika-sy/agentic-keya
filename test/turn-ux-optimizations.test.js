@@ -74,7 +74,7 @@ test('steps: askContinue y menambah jatah, n stopped dengan penutup', async () =
     });
     assert.strictEqual(n, 7, '3 + jatah tambahan 3 + 1 steps penutup tanpa tool (temuan 59)');
     assert.strictEqual(asks, 2);
-    assert.match(r.notes.join('\n'), /Limits 3 steps tercapai/);
+    assert.match(r.notes.join('\n'), /Step limit 3 reached/);
   } finally { server.close(); }
 });
 
@@ -87,7 +87,7 @@ test('steps: tanpa askContinue (run/non-interactive) stopped di batas', async ()
     const r = new StubRenderer();
     await runTurn(mockCfg(base), [{ role: 'user', content: 'x' }], { cwd, gate: GATE_YOLO, renderer: r, maxSteps: 2 });
     assert.strictEqual(n, 3, '2 steps tool + 1 penutup (temuan 59)');
-    assert.match(r.notes.join('\n'), /Limits 2 steps tercapai/);
+    assert.match(r.notes.join('\n'), /Step limit 2 reached/);
   } finally { server.close(); }
 });
 
@@ -184,7 +184,7 @@ test('read_file: default 500 lines + header rentang/total/offset lanjutan', asyn
   const cwd = proj();
   fs.writeFileSync(path.join(cwd, 'big.txt'), Array.from({ length: 900 }, (_, i) => 'lines ' + (i + 1)).join('\n'));
   const out = await execTool('read_file', { path: 'big.txt' }, { cwd });
-  assert.match(out, /\[read_file: big\.txt lines 1–500 dari total 900 — lanjutkan offset=501\]/);
+  assert.match(out, /\[read_file: big\.txt lines 1–500 of total 900 — continue offset=501\]/);
   assert.ok(out.includes('500\tlines 500'));
   assert.ok(!out.includes('501\tlines 501'));
 });
@@ -197,7 +197,7 @@ test('read_file: baca ulang rentang sama ditahan, force reading lagi, file berub
   const first = await execTool('read_file', { path: 'a.txt' }, { cwd, readCache: cache });
   assert.ok(first.includes('satu'));
   const again = await execTool('read_file', { path: 'a.txt' }, { cwd, readCache: cache });
-  assert.match(again, /sudah dibaca di steps sebelumnya/);
+  assert.match(again, /already read in earlier step/);
   assert.ok(!again.includes('dua'), 'isi tidak diulang');
   const forced = await execTool('read_file', { path: 'a.txt', force: true }, { cwd, readCache: cache });
   assert.ok(forced.includes('dua'));
@@ -214,10 +214,10 @@ test('truncateMiddle: kepala+ekor + penanda jujur; bash panjang ikut terpotong t
   const out = truncateMiddle(s);
   assert.ok(out.startsWith('L1\n'));
   assert.ok(out.endsWith('L300'));
-  assert.match(out, /… 100 lines dipotong …/);
+  assert.match(out, /… 100 lines trimmed …/);
   const cwd = proj();
   const bash = await execTool('bash', { command: 'seq 1 300' }, { cwd });
-  assert.match(bash, /lines dipotong/);
+  assert.match(bash, /lines trimmed/);
   assert.ok(bash.includes('\n300') || bash.endsWith('300'));
 });
 

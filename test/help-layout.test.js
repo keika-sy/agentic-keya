@@ -46,6 +46,6 @@ test('wrapBlock: hanging indent, lines tidak melebihi lebar', () => {
 test('todo: legenda simbol + indent seragam', () => {
   const { formatTodos } = require('../lib/todo');
   const out = formatTodos([{ text: 'satu', status: 'in_progress' }], { numbered: true });
-  assert.match(out, /○ belum · ◐ jalan · ● done/);
+  assert.match(out, /○ open · ◐ running · ● done/);
   assert.match(out, /^ {2}1\. ◐ satu$/m);
 });

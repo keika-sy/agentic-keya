@@ -25,7 +25,7 @@ test('guardPath: path normal di dalam project lolos', () => {
 
 test('guardPath: ../ tekstual denied', () => {
   const { root } = setup();
-  assert.throws(() => guardPath(root, '../outside/secret.txt'), /di luar project/);
+  assert.throws(() => guardPath(root, '../outside/secret.txt'), /outside project/);
 });
 
 test('guardPath: symlink file ke luar denied', () => {

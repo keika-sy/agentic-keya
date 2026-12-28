@@ -21,7 +21,7 @@ test('revert: file diedit 2x -> kembali ke isi sebelum perubahan pertama, entry 
   fs.writeFileSync(path.join(cwd, 'b.txt'), 'isi b');
   pushUndo(cwd, 'b.txt', null, 'isi b');
   const r = revertPath(cwd, 'a.txt');
-  assert.strictEqual(r.action, 'dipulihkan ke isi sebelum session');
+  assert.strictEqual(r.action, 'restored to pre-session content');
   assert.strictEqual(fs.readFileSync(f, 'utf8'), 'v0');
   const groups = sessionChanges(cwd);
   assert.strictEqual(groups.length, 1);
@@ -34,7 +34,7 @@ test('revert: file baru session ini -> didelete', () => {
   fs.writeFileSync(f, 'konten');
   pushUndo(cwd, 'baru.txt', null, 'konten');
   const r = revertPath(cwd, 'baru.txt');
-  assert.match(r.action, /didelete/);
+  assert.match(r.action, /deleted/);
   assert.strictEqual(fs.existsSync(f), false);
 });
 

@@ -57,8 +57,8 @@ test('filterSelect 66 item: jendela 12, posisi, active ditandai, angka = filter'
   await new Promise(r => setTimeout(r, 10));
   let txt = output.text();
   assert.ok(txt.includes('1/66'), txt);
-  assert.ok(txt.includes('• active grup/model-00'), txt); // v0.50.0: penanda kolom kiri
-  assert.ok(txt.includes('active'), txt);
+  assert.ok(txt.includes('• on grup/model-00'), txt); // v0.50.0: penanda kolom kiri
+  assert.ok(txt.includes('• on'), txt);
   assert.ok(txt.includes('grup/model-11'), txt);
   assert.ok(!txt.includes('grup/model-12'), 'jendela awal maks 12 item: ' + txt);
   send('1'); // angka menyaring, bukan memilih lines 1
@@ -112,17 +112,17 @@ test('pipa: /models ringkas bernomor + nomor memilih, /model asing denied + sara
   });
   const out = stripAnsi(r.stdout + r.stderr);
   assert.match(out, /Select model \(132 model · 2 provider\)/);
-  assert.match(out, /• active satu/);
-  assert.match(out, /1\. • active grup\/model-00/);
-  assert.match(out, /114 pilihan lain tidak ditampilkan/);
+  assert.match(out, /• on satu/);
+  assert.match(out, /1\. • on grup\/model-00/);
+  assert.match(out, /114 more choices hidden/);
   assert.ok(!out.includes('grup/model-65'), 'daftar pipa tidak memenuhi layar:\n' + out);
   assert.match(out, /model: grup\/model-01 · provider: satu/, 'ketik nomor 2 memilih, bukan chat');
-  assert.match(out, /Model ambigu: grup\/model-03 ada di satu\/grup\/model-03, dua\/grup\/model-03/);
-  assert.match(out, /model: grup\/model-03 · provider: dua \(tersimpan di config\)/, 'bentuk provider/model memindah provider sekalian');
-  assert.match(out, /Model tidak ditemukan: grup\/model-99/);
-  assert.match(out, /Model tidak ditemukan: model-04 — mungkin maksudmu: dua\/grup\/model-04/);
-  assert.match(out, /Model active tidak berubah: grup\/model-03 · provider: dua/);
-  assert.match(out, /\[provider active: satu · model grup\/model-01 · tersimpan di config\]/);
+  assert.match(out, /Ambiguous model: grup\/model-03 exists in satu\/grup\/model-03, dua\/grup\/model-03/);
+  assert.match(out, /model: grup\/model-03 · provider: dua \(saved to config\)/, 'bentuk provider/model memindah provider sekalian');
+  assert.match(out, /Model not found: grup\/model-99/);
+  assert.match(out, /Model not found: model-04 — did you mean: dua\/grup\/model-04/);
+  assert.match(out, /Active model unchanged: grup\/model-03 · provider: dua/);
+  assert.match(out, /\[provider on: satu · model grup\/model-01 · saved to config\]/);
   const cfg = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.strictEqual(cfg.providers.dua.model, 'grup/model-03', 'model provider dua tersimpan');
 });
@@ -214,10 +214,10 @@ print('REQUESTS_JSON=' + json.dumps(requests))
   const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
   assert.ok(flat.includes('Select model'), out);
   assert.ok(flat.includes('1/134'), out);
-  assert.ok(flat.includes('• active grup/model-00'), out); // v0.50.0: penanda kolom kiri
+  assert.ok(flat.includes('• on grup/model-00'), out); // v0.50.0: penanda kolom kiri
   assert.ok(flat.includes('Select model: satu · grup/model-42'), out);
   assert.ok(flat.includes('Select provider: dua'), out);
-  assert.ok((flat.match(/tersimpan di config/g) || []).length >= 2, 'pilihan model + provider terkonfirmasi tersimpan permanen:\n' + out);
+  assert.ok((flat.match(/saved to config/g) || []).length >= 2, 'pilihan model + provider terkonfirmasi tersimpan permanen:\n' + out);
   assert.ok(flat.includes('Select model: (cancel)'), out);
   const m = out.match(/REQUESTS_JSON=(\[.*\])/);
   assert.ok(m, out);
@@ -274,9 +274,9 @@ test('pipa lintas provider: nomor model provider lain memindah, refresh failed t
   const out = stripAnsi(r.stdout + r.stderr);
   assert.match(out, /Select model \(3 model · 2 provider\)/);
   assert.match(out, /dua\n\s+4\.\s+model-b1/);
-  assert.match(out, /5\.\s+↻ Ambil daftar model dari provider \(belum ada daftar tersimpan\)/);
-  assert.match(out, /Gagal ambil model dua:.*pilihan lain tetap bisa dipakai/s);
-  assert.match(out, /model: model-b1 · provider: dua \(tersimpan di config\)/);
+  assert.match(out, /5\.\s+↻ Fetch model list from provider \(no saved list yet\)/);
+  assert.match(out, /Failed to fetch models dua:.*other choices still work/s);
+  assert.match(out, /model: model-b1 · provider: dua \(saved to config\)/);
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
   assert.strictEqual(cfg.activeProvider, 'dua');
   assert.strictEqual(cfg.providers.dua.model, 'model-b1');
@@ -357,7 +357,7 @@ print('CFG_JSON=' + open(cfg_path).read())
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
   const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
   assert.ok(flat.includes('Select model: dua · model-b2'), out);
-  assert.ok(flat.includes('provider dua · model model-b2 · tersimpan di config'), out);
+  assert.ok(flat.includes('provider dua · model model-b2 · saved to config'), out);
   const hits = JSON.parse(out.match(/HITS_JSON=(\{.*\})/)[1]);
   assert.deepStrictEqual(hits, { satu: [], dua: ['model-b2'] }, 'request chat pergi ke provider dua');
   const cfg = JSON.parse(out.match(/CFG_JSON=(\{.*\})/s)[1]);

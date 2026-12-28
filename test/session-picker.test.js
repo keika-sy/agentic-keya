@@ -55,7 +55,7 @@ test('picker session: /sessions TTY opening picker, Enter memuat session', async
   assert.strictEqual(seen[0].deleteAction, true, 'picker membawa aksi delete');
   assert.strictEqual(seen[0].allowManual, false);
   assert.strictEqual(seen[0].items.length, 2);
-  assert.match(out.output, /session dimuat/);
+  assert.match(out.output, /session loaded/);
   assert.ok(ctx.messages.some(m => m.content === 'session satu'), 'isi session terselect termuat');
 });
 
@@ -77,11 +77,11 @@ test('picker session: Ctrl+D delete dengan konfirmasi, daftar refresh', async ()
     }
     // Putaran berikut: picker refresh tanpa session dua, lalu cancel.
     assert.strictEqual(opts.items.length, 2, 'daftar refresh sesudah delete');
-    assert.match(opts.notice, /session didelete: "session dua"/);
+    assert.match(opts.notice, /session deleted: "session dua"/);
     return { cancelled: true, summarized: true };
   };
   const out = await chooseSessionInteractive(ctx, pick);
-  assert.match(out.output, /dibatalkan/);
+  assert.match(out.output, /cancelled/);
   assert.ok(!fs.existsSync(files[1]), 'file session terdelete');
   assert.ok(fs.existsSync(files[0]) && fs.existsSync(files[2]));
 });
@@ -99,11 +99,11 @@ test('picker session: session active tidak bisa didelete, Esc cancel bersih', as
       // Bentuk hasil REPL: value membungkus done picker.
       return { value: { value: opts.items[0].value, action: 'delete' }, summarized: true };
     }
-    assert.match(opts.notice, /sedang active/);
+    assert.match(opts.notice, /currently on/);
     return { cancelled: true, summarized: true };
   };
   const out = await chooseSessionInteractive(ctx, pick);
-  assert.match(out.output, /dibatalkan/);
+  assert.match(out.output, /cancelled/);
   assert.ok(fs.existsSync(files[1]), 'session active tidak terdelete');
 });
 
@@ -137,7 +137,7 @@ test('picker session: pipa /sessions tetap daftar teks bernomor', async () => {
   const { processSlash } = require('../lib/cli-slash');
   const ctx = ctxFor(dir);
   const r = await processSlash('/sessions', ctx);
-  assert.match(r.output, /Select session — ketik nomor/);
+  assert.match(r.output, /Select session — type number to open/);
   assert.match(r.output, /session dua/);
   assert.strictEqual(ctx.picker.type, 'session', 'picker nomor pipa tetap active');
   const r2 = await processSlash('/sessions cari satu', ctx);

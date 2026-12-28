@@ -116,7 +116,7 @@ test('README: badge shields terbentuk benar, versi tunggal cocok package.json', 
   // dobel dirapikan v0.31.2; versi tertulis dijaga di lines Status.
   assert.ok(readme.includes('img.shields.io/npm/v/agentic-keya'), 'badge versi npm dinamis');
   assert.ok(!badges.some(b => b.includes('versi-')), 'tanpa badge versi statis dobel');
-  assert.ok(readme.includes('Versi ' + pkg.version + ','), 'versi Status = package.json');
+  assert.ok(readme.includes('Version ' + pkg.version + ','), 'versi Status = package.json');
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'LICENSE')), 'LICENSE ada');
   assert.ok(readme.includes('](LICENSE)'));
 });

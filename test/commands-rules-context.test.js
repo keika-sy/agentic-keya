@@ -263,13 +263,13 @@ test('context: kategori, estimasi, persen window, peringatan 40%/60%, window tak
   assert.ok(cat.images > 0, 'gambar diestimasi, bukan nol diam-diam');
   assert.ok(a.total >= cat.system + cat.rules + cat.skills + cat.history + cat.tools + cat.images - 2);
   const txt = formatContext(a, { model: 'model-utama', provider: 'satu' });
-  assert.match(txt, /estimasi/i);
+  assert.match(txt, /estimated/i);
   assert.match(txt, /system prompt/i);
   assert.match(txt, /rules/i);
-  assert.match(txt, /indeks skill/i);
-  assert.match(txt, /riwayat/i);
-  assert.match(txt, /hasil tool/i);
-  assert.match(txt, /gambar/i);
+  assert.match(txt, /skill index/i);
+  assert.match(txt, /history/i);
+  assert.match(txt, /tool results/i);
+  assert.match(txt, /image/i);
   assert.match(txt, /%/);
   assert.ok(!/⚠/.test(txt), 'di bawah 40% tanpa peringatan');
 
@@ -315,10 +315,10 @@ test('pipa: /commands, /rules, /context, /help; command project belum trust deni
   assert.match(out, /\/context/, '/help memuat /context');
   assert.match(out, /\/sapa \[nama\] \[global\] — Sapa seseorang/);
   assert.match(out, /\/tinjau \[project\].*untrusted/);
-  assert.match(out, /\/help.*bentrok|bentrok.*\/help/i, 'peringatan bentrok builtin');
-  assert.match(out, /selalu.*active|active.*selalu/is, '/rules status rule selalu');
+  assert.match(out, /clashes with builtin \/help/i, 'peringatan bentrok builtin');
+  assert.match(out, /always.*active|active.*always/is, '/rules status rule selalu');
   assert.match(out, /js.*untrusted/s, '/rules rule project untrusted');
-  assert.match(out, /estimasi/i, '/context menyebut estimasi');
+  assert.match(out, /estimated/i, '/context menyebut estimasi');
   assert.match(out, /128\.000|128000/, '/context persen terhadap window config');
   assert.match(out, /untrusted.*\/trust|\/trust.*tinjau/is, 'command belum trust denied + cara trust');
   assert.ok(!fs.existsSync(path.join(home, '.keya', 'trust.json')), 'tidak ada trust diam-diam');
@@ -341,15 +341,15 @@ test('pipa: /trust eksplisit lalu custom command jalan (placeholder, model, mode
     writeFile(proj, '.keya/commands/tinjau.md',
       '---\ndescription: Review file\nmodel: model-khusus\nmode: plan\nagent: reviewer\n---\nReview $1 dengan fokus $ARGUMENTS\n');
     writeFile(proj, '.keya/rules/selalu.md', 'RULE-SELALU-UNIK\n');
-    // v0.27.0: agent: sekarang delegasi subagent sungguhan (dulu dicatat
+    // v0.27.0: agent: sekarang subagent delegation sungguhan (dulu dicatat
     // "belum didukung"); definisi reviewer global supaya delegasi jalan.
     writeFile(home, '.keya/agents/reviewer.md', '---\ntools: [read_file]\n---\nKAMU-REVIEWER-V026.\n');
     const { out } = await runPipeAsync(home, proj,
       '/tinjau app.js keamanan\n/trust tinjau\n/trust rules/selalu\n/tinjau app.js keamanan\n/exit\n');
     assert.match(out, /untrusted/, 'percobaan pertama denied');
-    assert.match(out, /dipercaya/, '/trust mencatat kepercayaan');
+    assert.match(out, /trusted/, '/trust mencatat kepercayaan');
     assert.match(out, /hasil review/, 'command jalan sesudah trust');
-    assert.match(out, /agent=reviewer \(delegasi subagent\)/, 'agent didelegasikan ke subagent (v0.27.0)');
+    assert.match(out, /agent=reviewer \((subagent delegation|subagent delegation)\)/, 'agent didelegasikan ke subagent (v0.27.0)');
     assert.ok(!/belum didukung/.test(out), 'catatan belum didukung Fase 1 hilang');
     assert.strictEqual(requests.length, 1, 'hanya satu request model (yang belum trust tidak jalan)');
     assert.strictEqual(requests[0].model, 'model-khusus', 'model frontmatter command menang untuk subagent');
@@ -374,7 +374,7 @@ test('pipa: mode frontmatter tidak valid denied; command global tanpa trust jala
     writeFile(home, '.keya/commands/sapa.md', 'Sapa $1\n');
     writeFile(home, '.keya/commands/rusak.md', '---\nmode: plna\n---\nJangan jalan\n');
     const { out } = await runPipeAsync(home, proj, '/rusak\n/sapa budi\n/exit\n');
-    assert.match(out, /mode.*tidak valid|tidak valid.*mode/is, 'mode typo denied fail-closed');
+    assert.match(out, /invalid mode/is, 'mode typo denied fail-closed');
     assert.match(out, /halo balik/, 'command global jalan tanpa trust');
     assert.strictEqual(calls, 1, 'command mode rusak tidak sampai provider');
   } finally { srv.close(); }
@@ -422,7 +422,7 @@ test('pipa: mode plan frontmatter menolak write; model+mode pulih sesudah gilira
     writeFile(home, '.keya/commands/cek.md', '---\nmodel: model-khusus\nmode: plan\n---\nCek saja, jangan ubah.\n');
     const { out } = await runPipeAsync(home, proj, '/cek\nhalo biasa\n/exit\n');
     assert.ok(!fs.existsSync(path.join(proj, 'jahat.txt')), 'mode plan: write tidak terjadi');
-    assert.match(JSON.stringify(requests[1].messages), /mode plan \(project tidak diubah\)/, 'penolakan plan sampai ke model');
+    assert.match(JSON.stringify(requests[1].messages), /plan mode \(project unchanged\)/, 'penolakan plan sampai ke model');
     assert.strictEqual(requests[0].model, 'model-khusus');
     assert.strictEqual(requests[2].model, 'model-utama', 'model pulih sesudah giliran command');
     assert.match(out, /done 3/);
@@ -439,11 +439,11 @@ test('pipa: /trust semua + nama ambigu command/rule harus disebut lengkap', () =
   const { out } = runPipe(home, proj, '/trust\n/trust sama\n/trust commands/sama\n/trust semua\n/trust\n/exit\n');
   assert.match(out, /commands\/sama/);
   assert.match(out, /rules\/sama/);
-  assert.match(out, /ambigu/, 'nama sama di commands+rules denied ambigu');
-  assert.match(out, /commands\/sama dipercaya/);
-  assert.match(out, /rules\/sama dipercaya/);
-  assert.match(out, /rules\/lain dipercaya/);
-  assert.match(out, /commands\/sama — active/, 'sesudah trust semua, /trust menampilkan status active');
+  assert.match(out, /ambiguous/, 'nama sama di commands+rules denied ambigu');
+  assert.match(out, /commands\/sama trusted/);
+  assert.match(out, /rules\/sama trusted/);
+  assert.match(out, /rules\/lain trusted/);
+  assert.match(out, /commands\/sama — active/, 'sesudah trust semua, /trust menampilkan status on');
 });
 
 test('commands+rules: symlink menunjuk quit folder denied', () => {

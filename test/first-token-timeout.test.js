@@ -66,7 +66,7 @@ test('transport: reasoning terus melewati batas -> FirstTokenTimeoutError', asyn
       (e) => {
         assert.strictEqual(e.name, 'FirstTokenTimeoutError');
         assert.strictEqual(e.code, 'KEYA_FIRST_TOKEN_TIMEOUT');
-        assert.match(e.message, /belum mengirim teks\/tool pertama/);
+        assert.match(e.message, /No first text\/tool from provider/);
         assert.match(e.message, /\/models/);
         assert.match(e.message, /KEYA_FIRST_TOKEN_TIMEOUT_MS/);
         return true;
@@ -163,10 +163,10 @@ test('runTurn interactive: batas -> pilihan muncul, lanjut -> token datang done'
     assert.strictEqual(calls, 2, 'request dikirim ulang sekali atas pilihan lanjut');
     assert.ok(specSeen, 'pilihan ditampilkan');
     assert.strictEqual(specSeen.options.length, 3);
-    assert.match(specSeen.options[0].label, /Lanjut waiting/);
+    assert.match(specSeen.options[0].label, /Keep waiting/);
     assert.match(specSeen.options[1].label, /Switch model \(\/models\)/);
-    assert.match(specSeen.options[2].label, /Cancel giliran/);
-    assert.match(specSeen.question, /belum mengirim teks\/tool pertama/);
+    assert.match(specSeen.options[2].label, /Cancel turn/);
+    assert.match(specSeen.question, /No first text\/tool from provider/);
     assert.ok(events.includes('text:done'), events.join(','));
     assert.ok(events.some(e => e.startsWith('phase:contacting:200')), events.join(','));
   } finally { srv.close(); }
@@ -196,9 +196,9 @@ test('runTurn interactive: cancel sesudah tool done -> stopped, tool tidak diula
       }),
       (e) => {
         assert.strictEqual(e.code, 'KEYA_FIRST_TOKEN_TIMEOUT');
-        assert.match(e.message, /dibatalkan/);
+        assert.match(e.message, /Turn cancelled/);
         assert.match(e.message, /list_dir ✓/);
-        assert.match(e.message, /tidak diulang/);
+        assert.match(e.message, /not repeated/);
         return true;
       });
     assert.strictEqual(calls, 2, 'tidak ada request tambahan sesudah cancel');
@@ -264,12 +264,12 @@ test('renderer: indikator waiting menyebut lama request + batas, muat HP', () =>
   r.providerPhase('waiting', { reasoning: true, firstTokenLimitMs: 60000 });
   r._phaseTick();
   const text = ui.strip(chunks.join('')).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
-  assert.match(bar.phase, /waiting provider \(model thinking\) 45,0s \(batas 60s\)/);
+  assert.match(bar.phase, /waiting provider \(model thinking\) 45,0s \(limit 60s\)/);
   const phaseLines = text.split(/[\n\r]/).filter(l => l.includes('waiting'));
   assert.ok(phaseLines.length, text);
   for (const line of phaseLines) {
     assert.ok(ui.visLen(line) <= 44, `lebar HP: ${line} (${ui.visLen(line)})`);
   }
-  assert.match(phaseLines[phaseLines.length - 1], /45,0s \(batas 60s\)/);
+  assert.match(phaseLines[phaseLines.length - 1], /45,0s \(limit 60s\)/);
   r._stopPhase();
 });

@@ -61,7 +61,7 @@ test('audit3-9: provider/skill list, doctor, error models terbungkus 40/50 kolom
     const list = runCli(home, ['provider', 'list'], { columns: w });
     assert.strictEqual(list.status, 0, list.out);
     assertWidth(list.out, w, 'provider list');
-    assert.match(ui.strip(list.out), /• active/);
+    assert.match(ui.strip(list.out), /• on/);
     assert.ok(!list.out.includes('\x1b['), 'pipa tanpa ANSI');
 
     const skills = runCli(home, ['skill', 'list'], { columns: w });
@@ -71,7 +71,7 @@ test('audit3-9: provider/skill list, doctor, error models terbungkus 40/50 kolom
     // Doctor tanpa provider: tidak ada fetch jaringan, lines tetap panjang.
     const doctor = runCli(empty, ['doctor'], { columns: w, cwd: proj });
     assertWidth(doctor.out, w, 'doctor');
-    assert.match(ui.strip(doctor.out), /provider belum\s+terkonfigurasi/);
+    assert.match(ui.strip(doctor.out), /provider not\s+configured/);
 
     const models = runCli(empty, ['models'], { columns: w });
     assert.strictEqual(models.status, 1, models.out);
@@ -81,7 +81,7 @@ test('audit3-9: provider/skill list, doctor, error models terbungkus 40/50 kolom
       ['provider', 'remove', 'provider-dengan-nama-sangat-panjang-sekali'], { columns: w });
     assert.strictEqual(remove.status, 1, remove.out);
     assertWidth(remove.out, w, 'error provider remove');
-    assert.match(ui.strip(remove.out).replace(/\s+/g, ' '), /tidak bisa dibatalkan/);
+    assert.match(ui.strip(remove.out).replace(/\s+/g, ' '), /no undo/);
   }
 });
 
@@ -113,7 +113,7 @@ test('audit3-9: wrapBlock sanitasi escape tak tepercaya (pipa tanpa ANSI), JSON 
   assert.ok(parsed.providers || parsed.provider, 'config tetap JSON valid');
 });
 
-test('audit3-10: picker filter — penanda active kolom kiri, elipsis, hint Enter/Esc terlihat', () => {
+test('audit3-10: picker filter — penanda on kolom kiri, elipsis, hint Enter/Esc terlihat', () => {
   const { createFilterState, filterLines } = require('../lib/prompt');
   for (const w of [36, 46]) { // konten di dalam frame terminal 40/50
     const state = createFilterState({
@@ -127,7 +127,7 @@ test('audit3-10: picker filter — penanda active kolom kiri, elipsis, hint Ente
     const lines = filterLines(state, w);
     for (const l of lines) assert.ok(ui.visLen(l) <= w, `lebar ${w}: ${ui.strip(l)}`);
     const text = ui.strip(lines.join('\n'));
-    assert.match(text, /❯ • active model-.*…/, 'penanda active kiri + nama elipsis:\n' + text);
+    assert.match(text, /❯ • on model-.*…/, 'penanda on kiri + nama elipsis:\n' + text);
     assert.match(text, /Enter select · Esc cancel/, 'hint Enter/Esc terlihat:\n' + text);
     assert.match(text, /1\/2/, 'pos tetap terlihat');
   }
@@ -151,13 +151,13 @@ test('audit3-10: selectList + picker dashboard di 40 kolom — penanda, elipsis,
   });
   await new Promise(r => setTimeout(r, 10));
   const text = ui.strip(chunks.join('')).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
-  assert.match(text, /• active provider-.*…/, 'penanda + elipsis:\n' + text);
+  assert.match(text, /• on provider-.*…/, 'penanda + elipsis:\n' + text);
   assert.match(text, /Enter select · Esc cancel/, 'hint terlihat:\n' + text);
   for (const line of text.split('\n')) {
     assert.ok(ui.visLen(line.replace(/\r/g, '')) <= 40, 'lines picker <= 40: ' + JSON.stringify(line));
   }
   input.emit('data', Buffer.from('\x1b'));
-  await assert.rejects(p, /dibatalkan/);
+  await assert.rejects(p, /cancelled/);
   session.close();
 
   const { Tui } = require('../lib/tui');
@@ -174,7 +174,7 @@ test('audit3-10: selectList + picker dashboard di 40 kolom — penanda, elipsis,
   const lines = tui.execLines(38);
   for (const l of lines) assert.ok(ui.visLen(l) <= 38, 'panel picker <= 38: ' + ui.strip(l));
   const panel = ui.strip(lines.join('\n'));
-  assert.match(panel, /• active model-.*…/, panel);
+  assert.match(panel, /• on model-.*…/, panel);
   assert.match(panel, /Enter select · Esc cancel/, panel);
   tui.handleData(Buffer.from('\x1b'));
   assert.deepStrictEqual(await pick, { cancelled: true, ctrlC: false });
@@ -224,7 +224,7 @@ test('audit3-11: header dashboard 40/50 — status/mode/yolo/swarm tidak hilang,
   }
   const monText = ui.strip(mon.join('\n'));
   assert.match(monText, /unknown/, monText);
-  assert.match(monText, /mode: yolo ⚠ tanpa izin/, monText);
+  assert.match(monText, /mode: yolo ⚠ no permission/, monText);
   assert.match(monText, /swarm: active/, monText);
 });
 
@@ -287,11 +287,11 @@ test('audit3-12: contoh --help ter-parse sesuai urutan flag nyata', () => {
 
   // Examples yolo spesifik: flag terbaca, prompt utuh.
   const contoh = HELP_SECTIONS.flatMap(([, e]) => e)
-    .find(([, desc]) => /tanpa tanya izin/.test(desc));
+    .find(([, desc]) => /One-shot, no permission prompts/.test(desc));
   assert.ok(contoh, 'contoh yolo ada');
   const parsed = parseFlags(tokenize(contoh[0]).slice(1));
   assert.strictEqual(parsed.flags.yolo, true, contoh[0]);
-  assert.deepStrictEqual(parsed.rest, ['run', 'jalankan tes'], contoh[0]);
+  assert.deepStrictEqual(parsed.rest, ['run', 'run the tests'], contoh[0]);
 
   // Sapu README/docs: tidak ada contoh flag global sesudah run.
   const root = path.join(__dirname, '..');

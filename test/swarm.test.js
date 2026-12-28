@@ -48,7 +48,7 @@ const cfgFor = (base, extra = {}) => ({
   providerConfigured: true, ...extra,
 });
 const msgText = (m) => typeof m.content === 'string' ? m.content : '';
-const isCoordinator = (body) => (body.messages || []).some(m => m.role === 'system' && /MODE SWARM/.test(msgText(m)));
+const isCoordinator = (body) => (body.messages || []).some(m => m.role === 'system' && /SWARM MODE/.test(msgText(m)));
 const hasToolResult = (body) => (body.messages || []).some(m => m.role === 'tool');
 const lastUser = (body) => [...(body.messages || [])].reverse().find(m => m.role === 'user');
 
@@ -149,7 +149,7 @@ test('swarm: tugas kecil dikerjakan langsung tanpa spawn; swarm off perilaku lam
       cwd: proj, gate: gateYolo(), out: outSink(), renderer, home,
     });
     assert.strictEqual(requests, 1, 'satu request, nol lane');
-    assert.ok(notes.some(n => /swarm/i.test(n) && /langsung|kecil/i.test(n)),
+    assert.ok(notes.some(n => /swarm/i.test(n) && /directly|small/i.test(n)),
       'dinyatakan dikerjakan langsung: ' + notes.join(' | '));
     // Swarm off: tidak ada instruksi koordinator sama sekali.
     sawSwarmInstruction = false;
@@ -287,16 +287,16 @@ test('swarm: /swarm saklar tersimpan config + tampil di header; env menang', asy
       return stripAnsi(r.stdout + r.stderr);
     };
     let out = run('/swarm\n/swarm on\n/swarm\n/tampilan header\n/exit\n');
-    assert.match(out, /\[swarm\] mati/i);
-    assert.match(out, /\[swarm\] active.*maks 5/i);
+    assert.match(out, /\[swarm\] off/i);
+    assert.match(out, /\[swarm\] active.*max 5/i);
     assert.match(out, /swarm.*5/i, 'header menyebut swarm active + maks');
     let saved = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
     assert.deepStrictEqual(saved.swarm, { enabled: true, maxAgents: 5 }, 'tersimpan di config');
     out = run('/swarm 3\n/swarm off\n/swarm\n/exit\n');
-    assert.match(out, /maks 3/i);
+    assert.match(out, /max 3/i);
     saved = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
     assert.deepStrictEqual(saved.swarm, { enabled: false, maxAgents: 3 });
     out = run('/swarm\n/exit\n', { KEYA_SWARM: '1', KEYA_SWARM_MAX_AGENTS: '4' });
-    assert.match(out, /\[swarm\] active.*maks 4/i, 'env KEYA_SWARM + KEYA_SWARM_MAX_AGENTS menang');
+    assert.match(out, /\[swarm\] active.*max 4/i, 'env KEYA_SWARM + KEYA_SWARM_MAX_AGENTS menang');
   } finally { srv.close(); }
 });

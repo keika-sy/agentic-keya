@@ -1,115 +1,115 @@
 # Security
 
-Model izin dan batas keamanan Agentic Keya. Kembali ke [README](../README.md).
+Model permission and limit keamanan Agentic Keya. Back to [README](../README.md).
 
 ## Permission modes
 
 | Mode | Behavior |
 |---|---|
-| `ask` (bawaan REPL, tanya dulu) | `write_file` / `edit_file` / `bash` / web / baca file rahasia minta izin dulu: `[y] once · [n] tidak · [a] auto session ini` — `a` hanya auto untuk kategori tool itu (web/tulis/bash/install/todo/mcp/rahasia) — khusus bash, auto berarti shell penuh tanpa tanya (bisa reading file rahasia, writing di luar project, mengubah hook/config; kategori lain tetap ditanya tapi shell bisa menembusnya) sampai keya quit, kategori lain tetap ditanya; konfirmasi sekali-jalan (trust, rollback, delete) hanya `[y]/[n]` |
-| `--plan` | Project tidak diubah: write/edit/bash/`todo` denied; web + baca file rahasia minta izin (non-interactive denied) |
-| `--yolo` | Tanpa izin, shell penuh: semua tool langsung jalan — termasuk baca file rahasia (`.env`/kunci terkirim ke provider tanpa ditanya) |
-| `run` non-interactive | Write/bash denied kecuali `--yolo` |
+| `ask` (default REPL, tanya first) | `write_file` / `edit_file` / `bash` / web / read file secret ask permission first: `[y] once · [n] tidak · [a] auto session ini` — `a` only auto for category tool that (web/write/bash/install/todo/mcp/secret) — special bash, auto berarti shell full without tanya (can reading file secret, writing outside project, changing hook/config; category other still asked tapi shell can menembusnya) until keya out, category other still asked; confirmation once-runs (trust, rollback, delete) only `[y]/[n]` |
+| `--plan` | Project not changed: write/edit/bash/`todo` denied; web + read file secret ask permission (non-interactive denied) |
+| `--yolo` | No permission, shell full: all tool directly runs — including read file secret (`.env`/key sent to provider without asked) |
+| `run` non-interactive | Write/bash denied except `--yolo` |
 
 ## Per-path protection
 
-| Jalur | Perlindungan |
+| Path | Protection |
 |---|---|
-| Tool file (`read_file`/`write_file`/`edit_file`/`grep_search`/`@file`) | Terkunci folder project lewat `realpath` + validasi fd; file rahasia (`.env`, kunci, kredensial, `.keya/mcp.json`, `.git/config`, `.git-credentials`, `auth.json`, `*.ppk`/`*.ovpn`, `.docker/config.json`, `.kube/config`) minta izin kategori rahasia sendiri; `.env.example` dkk tetap bebas |
-| `bash` / job background (`/bg`) / cek `/goal` | Gate izin sesuai mode (`plan` menolak, non-interactive menolak tanpa `--yolo`); environment proses anak disaring dari pola rahasia (termasuk `PGPASSWORD`, `*_PAT`/`*_PASS`/`*_PWD`, URI database, proxy berkredensial; `PWD` dan proxy tanpa kredensial tetap diteruskan), pengecualian eksplisit `KEYA_ENV_ALLOW`/`envAllow`; di luar guard path — perintah yang kamu izinkan adalah shell penuh |
-| Hook project (`.keya/hooks.json`) | Eksekusi pihak ketiga: wajib izin terpisah sekali per hash isi sebelum jalan, di mode bawaan maupun ketat; `plan` tidak running-nya; payload stdin teredaksi, environment tanpa API key |
-| Server MCP project (`.keya/mcp.json`) | Eksekusi pihak ketiga: wajib izin terpisah sekali per hash entri sebelum di-start/dihubungi (stdio maupun streamable HTTP; header HTTP ikut di-hash, tokennya tidak disimpan), di mode bawaan maupun ketat; `plan` tidak men-start; environment allowlist dasar + `env` eksplisit config, tanpa API key provider; redirect HTTP denied supaya header tidak diteruskan ke host lain; OAuth (`"oauth": true` + `/mcp login`) hanya sesudah trust itu — discovery/PKCE/refresh/revokasi tidak mengirim request apa pun sebelum izin per hash, token tersimpan 0600 di `~/.keya/mcp-oauth.json` di luar repo, endpoint OAuth wajib https kecuali loopback dan menolak IP privat literal |
-| Item prompt project (command/rule/agent/skill/instruksi) | Bawaan langsung active (bukan eksekusi); mode ketat (`/trust ketat`) mewajibkan izin per hash juga untuk item ini; yang dimatikan tidak active di mode mana pun |
-| Subagent | Allowlist tool definisi (tanpa definisi = read-only), kedalaman maks 1, gate izin induk berlaku, mode `plan` diwarisi; definisi project ber-tool berbahaya (`bash`/`write_file`/`edit_file`/`multi_edit`/`install_skill`/`todo`/MCP) atau pengalih provider/model wajib izin spawn eksplisit per hash |
-| Web (`web_search`/`web_fetch`) | Gate izin kategori web; anti-SSRF + redirect tervalidasi; query/URL terkirim ke mesin pencari/situs tujuan |
-| Config (`~/.keya/config.json`) | Mode `0600`, direktori `0700`, tulis atomik di bawah lock; config rusak tidak pernah ditimpa; API key tidak pernah ditampilkan utuh |
-| `/doctor` | Tidak mengubah file/config apa pun dan tidak men-start server MCP; tapi ia contacting provider (`GET /models`) dan running `git --version` — jadi bukan tanpa efek jaringan sama sekali |
-| Redirect provider | Hanya same-origin yang diikuti (maks 5 hop); redirect lintas origin denied — body request (prompt) dan API key tidak diteruskan ke host yang tidak kamu select. Install alamat tujuan langsung di config bila sah |
-| Failover provider (`fallbackProviders`) | Hanya gangguan transien (408/425/429/5xx/jaringan) sesudah retry habis; cadangan memakai baseURL/model/**kunci miliknya sendiri** — kunci provider utama (termasuk `KEYA_API_KEY` dari env) tidak pernah dikirim ke alamat cadangan; `activeProvider` config tidak ditimpa, pindah hanya sisa giliran dan selalu dengan catatan terlihat; percakapan yang sama terkirim ke fallback provider (itu inti failover — atur hanya provider yang kamu percaya) |
-| Antre offline (`~/.keya/queue.json`) | Isi prompt tersimpan lokal mode `0600` + tulis atomik, hanya dikirim ke provider saat prompt akhirnya jalan; prompt folder lain not run otomatis dari folder yang salah; probe `GET /models` berkala backoff (tanpa isi percakapan); cancel kapan pun lewat `/queue cancel` |
+| Tool file (`read_file`/`write_file`/`edit_file`/`grep_search`/`@file`) | Locked folder project via `realpath` + validation fd; file secret (`.env`, key, credentials, `.keya/mcp.json`, `.git/config`, `.git-credentials`, `auth.json`, `*.ppk`/`*.ovpn`, `.docker/config.json`, `.kube/config`) ask permission category secret yourself; `.env.example` etc still free |
+| `bash` / job background (`/bg`) / check `/goal` | Gate permission per mode (`plan` denying, non-interactive denying without `--yolo`); environment process child filtered from patterns secret (including `PGPASSWORD`, `*_PAT`/`*_PASS`/`*_PWD`, URI database, proxy with credentials; `PWD` and proxy without credentials still forwarded), exception explicitly `KEYA_ENV_ALLOW`/`envAllow`; outside guard path — command that you allow is shell full |
+| Hook project (`.keya/hooks.json`) | Execution third-party: required permission separate once per hash content before runs, in mode default maupun strict; `plan` not running-nya; payload stdin redacted, environment without API key |
+| Server MCP project (`.keya/mcp.json`) | Execution third-party: required permission separate once per hash entry before in-start/contacted (stdio maupun streamable HTTP; header HTTP also in-hash, its token not stored), in mode default maupun strict; `plan` not starts; environment allowlist basic + `env` explicitly config, without API key provider; redirect HTTP denied so that header not forwarded to host other; OAuth (`"oauth": true` + `/mcp login`) only after trust that — discovery/PKCE/refresh/revokasi not sending request what even before permission per hash, token stored 0600 in `~/.keya/mcp-oauth.json` outside repo, endpoint OAuth required https except loopback and denying IP private literal |
+| Item prompt project (command/rule/agent/skill/instructions) | Default directly active (not execution); mode strict (`/trust ketat`) requires permission per hash also for item this; that disabled not active in mode any |
+| Subagent | Allowlist tool definition (without definition = read-only), depth max 1, gate permission parent applies, mode `plan` inherited; definition project ber-tool dangerous (`bash`/`write_file`/`edit_file`/`multi_edit`/`install_skill`/`todo`/MCP) or redirecting provider/model required permission spawn explicitly per hash |
+| Web (`web_search`/`web_fetch`) | Gate permission category web; anti-SSRF + redirect validated; query/URL sent to search engine/situs goal |
+| Config (`~/.keya/config.json`) | Mode `0600`, directory `0700`, write atomic below lock; config broken not ever overwritten; API key not ever shown complete |
+| `/doctor` | Not changing file/config what even and not starts server MCP; tapi it contacting provider (`GET /models`) and running `git --version` — so not without effect network same once |
+| Redirect provider | Only same-origin that diikuti (max 5 hop); redirect across origin denied — body request (prompt) and API key not forwarded to host that not you select. Install address goal directly in config if valid |
+| Failover provider (`fallbackProviders`) | Only trouble transient (408/425/429/5xx/network) after retry habis; backup use baseURL/model/**key miliknya yourself** — key provider main (including `KEYA_API_KEY` from env) not ever sent to address backup; `activeProvider` config not overwritten, moves only remaining turn and always with note visible; conversation that same sent to fallback provider (that core failover — set only provider that you trust) |
+| Queue offline (`~/.keya/queue.json`) | Content prompt stored local mode `0600` + write atomic, only sent to provider when prompt finally runs; prompt folder other not run automatic from folder that wrong; probe `GET /models` periodic backoff (without content conversation); cancel when even via `/queue cancel` |
 
-- **Limits project** — semua tool file dikunci ke direktori kerja saat ini;
-  target diselesaikan lewat `realpath`, jadi symlink yang menunjuk quit
-  tetap denied. Validasi diulang pada file yang benar-benar terbuka
-  (fd, sebelum isi dibaca atau file dipotong untuk ditulis), jadi
-  symlink yang ditukar di tengah jalan pun tertangkap. Sisa jujur:
-  tanpa `/proc` (di luar Linux/Termux) pembuatan file baru masih punya
-  jendela race kecil pada folder induk, dan `bash`/MCP/hook yang sudah
-  kamu izinkan memang di luar guard ini.
-- **File rahasia project** — `.env` (selain `.env.example` dkk), kunci
-  (`*.pem`/`*.key`/`id_ed25519`/`*.ppk` dkk), kredensial, `.git/config`
+- **Limits project** — all tool file locked to directory work when this;
+  target finished via `realpath`, so symlink that points to out
+  still denied. Validasi repeated at file that really open
+  (fd, before content read or file cut for written), so
+  symlink that exchanged in the middle runs even tertangkap. Remaining honest:
+  without `/proc` (outside Linux/Termux) pembuatan file new still has
+  window race small at folder parent, and `bash`/MCP/hook that already
+  you allow indeed outside guard this.
+- **File secret project** — `.env` (besides `.env.example` etc), key
+  (`*.pem`/`*.key`/`id_ed25519`/`*.ppk` etc), credentials, `.git/config`
   (remote bertoken), `.git-credentials`, `auth.json`, `*.ovpn`,
-  `.docker/config.json`, `.kube/config`, dan `.keya/mcp.json`
-  tidak dibaca diam-diam: `read_file`/`grep_search` ke file itu minta
-  izin kategori **rahasia** sendiri (mode `plan` ikut minta, pipa
-  menolak, `--yolo` langsung jalan), grep umum melewatinya dengan
-  catatan, lampiran `@.env` denied, dan diff git (`git_diff`,
-  `/review`, measurement swarm) mengecualikan file rahasia dari
-  diff-nya dengan catatan — isinya tidak terkirim diam-diam,
-  termasuk rename rahasia ke nama netral. Isi yang kamu izinkan
-  tetap terkirim ke provider — izin itu keputusanmu.
-- **Preview sebelum setuju** — gate izin menampilkan diff perubahan
-  (maks 200 lines, dengan peringatan jujur bila terpotong).
-- **Config terproteksi** — `~/.keya/config.json` ditulis mode `0600`,
-  direktorinya `0700`; API key tidak pernah ditampilkan utuh di mana pun.
-  Config yang JSON-nya valid tapi bukan objek (atau `providers` rusak)
-  denied dengan msgs jelas dan tidak pernah ditimpa; field tak dikenal
-  (mis. dari versi lebih baru) dipertahankan saat save.
-- **Trust project dua lapis** — command/rule/agent/skill di `.keya/`
-  project plus `AGENTS.md`/`KEYA.md` adalah prompt pihak ketiga:
-  secara bawaan **langsung active** (pilihan pemilik supaya awalan
-  startup bersih), jadi instruksi repo asing ikut membentuk perilaku
-  model — tetap jangan asal buka repo yang tidak kamu kenal. Hooks
-  dan server MCP project adalah kode pihak ketiga yang benar-benar
-  dijalankan: mereka **selalu wajib izin eksplisit sekali per hash
-  isi** sebelum jalan/di-start, di mode bawaan maupun ketat; prompt
-  ringkas satu lines muncul saat pertama dipakai, isi berubah =
-  tanya lagi, pipa/non-interactive tidak running-nya sama sekali.
-  Pengelolaan keduanya ada di `/trust`: daftar + status, matikan per
-  item/semua (`/trust matikan <jenis>/<nama>`), nyalakan lagi, atau
-  mode ketat (`/trust ketat`, config `trustProject: false`, env
-  `KEYA_TRUST_PROJECT=0`) yang mewajibkan izin per hash juga untuk
-  item prompt. Catatan izin di `~/.keya/trust.json` (mode `0600`).
-  Item yang dimatikan tidak active di mode mana pun. Symlink quit
-  folder selalu denied. Mode `plan` tidak mengubah project: hook
-  tidak dieksekusi dan server MCP tidak di-start, apa pun isi
-  command/rule/agent-nya, dan diwarisi subagent; web + baca file
-  rahasia tetap minta izin dan `todo` denied (mutasi persisten).
-- **Subagent terbatas** — tool anak dibatasi allowlist definisi (tanpa
-  definisi = read-only), `spawn_agent` dicabut dari anak (kedalaman
-  maks 1), gate izin induk berlaku untuk anak.
-- **MCP diperlakukan berbahaya** — tool server eksternal lewat gate
-  izin tool tulis dan denied di mode `plan` (servernya pun tidak
-  di-start di plan); server project yang belum diizinkan per hash
-  atau dimatikan tidak di-start;
-  environment server hanya
-  variabel dasar + `env` eksplisit config, tanpa API key provider.
+  `.docker/config.json`, `.kube/config`, and `.keya/mcp.json`
+  not read silently: `read_file`/`grep_search` to file that ask
+  permission category **secret** yourself (mode `plan` also ask, pipe
+  denying, `--yolo` directly runs), grep umum melewatinya with
+  note, lampiran `@.env` denied, and diff git (`git_diff`,
+  `/review`, measurement swarm) mengecualikan file secret from
+  diff-nya with note — its content not sent silently,
+  including rename secret to name netral. Content that you allow
+  still sent to provider — permission that keputusanmu.
+- **Preview before setuju** — gate permission showing diff changes
+  (max 200 lines, with warning honest if cut).
+- **Config terproteksi** — `~/.keya/config.json` written mode `0600`,
+  direktorinya `0700`; API key not ever shown complete in any.
+  Config that JSON-nya valid tapi not objek (or `providers` broken)
+  denied with msgs clear and not ever overwritten; field tak dikenal
+  (mis. from version more new) kept when save.
+- **Trust project two layers** — command/rule/agent/skill in `.keya/`
+  project plus `AGENTS.md`/`KEYA.md` is prompt third-party:
+  by default **directly active** (option pemilik so that awalan
+  startup clean), so instructions repo asing also membentuk perilaku
+  model — still do not origin open repo that not you kenal. Hooks
+  and server MCP project is code third-party that really
+  run: they **always required permission explicitly once per hash
+  content** before runs/in-start, in mode default maupun strict; prompt
+  concise one lines appears when first used, content changed =
+  tanya again, pipe/non-interactive not running-nya same once.
+  Pengelolaan keduanya exists in `/trust`: list + status, disable per
+  item/all (`/trust matikan <jenis>/<name>`), enable again, or
+  mode strict (`/trust ketat`, config `trustProject: false`, env
+  `KEYA_TRUST_PROJECT=0`) that requires permission per hash also for
+  item prompt. Note permission in `~/.keya/trust.json` (mode `0600`).
+  Item that disabled not active in mode any. Symlink out
+  folder always denied. Mode `plan` not changing project: hook
+  not dieksekusi and server MCP not in-start, what even content
+  command/rule/agent-nya, and inherited subagent; web + read file
+  secret still ask permission and `todo` denied (mutasi persistent).
+- **Subagent limited** — tool child dibatasi allowlist definition (without
+  definition = read-only), `spawn_agent` dicabut from child (depth
+  max 1), gate permission parent applies to child.
+- **MCP diperlakukan dangerous** — tool server eksternal via gate
+  permission tool write and denied in mode `plan` (servernya even not
+  in-start in plan); server project that not allowed yet per hash
+  or disabled not in-start;
+  environment server only
+  variabel basic + `env` explicitly config, without API key provider.
 - **Worktree terisolasi** — subagent `isolation: "worktree"` bekerja
-  di `.keya/worktrees/<nama>` (branch `keya/<nama>`), folder utama
-  tidak disentuh dan tidak berpindah; penghapusan worktree kotor
-  butuh `--force`, branch hanya hilang dengan `--branch`.
-  `.keya`/`worktrees` symlink quit project denied (realpath
-  check di buat/daftar/delete).
-- **Hooks tidak membocorkan rahasia** — payload stdin hook berisi args
-  ringkas (nilai besar dipotong, field rahasia disembunyikan) dan
-  environment hook tanpa API key.
-- **Zero dependencies** — tidak ada kode pihak ketiga yang ikut jalan;
-  permukaan serangannya Node.js, provider yang kamu select, dan jalur
-  quit yang kamu izinkan di bawah.
-- **Data lokal** — config, session, dan riwayat tinggal di perangkatmu.
-  Yang dikirim quit: request ke provider yang kamu konfigurasi
-  (prompt + konteks + hasil tool giliran itu). Pengecualian yang
-  memang mengakses jaringan atas izinmu: `web_search`/`web_fetch`
-  (query/URL ke mesin pencari/situs tujuan), `install_skill` dari URL
-  git (clone repo sumber, host publik saja — anti-SSRF; `SKILL.md`
-  symlink denied tanpa reading target), server MCP yang kamu konfigurasi, serta
-  perintah `bash`/hook yang kamu izinkan — isi yang mereka kirim
-  adalah tanggung jawab perintah/server itu sendiri.
+  in `.keya/worktrees/<name>` (branch `keya/<name>`), folder main
+  untouched and not berpindah; penghapusan worktree dirty
+  needs `--force`, branch only missing with `--branch`.
+  `.keya`/`worktrees` symlink out project denied (realpath
+  check in create/list/delete).
+- **Hooks not membocorkan secret** — payload stdin hook contains args
+  concise (value large cut, field secret disembunyikan) and
+  environment hook without API key.
+- **Zero dependencies** — missing code third-party that also runs;
+  permukaan serangannya Node.js, provider that you select, and path
+  out that you allow below.
+- **Data local** — config, session, and history tinggal in perangkatmu.
+  That sent out: request to provider that you configuration
+  (prompt + context + tool results turn that). Exceptions that
+  do access the network with your permission: `web_search`/`web_fetch`
+  (query/URL to search engine/target site), `install_skill` from a git URL
+  (clone source repo, public hosts only — anti-SSRF; `SKILL.md`
+  symlink denied without reading target), server MCP that you configuration, serta
+  command `bash`/hook that you allow — content that they send
+  is tanggung answer command/server that yourself.
 
-> Mode `--yolo` mematikan semua gate izin, dan tool `bash` adalah
-> **akses shell penuh** — setara running perintah sendiri sebagai
-> user kamu. Limits project hanya berlaku untuk tool file, bukan untuk
-> `bash`, dan `/undo` tidak mencakup perintah `bash`. Usage `--yolo`
-> hanya di project dan prompt yang kamu percaya.
+> Mode `--yolo` mematikan all gate permission, and tool `bash` is
+> **akses shell full** — setara running command yourself as
+> user you. Limits project only applies to tool file, not for
+> `bash`, and `/undo` not covers command `bash`. Usage `--yolo`
+> only in project and prompt that you trust.
 
 

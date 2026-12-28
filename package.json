@@ -6,7 +6,7 @@
   "bugs": {
     "url": "https://github.com/keika-sy/agentic-keya/issues"
   },
-  "description": "Agentic Keya — full coding agent untuk terminal Termux. Ringan, clean, zero dependencies, Node.js builtins saja.",
+  "description": "Agentic Keya — full coding agent for Termux terminal. Light, clean, zero dependencies, Node.js builtins only.",
   "engines": {
     "node": ">=13"
   },
@@ -43,5 +43,5 @@
     "test:coverage": "node --experimental-test-coverage --test test/*.test.js"
   },
   "type": "commonjs",
-  "version": "0.65.0"
+  "version": "0.66.0"
 }

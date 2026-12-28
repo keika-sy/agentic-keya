@@ -1,78 +1,78 @@
 # FAQ
 
-Pertanyaan yang sering muncul. Kembali ke [README](../README.md).
+Question that often appears. Back to [README](../README.md).
 
-**Provider apa saja yang bisa dipakai?**
-Apa pun yang menyediakan endpoint chat OpenAI-compatible (`/chat/completions`
-+ `/models`) dengan tool calling: layanan cloud, gateway/router milikmu
-sendiri, atau server lokal. Isi `baseURL`, API key, dan nama modelnya —
+**Provider what only that can used?**
+What even that menyediakan endpoint chat OpenAI-compatible (`/chat/completions`
++ `/models`) with tool calling: service cloud, gateway/router milikmu
+yourself, or server local. Content `baseURL`, API key, and name modelnya —
 done.
 
-**Kenapa di Termux statusnya tidak nempel di bawah layar?**
-Sticky bar memakai scroll region terminal; di keluarga Termux itu
-berinteraksi buruk dengan resize saat keyboard buka-tutup dan bisa
-mengosongkan area chat. Di Termux keya otomatis memakai status line yang
-mengalir. `KEYA_BAR=sticky` bisa memaksanya untuk diagnosis.
+**Why in Termux its status not nempel below screen?**
+Sticky bar use scroll region terminal; in keluarga Termux that
+berinteraksi bad with resize when keyboard open-close and can
+mengosongkan area chat. In Termux keya automatic use status line that
+mengalir. `KEYA_BAR=sticky` can memaksanya for diagnosis.
 
-**Diff berdampingan tidak muncul di HP saya?**
-Dua kolom butuh lebar ≥ 100 kolom. Di bawah itu diff bertumpuk rapi.
-`KEYA_DIFF=side` memaksanya bila kamu memang mau.
+**Diff berdampingan not appears in HP saya?**
+Two column needs wide ≥ 100 column. Below that diff bertumpuk rapi.
+`KEYA_DIFF=side` memaksanya if you indeed want.
 
-**Baris reasoning model masih bocor di awal jawaban?**
-Blok berpenanda (`<think>…</think>` dan sejenisnya) disaring otomatis.
-Baris pembuka reasoning tanpa penanda tidak ditebak untuk dibuang —
-mengdelete teks yang sah lebih buruk; itu perilaku modelnya.
+**Line reasoning model still bocor in start answer?**
+Blok berpenanda (`<think>…</think>` and sejenisnya) filtered automatic.
+Line pembuka reasoning without marker not ditebak for discarded —
+delete text that valid more bad; that perilaku modelnya.
 
-**Output pipa kok markdown-nya mentah?**
-Memang disengaja: pipa untuk scripting/file, jadi isinya persis keluaran
-model. Render markdown hanya untuk terminal interactive.
+**Output pipe kok markdown-nya raw?**
+Indeed deliberate: pipe for scripting/file, so its content exactly output
+model. Render markdown only for terminal interactive.
 
-**Animasi bisa dimatikan?**
-Bisa: `KEYA_NO_ANIM=1`. `NO_COLOR`, `TERM=dumb`, dan output non-TTY juga
-otomatis statis.
+**Animasi can disabled?**
+Can: `KEYA_NO_ANIM=1`. `NO_COLOR`, `TERM=dumb`, and output non-TTY also
+automatic statis.
 
-**Syntax highlighting bisa dimatikan?**
-Bisa: `/tampilan syntax off` di REPL (tersimpan di config) atau `KEYA_SYNTAX=0`.
-Kode lalu tampil polos; `NO_COLOR` dan pipa juga selalu polos.
+**Syntax highlighting can disabled?**
+Can: `/tampilan syntax off` in REPL (stored in config) or `KEYA_SYNTAX=0`.
+Code then shown polos; `NO_COLOR` and pipe also always polos.
 
-**Bisa kerja paralel pakai subagent otomatis?**
-Bisa: nyalakan mode swarm dengan `/swarm on` (atau `/swarm <2-10>`
-untuk maks lane paralel, bawaan 5). Tugas besar/terbagi dibagi
-koordinator jadi lane `spawn_agent` yang jalan paralel lalu
-disintesis; tugas kecil tetap dikerjakan langsung supaya tidak boros
-token. Matikan dengan `/swarm off`. Detail: [fitur](fitur.md).
+**Can work parallel use subagent automatic?**
+Can: enable mode swarm with `/swarm on` (or `/swarm <2-10>`
+for max lane parallel, default 5). Task large/terbagi split
+koordinator so lane `spawn_agent` that runs parallel then
+disintesis; task small still dikerjakan directly so that not boros
+token. Disable with `/swarm off`. Detail: [feature](fitur.md).
 
-**Kenapa Keya tidak punya persona di system prompt?**
-Sengaja dicabut (v0.47.0). Persona/identitas/gaya bahasa di system
-prompt bentrok dengan prompt bawaan sebagian model/provider —
-jawabannya jadi tarik-menarik dua persona. Yang dikirim ke model
-sekarang hanya instruksi fungsional netral (direktori kerja, baca
-sebelum edit, pakai tool, verifikasi). Nama dan tampilan UI tetap
-Agentic Keya; gaya jawaban mengikuti model/provider yang kamu select
-dan instruksi project-mu sendiri (AGENTS.md/KEYA.md, rules).
+**Why Keya not has persona in system prompt?**
+Sengaja dicabut (v0.47.0). Persona/identitas/gaya language in system
+prompt clashing with prompt default some model/provider —
+its answer so tarik-menarik two persona. That sent to model
+now only instructions fungsional netral (directory work, read
+before edit, use tool, verifikasi). Name and display UI still
+Agentic Keya; gaya answer mengikuti model/provider that you select
+and instructions project-mu yourself (AGENTS.md/KEYA.md, rules).
 
-**Mode `/bebas` ke mana?**
-Didelete di v0.47.0 bersama pencabutan persona di atas. `/bebas`
-(v0.46.0) dulu memangkas system prompt per provider yang berprompt
-bawaan; sesudah persona dicabut untuk semua, mode itu tidak punya
-fungsi lagi. Config lama yang masih punya `"bebas": true` tetap
-terbaca aman dan diabaikan — tidak perlu dibersihkan manual.
+**Mode `/bebas` to which?**
+Didelete in v0.47.0 bersama revocation persona above. `/bebas`
+(v0.46.0) first memangkas system prompt per provider that berprompt
+default; after persona dicabut for all, mode that not has
+function again. Config old that still has `"bebas": true` still
+readable safe and diabaikan — not need cleaned manual.
 
-**Item project (hook/MCP/skill) tidak jalan — kenapa?**
-Hook dan server MCP project adalah kode pihak ketiga: wajib kamu
-izinkan sekali per sidik isi lewat `/trust` (daftarnya menampilkan
-perintah/URL yang akan dijalankan sebelum kamu setujui). Isi
-berubah = izin lagi. Item prompt (command/rule/skill/agent/
-instruksi) bawaan langsung active, bisa dimatikan per item di
-`/trust`, atau mode ketat (`/trust ketat`) membuat semuanya wajib
-izin per sidik isi.
+**Item project (hook/MCP/skill) not running — why?**
+Hook and server MCP project is code third-party: required you
+allow once per sidik content via `/trust` (daftarnya showing
+command/URL that will run before you setujui). Content
+changed = permission again. Item prompt (command/rule/skill/agent/
+instructions) default directly active, can disabled per item in
+`/trust`, or mode strict (`/trust ketat`) creating semuanya required
+permission per sidik content.
 
-**Prompt saya hilang saat jaringan putus?**
-Tidak: prompt yang failed terkirim karena jaringan diantre persisten
-(`~/.keya/queue.json`) dan dikirim otomatis saat koneksi balik.
-Lihat/batalkan lewat `/queue`. Giliran yang terputus di tengah
-dilanjutkan dari riwayat tercatat — tool yang hasilnya sudah
-tercatat tidak dieksekusi ulang.
+**Prompt saya missing when network putus?**
+Not: prompt that failed sent because network diantre persistent
+(`~/.keya/queue.json`) and sent automatic when connection returns.
+See/cancel via `/queue`. Turn that disconnected in the middle
+continued from history logged — tool that its result already
+logged not dieksekusi again.
 
-**Di mana melaporkan masalah keamanan?**
-Lihat [SECURITY.md](../SECURITY.md).
+**In which melaporkan problem keamanan?**
+See [SECURITY.md](../SECURITY.md).

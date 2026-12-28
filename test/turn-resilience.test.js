@@ -103,14 +103,14 @@ test('8/9/33: tool_call index __proto__ + argumen null jadi error tool, riwayat 
     assert.ok(assistant && assistant.tool_calls[0].function.name === 'bash', 'call __proto__ tidak hilang');
     const toolMsg = messages.find(m => m.role === 'tool');
     assert.ok(toolMsg && toolMsg.tool_call_id === 'c1', 'hasil tool berpasangan');
-    assert.match(toolMsg.content, /argumen tool bash bukan JSON valid/);
+    assert.match(toolMsg.content, /tool bash args not valid JSON/);
     assert.strictEqual(messages[messages.length - 1].content, 'sudah kuperbaiki');
     assert.strictEqual({}.polluted, undefined);
   } finally { srv.close(); }
 
   const { execTool, summarize } = require('../lib/tools');
-  await assert.rejects(() => execTool('bash', null, { cwd: process.cwd() }), /harus objek JSON/);
-  await assert.rejects(() => execTool('bash', [1], { cwd: process.cwd() }), /harus objek JSON/);
+  await assert.rejects(() => execTool('bash', null, { cwd: process.cwd() }), /must be a JSON object/);
+  await assert.rejects(() => execTool('bash', [1], { cwd: process.cwd() }), /must be a JSON object/);
   assert.doesNotThrow(() => summarize('bash', null, process.cwd()));
 });
 
@@ -132,7 +132,7 @@ test('33: respons non-SSE JSON utuh dipakai; non-SSE bukan JSON error jelas', as
     assert.strictEqual(r.content, 'jawaban json');
     mode = 'html';
     await assert.rejects(() => streamChat(mockCfg(base), [{ role: 'user', content: 'x' }], {}),
-      /bukan SSE.*text\/html/);
+      /non-SSE.*text\/html/);
   } finally { srv.close(); }
 });
 
@@ -205,12 +205,12 @@ test('12: keya run "... --yolo" prompt utuh; --yolo sebelum run tetap flag', asy
     });
     const a = await runCli(['run', 'halo', '--yolo']);
     assert.strictEqual(a.status, 0, a.stderr);
-    assert.ok(!/mode yolo/.test(a.stderr), 'flag dalam prompt tidak menyalakan yolo: ' + a.stderr);
+    assert.ok(!/yolo mode/.test(a.stderr), 'flag dalam prompt tidak menyalakan yolo: ' + a.stderr);
     assert.match(prompts[0], /halo --yolo/, 'prompt utuh: ' + prompts[0]);
 
     const b = await runCli(['--yolo', 'run', 'halo']);
     assert.strictEqual(b.status, 0, b.stderr);
-    assert.match(b.stderr, /mode yolo/, 'flag sebelum run berlaku');
+    assert.match(b.stderr, /yolo mode/, 'flag sebelum run berlaku');
     assert.strictEqual(prompts[1].trim(), 'halo');
   } finally { srv.close(); }
 });
@@ -276,7 +276,7 @@ test('26: 429+Retry-After dan 500 di-retry; 400 tidak; status retry dilaporkan',
   });
   try {
     await assert.rejects(() => streamChat(mockCfg(bad.base), [{ role: 'user', content: 'x' }], {}),
-      /Provider menolak permintaan \(HTTP 400\)/);
+      /Provider rejected request \(HTTP 400\)/);
     assert.strictEqual(calls400, 1, '4xx permanen tidak di-retry');
   } finally { bad.srv.close(); }
 });
@@ -304,7 +304,7 @@ function compactAwareServer({ contextFullFirst = false } = {}) {
   return mockServer(async (req, res) => {
     const body = await readBody(req);
     const text = JSON.stringify(body.messages || []);
-    if (/Ringkas percakapan/.test(text)) {
+    if (/Summarize the conversation/.test(text)) {
       seen.compact++;
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ choices: [{ message: { content: 'ringkasan padat session' } }] }));
@@ -524,7 +524,7 @@ test('38: session [null] tidak meruntuhkan picker; entri rusak dibuang/ditandai'
   const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'keya.js')],
     { cwd: tmp('keya-310-proj-'), env, input: '/resume\nq\n/exit\n', encoding: 'utf8', timeout: 20000 });
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout + r.stderr, /session rusak/);
+  assert.match(r.stdout + r.stderr, /broken session/);
 });
 
 // --- 39: provider __proto__ + config rusak tengah session ----------------------
@@ -541,7 +541,7 @@ test('39: provider bernama __proto__ denied jelas; config rusak tengah session t
     [bin, 'provider', 'add', '--name', '__proto__', '--base-url', 'https://api.example.com/v1', '--model', 'm'],
     { cwd: tmp('keya-310-proj-'), env, encoding: 'utf8', timeout: 20000 });
   assert.strictEqual(add.status, 1);
-  assert.match(add.stderr, /terlarang/);
+  assert.match(add.stderr, /forbidden/);
   const saved = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.deepStrictEqual(Object.keys(saved.providers), ['mock'], 'provider tidak hilang/tercemar diam-diam');
 
@@ -568,7 +568,7 @@ test('39: provider bernama __proto__ denied jelas; config rusak tengah session t
   ]);
   assert.strictEqual(aliveBeforeExit, true, 'session tidak exit mendadak; output: ' + out);
   assert.strictEqual(code, 0, 'quit bersih lewat /exit; output: ' + out);
-  assert.match(out, /Config rusak|tidak tersimpan/);
+  assert.match(out, /Broken config|not saved/);
 });
 
 // --- 40: compat fetch redirect Authorization --------------------------------

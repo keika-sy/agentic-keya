@@ -33,3 +33,14 @@ test('help/docs/README use English labels', () => {
   assert.match(help, /Usage|Commands|Examples/);
   assert.match(readme, /Install|Features|Usage/);
 });
+
+test('active marker short: • on', () => {
+  assert.strictEqual(copy.ACTIVE_MARK, '• on');
+  assert.strictEqual(copy.activeMarkColumn(true), '• on ');
+  assert.strictEqual(copy.activeMarkColumn(false), '     ');
+  const root = path.join(__dirname, '..');
+  for (const f of fs.readdirSync(path.join(root, 'lib')).filter(n => n.endsWith('.js'))) {
+    const src = fs.readFileSync(path.join(root, 'lib', f), 'utf8');
+    assert.doesNotMatch(src, /• active/, f + ' masih memuat penanda lama');
+  }
+});

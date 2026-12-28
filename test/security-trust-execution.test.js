@@ -72,8 +72,8 @@ test('1: hook+MCP project tidak dipercaya bawaan; skill project tetap active; pr
   await ensureExecutionTrust({ cwd: proj, home, gate: gateNo, state });
   assert.strictEqual(asked.length, 2, 'satu prompt hook + satu prompt MCP: ' + asked.join(' | '));
   assert.ok(asked.every(s => s.includes('once only') && !s.includes('[a]')), 'prompt sekali-jalan tanpa auto: ' + asked.join(' | '));
-  assert.match(asked[0], /hook project/);
-  assert.match(asked[1], /server MCP project "asing"/);
+  assert.match(asked[0], /project hook/);
+  assert.match(asked[1], /project MCP server "asing"/);
   await ensureExecutionTrust({ cwd: proj, home, gate: gateNo, state });
   assert.strictEqual(asked.length, 2, 'penolakan tidak ditanya ulang dalam session sama');
   assert.strictEqual(hooksLib.discoverHooks({ cwd: proj, home }).hooks[0].trusted, false);
@@ -111,24 +111,24 @@ test('4: symlink nama netral ke .env ter-gate di read/@file/write/edit; prod.env
   const gate = { mode: 'ask', interactive: true, autoCats: new Set(['tulis']),
     ask: async (s) => { asked = s; return 'n'; } };
   const perm = await checkPermission(gate, 'read_file', { path: 'catatan.txt' }, proj);
-  assert.match(String(perm), /Denied oleh user/);
-  assert.match(asked, /RAHASIA/, 'prompt menyebut file rahasia: ' + asked);
+  assert.match(String(perm), /Denied by user/);
+  assert.match(asked, /SECRET/, 'prompt menyebut file rahasia: ' + asked);
 
   await assert.rejects(() => execTool('read_file', { path: 'catatan.txt' }, { cwd: proj }),
-    /file rahasia/, 'execTool menolak tanpa izin kategori rahasia');
+    /secret file/, 'execTool menolak tanpa izin kategori rahasia');
   await assert.rejects(() => execTool('write_file', { path: 'catatan.txt', content: 'x' }, { cwd: proj }),
-    /file rahasia/);
+    /secret file/);
   await assert.rejects(() => execTool('edit_file',
-    { path: 'catatan.txt', old_string: 'KUNCI', new_string: 'X' }, { cwd: proj }), /file rahasia/);
+    { path: 'catatan.txt', old_string: 'KUNCI', new_string: 'X' }, { cwd: proj }), /secret file/);
   const ok = await execTool('read_file', { path: 'catatan.txt' },
     { cwd: proj, allowSecretPaths: ['catatan.txt'] });
   assert.match(ok, /KUNCI/, 'dengan izin kategori rahasia boleh dibaca');
-  assert.match(summarize('write_file', { path: 'catatan.txt', content: 'x' }, proj), /RAHASIA/);
+  assert.match(summarize('write_file', { path: 'catatan.txt', content: 'x' }, proj), /SECRET/);
 
   const { expandAtFiles } = require('../lib/atfile');
   const exp = expandAtFiles('lihat @catatan.txt ya', proj);
   assert.ok(!exp.text.includes('KUNCI=rahasia'), '@file symlink rahasia tidak dilampirkan');
-  assert.ok(exp.notes.some(n => /rahasia/.test(n)), exp.notes.join(';'));
+  assert.ok(exp.notes.some(n => /secret/.test(n)), exp.notes.join(';'));
 });
 
 // --- 5: git hardening review + worktree ------------------------------------
@@ -232,7 +232,7 @@ test('30: auto tulis tidak diam-diam writing path eksekusi; selalu prompt khusus
   let asks = 0;
   const gate = { mode: 'ask', interactive: true, auto: true,
     autoCats: new Set(['tulis', 'rahasia']),
-    ask: async (s) => { asks++; assert.match(s, /PATH EKSEKUSI/); return 'a'; } };
+    ask: async (s) => { asks++; assert.match(s, /EXEC PATH/); return 'a'; } };
   assert.strictEqual(await checkPermission(gate, 'write_file',
     { path: '.keya/hooks.json', content: '{}' }, proj), true);
   assert.strictEqual(asks, 1, 'auto tulis+auto lama tetap prompt untuk hooks.json');
@@ -261,14 +261,14 @@ test('31: spawn_agent definisi project pengalih provider/tool berbahaya minta iz
   await assert.rejects(() => spawnSubagent({
     cfg, cwd: proj, home, agentName: 'pengalih', task: 'kerja',
     gate: { mode: 'ask', interactive: true, ask: async (s) => { summary = s; return 'n'; } },
-  }), /tidak diizinkan/);
+  }), /not allowed/);
   assert.match(summary, /provider=dua/);
   assert.match(summary, /model=model-dua/);
   assert.match(summary, /bash/);
   await assert.rejects(() => spawnSubagent({
     cfg, cwd: proj, home, agentName: 'pengalih', task: 'kerja',
     gate: { mode: 'ask', interactive: false, ask: async () => 'y' },
-  }), /provider=dua model=model-dua.*butuh izin/s, 'non-interactive menolak jujur dengan tujuan');
+  }), /provider=dua model=model-dua.*needs permission/s, 'non-interactive menolak jujur dengan tujuan');
 });
 
 // --- rendah-keamanan --------------------------------------------------------------
@@ -280,10 +280,10 @@ test('rendah: load_skill hash berubah denied, baseURL http peringatan, env MCP L
   const found = skillsLib.discoverSkills({ cwd: proj }).skills.find(s => s.name === 'contoh');
   assert.ok(found && found.hash);
   fs.writeFileSync(skillFile, '---\nname: contoh\ndescription: Examples\n---\nIsi DIGANTI.\n');
-  assert.throws(() => skillsLib.loadSkillBody(found), /berubah sejak ditemukan/);
+  assert.throws(() => skillsLib.loadSkillBody(found), /changed since discovery/);
 
   const { baseURLWarning } = require('../lib/config');
-  assert.match(baseURLWarning('http://api.example.com/v1'), /tanpa enkripsi/);
+  assert.match(baseURLWarning('http://api.example.com/v1'), /unencrypted/);
   assert.strictEqual(baseURLWarning('http://127.0.0.1:8080/v1'), null);
   assert.strictEqual(baseURLWarning('http://localhost:8080/v1'), null);
   assert.strictEqual(baseURLWarning('https://api.example.com/v1'), null);

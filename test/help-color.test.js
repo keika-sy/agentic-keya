@@ -22,7 +22,7 @@ test('help TTY berwarna: judul/perintah aksen tema, peringatan kuning', () => {
   assert.ok(out.includes('\x1b[1;38;5;141mAgentic Keya'), 'judul aksen ungu');
   assert.ok(out.includes('\x1b[1;38;5;141mUsage:'), 'judul kelompok tebal+aksen');
   assert.ok(out.includes('\x1b[38;5;141mkeya\x1b[0m'), 'perintah aksen');
-  assert.ok(out.includes('\x1b[38;5;220mBelum ada provider'), 'peringatan kuning');
+  assert.ok(out.includes('\x1b[38;5;220mNo provider configured?'), 'peringatan kuning');
   const env = run(`const ui=require('./lib/ui');ui.setTheme('mint');process.stdout.write(require('./lib/cli-help').helpText(80));`);
   assert.ok(env.includes('\x1b[1;38;5;86mKEYA_PROVIDER'), 'env tebal+aksen mint');
   assert.ok(env.includes('(\x1b[38;5;216m5\x1b[0m)'), 'nilai bawaan dibedakan');

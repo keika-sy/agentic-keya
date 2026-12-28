@@ -95,8 +95,8 @@ test('audit3a-8: /theme lalu /theme mono — chat berikutnya tidak ditelan picke
     const proj = tmp('keya-a3a-proj-');
     writeConfig(home, base);
     const out = await runPipeAsync(home, proj, '/theme\n/theme mono\nhalo sesudah picker\n/exit\n');
-    assert.match(out, /Select tema/);
-    assert.match(out, /\[tema: mono\]/);
+    assert.match(out, /Select theme/);
+    assert.match(out, /\[theme: mono\]/);
     assert.ok(users.some(u => u.includes('halo sesudah picker')),
       'chat sampai ke model, bukan ditelan picker: ' + JSON.stringify(users));
     assert.match(out, /jawaban model/);
@@ -114,9 +114,9 @@ test('audit3a-8: slash lain melepas picker; 2x invalid masih bisa memilih', asyn
     assert.ok(users.some(u => u.includes('halo slash lain')), JSON.stringify(users));
     // 2x jawaban invalid lalu nomor valid tetap memilih tema matrix (6)
     out = await runPipeAsync(home, proj, '/theme\nbukan-tema\njuga-bukan\n6\n/exit\n');
-    assert.match(out, /jawaban tidak valid 1\/3/);
-    assert.match(out, /jawaban tidak valid 2\/3/);
-    assert.match(out, /\[tema: matrix\]/);
+    assert.match(out, /invalid answer 1\/3/);
+    assert.match(out, /invalid answer 2\/3/);
+    assert.match(out, /\[theme: matrix\]/);
   } finally { srv.close(); }
 });
 
@@ -128,7 +128,7 @@ test('audit3a-8: 3x jawaban invalid melepas picker, chat berikutnya lolos', asyn
     writeConfig(home, base);
     const out = await runPipeAsync(home, proj,
       '/theme\nngawur-satu\nngawur-dua\nngawur-tiga\nhalo bebas lagi\n/exit\n');
-    assert.match(out, /picker dilepas setelah 3 jawaban tidak valid/);
+    assert.match(out, /picker released after 3 invalid answers/);
     assert.ok(users.some(u => u.includes('halo bebas lagi')),
       'chat sesudah picker dilepas sampai ke model: ' + JSON.stringify(users));
     assert.ok(!users.some(u => u.includes('ngawur')), 'jawaban invalid tidak jadi chat');
@@ -142,23 +142,23 @@ test('audit3a-9: /checkpoint delete tanpa argumen tidak mengdelete; /rollback ta
   writeConfig(home, 'https://api.example.com/v1');
   fs.writeFileSync(path.join(proj, 'a.txt'), 'awal\n');
   let out = runPipe(home, proj, '/checkpoint a.txt titik-aman\n/checkpoint delete\n/checkpoint daftar\n/exit\n');
-  assert.match(out, /Usage: \/checkpoint delete <nomor\|id> — argumen wajib, tanpa argumen tidak ada yang didelete/);
+  assert.match(out, /Usage: \/checkpoint delete <number\|id> — argument required/);
   assert.match(out, /titik-aman/, 'daftar singkat tampil dan checkpoint masih ada');
   const cpDir = path.join(home, '.keya', 'checkpoints');
   assert.strictEqual(fs.readdirSync(cpDir).length, 1, 'tidak ada checkpoint terdelete');
 
   // Dengan argumen tetap mengdelete.
   out = runPipe(home, proj, '/checkpoint delete 1\n/checkpoint daftar\n/exit\n');
-  assert.match(out, /\[checkpoint [\w-]+ didelete —/);
-  assert.match(out, /belum ada/);
+  assert.match(out, /\[checkpoint [\w-]+ deleted —/);
+  assert.match(out, /\[checkpoint\] none yet/);
   assert.strictEqual(fs.readdirSync(cpDir).length, 0);
 
   // /rollback tanpa argumen tetap checkpoint terakhir (desainnya).
   out = runPipe(home, proj, '/checkpoint a.txt lagi\n/exit\n');
-  assert.match(out, /1 file tersimpan \(snapshot untuk \/rollback\) · lagi/);
+  assert.match(out, /1 files saved · lagi/);
   fs.writeFileSync(path.join(proj, 'a.txt'), 'berubah\n');
   out = runPipe(home, proj, '/rollback\n/exit\n', ['--yolo']);
-  assert.match(out, /a\.txt dipulihkan/);
+  assert.match(out, /a\.txt restored/);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'awal\n');
 });
 
@@ -196,8 +196,8 @@ test('audit3a-10: plan menampilkan timpa/delete, pengaman berisi edit manual, ro
     const plan = cp.planRollback(proj, manifest.id);
     assert.strictEqual(plan.error, undefined);
     const planText = cp.formatRollbackPlan(plan).join('\n');
-    assert.match(planText, /a\.txt — isi sekarang DITIMPA/);
-    assert.match(planText, /baru\.txt — file baru sesudah checkpoint, akan DIHAPUS/);
+    assert.match(planText, /a\.txt — current content OVERWRITTEN/);
+    assert.match(planText, /baru\.txt — new file after checkpoint, will be DELETED/);
     // Plan tidak mengubah apa pun.
     assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'edit manual\n');
 
@@ -265,7 +265,7 @@ test('audit3a-10: pengaman tidak bisa mencakup file raksasa -> rollback cancel s
     const { manifest } = cp.snapshotPaths(proj, ['a.txt'], { name: 'kecil' });
     fs.writeFileSync(path.join(proj, 'a.txt'), Buffer.alloc(10 * 1024 * 1024 + 1, 0x61));
     const r = cp.rollbackCheckpoint(proj, manifest.id);
-    assert.match(r.error, /rollback dibatalkan sebelum mengubah apa pun/);
+    assert.match(r.error, /rollback cancelled before changing anything/);
     assert.strictEqual(fs.statSync(path.join(proj, 'a.txt')).size, 10 * 1024 * 1024 + 1,
       'file tidak disentuh');
   } finally { process.env.HOME = oldHome; }
@@ -278,7 +278,7 @@ test('audit3a-10: pipa yolo menampilkan konflik + pengaman; plan denied tanpa pe
   fs.writeFileSync(path.join(proj, 'a.txt'), 'isi checkpoint\n');
   fs.writeFileSync(path.join(proj, 'c.txt'), 'isi c\n');
   let out = runPipe(home, proj, '/checkpoint a.txt c.txt sebelum\n/exit\n');
-  assert.match(out, /2 file tersimpan \(snapshot untuk \/rollback\) · sebelum/);
+  assert.match(out, /2 files saved · sebelum/);
 
   fs.writeFileSync(path.join(proj, 'a.txt'), 'edit manual\n');
   fs.unlinkSync(path.join(proj, 'c.txt'));
@@ -286,15 +286,15 @@ test('audit3a-10: pipa yolo menampilkan konflik + pengaman; plan denied tanpa pe
   // Mode plan: denied, tidak berubah, tidak ada pengaman.
   const cpDir = path.join(home, '.keya', 'checkpoints');
   out = runPipe(home, proj, '/rollback\n/exit\n', ['--plan']);
-  assert.match(out, /denied: mode plan \(project tidak diubah\)/);
+  assert.match(out, /denied: plan mode/);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'edit manual\n');
   assert.strictEqual(fs.readdirSync(cpDir).length, 1, 'plan tidak membuat pengaman');
 
   // Yolo: jalan, tapi daftar konflik + pengaman + cara cancel tampil.
   out = runPipe(home, proj, '/rollback\n/exit\n', ['--yolo']);
-  assert.match(out, /a\.txt — isi sekarang DITIMPA/);
-  assert.match(out, /c\.txt — sekarang hilang, akan dibuat ulang/);
-  const m = out.match(/\[snapshot pengaman ([\w-]+) · rollback-[\w-]+\] keadaan sebelum rollback tersimpan — batalkan rollback ini dengan \/rollback ([\w-]+)/);
+  assert.match(out, /a\.txt — current content OVERWRITTEN/);
+  assert.match(out, /c\.txt — now missing, will be recreated/);
+  const m = out.match(/\[safety snapshot ([\w-]+) · rollback-[\w-]+\] pre-rollback state saved — undo via \/rollback ([\w-]+)/);
   assert.ok(m, 'lines pengaman + cara membatalkan tampil:\n' + out);
   assert.strictEqual(m[1], m[2]);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'isi checkpoint\n');
@@ -359,8 +359,8 @@ test('audit3a-11: pipa /jobs stop dan /exit waiting job bandel mati', async () =
   // writing pid sebelum stop dikirim.
   let out = await runPipeAsync(home, proj,
     `/bg ${STUBBORN}\n/jobs stop 1\n/jobs\n/exit\n`, ['--yolo']);
-  assert.match(out, /\[jobs #1\] dihentikan \(proses terkonfirmasi mati\)/);
-  assert.match(out, /#1 \[dihentikan\]/);
+  assert.match(out, /\[jobs #1\] stopped \(process confirmed dead\)/);
+  assert.match(out, /#1 \[stopped\]/);
   const induk = Number(fs.readFileSync(path.join(proj, 'induk.pid'), 'utf8'));
   const anak = Number(fs.readFileSync(path.join(proj, 'anak.pid'), 'utf8'));
   assert.ok(!alive(induk) && !alive(anak), 'tidak ada orphan sesudah /jobs stop');
@@ -370,7 +370,7 @@ test('audit3a-11: pipa /jobs stop dan /exit waiting job bandel mati', async () =
   const t0 = Date.now();
   out = await runPipeAsync(home, proj, `/bg ${STUBBORN}\n/exit\n`, ['--yolo']);
   const elapsed = Date.now() - t0;
-  assert.match(out, /1 tugas background dihentikan saat keya quit/);
+  assert.match(out, /1 background jobs stopped when keya exited/);
   assert.ok(elapsed >= 1400, `keya waiting grace SIGTERM (${elapsed}ms)`);
   const induk2 = Number(fs.readFileSync(path.join(proj, 'induk.pid'), 'utf8'));
   const anak2 = Number(fs.readFileSync(path.join(proj, 'anak.pid'), 'utf8'));

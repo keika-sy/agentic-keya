@@ -38,8 +38,8 @@ test('replay resume: 12 tool-call jadi satu ringkasan, nol JSON mentah', async (
   assert.strictEqual(boxes[1].calls.length, 12);
   const lines = replayToolLines(boxes[1].calls, resultsById, 44);
   const text = ui.strip(lines.join('\n'));
-  assert.match(text, /12 perintah bash/);
-  assert.match(text, /\/expand steps untuk detail/);
+  assert.match(text, /12 bash commands/);
+  assert.match(text, /\/expand steps for detail/);
   assert.ok(!text.includes('{"command"'), text);
   assert.ok(!text.includes('hasil mentah'), text);
   assert.ok(!text.includes('total 0,0s'), 'durasi lama tidak dikarang: ' + text);

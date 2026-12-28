@@ -1,7 +1,7 @@
 # Development
 
-Cara running test dan konvensi project. Kembali ke [README](../README.md).
-Jalur kontribusi ringkasnya ada di [CONTRIBUTING.md](../CONTRIBUTING.md).
+Way running test and konvensi project. Back to [README](../README.md).
+Path kontribusi ringkasnya exists in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Test
 
@@ -11,58 +11,58 @@ npm run lint
 npm run test:coverage   # opsional, Node modern saja (zero-deps)
 ```
 
-Suite `node:test` bawaan Node — tanpa framework tambahan.
-`test:coverage` memakai `--experimental-test-coverage` bawaan
-Node modern (tidak tersedia di Node 13, bukan gerbang CI). Cakupannya
-antara lain guard path & symlink, undo/revert + konflik, config, diff,
-`@file`, hardening (abort, timeout, regex katastrofik, batas ukuran file),
-kotak & tree, wizard/menu provider, markdown, animasi writing, dan
-konsistensi dokumentasi (versi, kunci config, contoh command, klaim
-Node di `install.sh` dijaga terhadap kode). Test memakai folder temp
-dan mock provider lokal; tidak menyentuh `~/.keya` asli dan tidak
-butuh jaringan.
+Suite `node:test` default Node — without framework extra.
+`test:coverage` use `--experimental-test-coverage` default
+Node modern (unavailable in Node 13, not gate CI). Cakupannya
+among others guard path & symlink, undo/revert + konflik, config, diff,
+`@file`, hardening (abort, timeout, regex katastrofik, limit size file),
+box & tree, wizard/menu provider, markdown, animasi writing, and
+konsistensi dokumentasi (versi, key config, example command, claim
+Node in `install.sh` kept terhadap code). Test use folder temp
+and mock provider local; not menyentuh `~/.keya` asli and not
+needs network.
 
-Node 13 tidak punya `node:test`, jadi suite yang sama dijalankan
-lewat runner khusus yang mengarahkan `node:test` ke shim pengumpul
-dan running tiap file test di proses anak sendiri:
+Node 13 not has `node:test`, so suite that same run
+via runner special that mengarahkan `node:test` to shim pengumpul
+and running each file test in process child yourself:
 
 ```sh
 /path/ke/node13/bin/node scripts/test-node13.js            # semua
 /path/ke/node13/bin/node scripts/test-node13.js consistency  # filter nama file
 ```
 
-CI running keduanya: suite modern di Node 18/20/22 dan suite
-penuh di Node 13 lewat runner itu. Perubahan yang hanya hijau di
-Node modern belum done.
+CI running keduanya: suite modern in Node 18/20/22 and suite
+full in Node 13 via runner that. Changes that only green in
+Node modern not yet done.
 
-`npm run lint` adalah lint ringan zero-dependencies
-(`scripts/lint.js`): `node --check` untuk semua file di `bin/`,
-`lib/`, `scripts/`, `test/`, plus aturan sederhana yang memang
-dijaga repo ini (`'use strict';` di awal file, newline akhir file,
-tanpa tab, tanpa spasi menggantung, tanpa pernyataan debug).
-Bukan formatter — gaya kode mengikuti file di sekitarnya.
+`npm run lint` is lint light zero-dependencies
+(`scripts/lint.js`): `node --check` for all file in `bin/`,
+`lib/`, `scripts/`, `test/`, plus aturan sederhana that indeed
+kept repo this (`'use strict';` in start file, newline final file,
+without tab, without spasi menggantung, without pernyataan debug).
+Not formatter — gaya code mengikuti file in sekitarnya.
 
 ## Node 13 support
 
-Syarat Node ≥ 13 dijaga shim `lib/compat.js` (fetch,
-AbortController, UUID, `rmSync` bila bawaan tidak ada) dan runner
-test di atas. Kriteria kapan dukungan ini boleh diakhiri (sunset)
-tertulis di [docs/roadmap.md](roadmap.md#kriteria-sunset-node-13):
-selama masih ada pengguna nyata, shim masih cukup, dan CI Node 13
-hijau tanpa pengecualian. Menaikkan syarat Node adalah perubahan
-breaking dan harus menyentuh `engines`, `install.sh`, README, dan
-CHANGELOG dalam rilis yang sama.
+Syarat Node ≥ 13 kept shim `lib/compat.js` (fetch,
+AbortController, UUID, `rmSync` if default missing) and runner
+test above. Kriteria when support this may ended (sunset)
+written in [docs/roadmap.md](roadmap.md#node-13-sunset-criteria):
+while still exists user real, shim still enough, and CI Node 13
+green without exception. Menaikkan syarat Node is changes
+breaking and must menyentuh `engines`, `install.sh`, README, and
+CHANGELOG in rilis that same.
 
 ## Commit messages
 
-Riwayat commit tampil publik, jadi msgsnya mengikuti conventional
-commits: `<type>: <deskripsi jelas>` atau `<type>(<scope>): ...`
-bila scope membantu. Type yang dipakai: `feat`, `fix`, `docs`,
+History commit shown publik, so msgsnya mengikuti conventional
+commits: `<type>: <deskripsi jelas>` or `<type>(<scope>): ...`
+if scope membantu. Type used: `feat`, `fix`, `docs`,
 `refactor`, `test`, `chore`, `perf`, `style`. Deskripsi Bahasa
-Indonesia, spesifik menyebut perubahan — bukan judul kasual, bukan
-daftar fitur dipisah titik koma, tanpa nomor versi dan jumlah suite
-(itu tempatnya changelog). Badan commit 2–5 kalimat alasan/dampak
-bila perlu, panjangnya mengikuti besar perubahan.
+Indonesia, spesifik names changes — not judul kasual, not
+list feature dipisah point comma, without nomor version and count suite
+(that its place changelog). Badan commit 2–5 kalimat reason/impact
+if need, its length mengikuti large changes.
 
 Examples:
 
@@ -73,7 +73,7 @@ fix(trust): pemberitahuan awal diringkas satu lines
 docs: README landing page dan dokumentasi terpisah
 ```
 
-Yang dihindari: judul santai yang tidak menjelaskan isi
-("Tombol kembali ke atas kebanyakan"), pola templated
-"vX.Y.Z — daftar fitur; suite N", kata sifat promosi, dan frasa
-generik yang bisa ditempel ke project apa pun.
+That dihindari: judul santai that not menjelaskan content
+("Button back up kebanyakan"), patterns templated
+"vX.Y.Z — list feature; suite N", kata sifat promosi, and frasa
+generik that can ditempel to project what even.

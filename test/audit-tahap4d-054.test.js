@@ -30,7 +30,7 @@ test('37: hasil tool/tempelan lama dipruning di salinan kirim, session utuh, eko
   const { messages: sent, pruned, savedChars } = pruneForRequest(messages);
   assert.ok(pruned >= 2 && savedChars > 1200000, `pruned=${pruned} saved=${savedChars}`);
   assert.strictEqual(sent[0].content.length, 50000, 'system tidak dipruning');
-  assert.ok(sent[1].content.length < 6000 && /dipruning di riwayat kirim/.test(sent[1].content));
+  assert.ok(sent[1].content.length < 6000 && /pruned in sent history/.test(sent[1].content));
   assert.ok(sent[3].content.length < 3000 && /load_skill force:true/.test(sent[3].content),
     'penanda jujur + cara ambil lagi: ' + sent[3].content.slice(0, 200));
   assert.strictEqual(sent[4].content, 'lanjut');
@@ -60,7 +60,7 @@ test('37: hasil tool/tempelan lama dipruning di salinan kirim, session utuh, eko
   ]);
   const parsed = JSON.parse(args.messages[1].tool_calls[0].function.arguments);
   assert.strictEqual(parsed.path, 'a.txt');
-  assert.ok(parsed.content.length < 3000 && /dipotong di riwayat kirim/.test(parsed.content));
+  assert.ok(parsed.content.length < 3000 && /(pruned|cut) in sent history/.test(parsed.content));
 });
 
 test('37: runTurn mengirim riwayat terpruning ke provider (mock), riwayat session tetap utuh', async () => {
@@ -90,7 +90,7 @@ test('37: runTurn mengirim riwayat terpruning ke provider (mock), riwayat sessio
     await runTurn(cfg, messages, { cwd, gate, out, home: tmp('keya-4d-home-') });
     assert.strictEqual(bodies.length, 1);
     assert.ok(bodies[0].length < 30000, 'body terkirim kecil: ' + bodies[0].length);
-    assert.match(bodies[0], /dipruning di riwayat kirim/);
+    assert.match(bodies[0], /pruned in sent history/);
     assert.strictEqual(messages[1].content.length, 200000, 'session utuh');
   } finally { srv.close(); }
 });
@@ -99,13 +99,13 @@ test('37: peringatan token tempelan/@file besar; kecil diam', () => {
   assert.strictEqual(largeInputWarning(1000, 'tempelan'), null);
   const w = largeInputWarning(128 * 1024, 'isi @file');
   assert.match(w, /128,0 KB \(~32\.768 tokens\)/);
-  assert.match(w, /dipruning/);
+  assert.match(w, /pruned/);
   const { expandAtFiles } = require('../lib/atfile');
   const cwd = tmp('keya-4d-at-');
   fs.writeFileSync(path.join(cwd, 'besar.txt'), 'x'.repeat(30000));
   fs.writeFileSync(path.join(cwd, 'kecil.txt'), 'halo');
   const big = expandAtFiles('cek @besar.txt', cwd);
-  assert.ok(big.notes.some(n => /tokens\) masuk konteks/.test(n)), JSON.stringify(big.notes));
+  assert.ok(big.notes.some(n => /tokens\) enters context/.test(n)), JSON.stringify(big.notes));
   assert.ok(big.stats.estimatedTokens >= 7500);
   const small = expandAtFiles('cek @kecil.txt', cwd);
   assert.ok(!small.notes.some(n => /tokens/.test(n)));
@@ -166,7 +166,7 @@ test('37: compatFetch meminta + mendekompresi respons gzip (Node lama)', async (
 // ---------- 38: /context jujur ----------
 test('38: /context menghitung MCP active + swarm, kategori terpisah, penanda gambar cocok', () => {
   const { analyzeContext, formatContext, countImageMarkers } = require('../lib/context');
-  assert.strictEqual(countImageMarkers('[gambar terlampir: 2 gambar — sudah dikirim]'), 2);
+  assert.strictEqual(countImageMarkers('[attached images: 2 gambar — sudah dikirim]'), 2);
   assert.strictEqual(countImageMarkers('[gambar: a.png · 10,0 KB]'), 1);
   const parts = {
     rules: 'RULES-' + 'r'.repeat(400), skills: 'SKILLS-' + 's'.repeat(400),
@@ -175,7 +175,7 @@ test('38: /context menghitung MCP active + swarm, kategori terpisah, penanda gam
   };
   const messages = [
     { role: 'system', content: 'INTI-' + 'x'.repeat(400) + '\n' + Object.values(parts).join('\n') },
-    { role: 'user', content: 'u'.repeat(400) + '\n[gambar terlampir: 2 gambar — sudah dikirim ke model, tidak tersimpan di riwayat]' },
+    { role: 'user', content: 'u'.repeat(400) + '\n[attached images: 2 gambar — sudah dikirim ke model, tidak tersimpan di riwayat]' },
     { role: 'assistant', content: 'a'.repeat(400), tool_calls: [{ id: '1', type: 'function', function: { name: 'read_file', arguments: '{"path":"' + 'p'.repeat(400) + '"}' } }] },
     { role: 'tool', tool_call_id: '1', content: 't'.repeat(400) + '\n\n[rule: js (project) — berlaku untuk a.js]\n' + 'r'.repeat(400) },
     { role: 'user', content: 'lanjut' },
@@ -192,13 +192,13 @@ test('38: /context menghitung MCP active + swarm, kategori terpisah, penanda gam
   }
   assert.strictEqual(a.images.markers, 2);
   const txt = formatContext(a, {});
-  assert.match(txt, /skema tool MCP active \(1\)/);
-  assert.match(txt, /instruksi swarm \(per request\)/);
-  assert.match(txt, /indeks agent/);
-  assert.match(txt, /instruksi project/);
-  assert.match(txt, /argumen tool_call/);
-  assert.match(txt, /2 gambar terkirim sebelumnya/);
-  assert.ok(!/perkiraan bawah/.test(txt), 'semua terhitung, bukan perkiraan bawah: ' + txt);
+  assert.match(txt, /active MCP tool schema \(1\)/);
+  assert.match(txt, /swarm instructions \(per request\)/);
+  assert.match(txt, /agent index/);
+  assert.match(txt, /project instructions/);
+  assert.match(txt, /tool_call arguments/);
+  assert.match(txt, /2 previously sent images/);
+  assert.ok(!/lower estimate/.test(txt), 'semua terhitung, bukan perkiraan bawah: ' + txt);
 
   // Total mencerminkan pruning kirim + hematnya disebut jujur.
   const big = analyzeContext({
@@ -211,7 +211,7 @@ test('38: /context menghitung MCP active + swarm, kategori terpisah, penanda gam
   });
   assert.ok(big.total < 5000, 'total sesudah pruning: ' + big.total);
   assert.ok(big.pruned.count >= 1 && big.pruned.savedTokens > 40000);
-  assert.match(formatContext(big, {}), /dipruning jadi cuplikan di riwayat kirim — hemat ~/);
+  assert.match(formatContext(big, {}), /pruned to snippets in sent history — saves ~/);
 });
 
 // ---------- 39: cache discovery ----------
@@ -286,7 +286,7 @@ test('40: grep/glob cache — hasil identik, perubahan isi/file/.gitignore terde
 
   const g1 = await execTool('grep_search', { pattern: 'alpha' }, { cwd });
   assert.match(g1, /src\/a\.js:1/);
-  assert.match(g1, /1 file rahasia dilewati/);
+  assert.match(g1, /1 secret files skipped/);
   const g2 = await execTool('grep_search', { pattern: 'alpha' }, { cwd });
   assert.strictEqual(g2, g1, 'grep berulang identik (cache)');
 
@@ -312,7 +312,7 @@ test('40: grep/glob cache — hasil identik, perubahan isi/file/.gitignore terde
   const g4 = await execTool('grep_search', { pattern: '^const alpha' }, { cwd });
   assert.match(g4, /src\/a\.js:1/);
   const g5 = await execTool('grep_search', { pattern: 'tidak-ada-sama-sekali' }, { cwd });
-  assert.match(g5, /tidak ditemukan/);
+  assert.match(g5, /no matches/);
 });
 
 // ---------- 41: render ringkas + cap riwayat input ----------
@@ -324,8 +324,8 @@ test('41: tempelan besar diringkas di tampilan, kecil apa adanya', () => {
   assert.ok(shown.length < 2000, 'ringkas: ' + shown.length);
   assert.match(shown, /lines 0/);
   assert.match(shown, /lines 4999/);
-  assert.match(shown, /tempelan besar diringkas untuk tampilan: total 5\.000 lines/);
-  assert.match(shown, /isi lengkap tetap terkirim ke model/);
+  assert.match(shown, /large paste summarized for display: total 5\.000 lines/);
+  assert.match(shown, /full content still sent to model/);
   const oneLine = ui.compactLargeText('x'.repeat(100000));
   assert.ok(oneLine.length < 2000);
 });
@@ -335,7 +335,7 @@ test('41: riwayat input dicap byte per entri + total, penanda jujur', () => {
     require('../lib/cli-session');
   const entry = capHistoryEntry('y'.repeat(1024 * 1024));
   assert.ok(Buffer.byteLength(entry, 'utf8') <= HISTORY_ENTRY_MAX_BYTES);
-  assert.match(entry, /tempelan dipotong di riwayat input: aslinya 1,0 MB/);
+  assert.match(entry, /paste cut in input history: originally 1,0 MB/);
   const many = capHistoryEntries(Array.from({ length: 100 }, () => 'z'.repeat(64 * 1024)));
   const total = many.reduce((n, e) => n + Buffer.byteLength(e, 'utf8') + 1, 0);
   assert.ok(total <= HISTORY_MAX_BYTES, 'total ' + total);

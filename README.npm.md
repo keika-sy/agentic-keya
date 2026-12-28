@@ -4,29 +4,29 @@
 [![License: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](https://github.com/keika-sy/agentic-keya/blob/main/LICENSE)
 [![CI](https://github.com/keika-sy/agentic-keya/actions/workflows/main.yml/badge.svg)](https://github.com/keika-sy/agentic-keya/actions/workflows/main.yml)
 
-Coding agent untuk terminal yang betah dipakai dari HP. Di Termux
-layarnya sempit dan keyboard-nya buka-tutup, jadi tampilannya kotak
-per giliran yang sadar lebar layar, bukan dashboard lebar yang
-dipaksakan kecil.
+Coding agent for terminal that at home used from HP. In Termux
+its screen narrow and its keyboard open-close, so its display box
+per turn that aware wide screen, not dashboard wide that
+dipaksakan small.
 
-Zero dependencies: hanya Node.js builtins.
-Providernya bebas, endpoint OpenAI-compatible apa pun, tanpa preset
-bawaan. Endpoint, API key, dan model kamu yang menentukan.
+Zero dependencies: only Node.js builtins.
+Its provider free, endpoint OpenAI-compatible what even, without preset
+default. Endpoint, API key, and model you that decide.
 
 ## Install
 
-Syaratnya Node.js ≥ 13. Di Termux: `pkg install -y nodejs` dulu.
+The requirement Node.js ≥ 13. In Termux: `pkg install -y nodejs` first.
 
 ```sh
 npm install -g agentic-keya
 keya
 ```
 
-Update: `npm update -g agentic-keya`. Update tidak mengdelete atau
-menimpa config dan session di `~/.keya/`; yang writing ke sana hanya
-keya sendiri saat kamu mengubah provider/preferensi (migrasi format
-config lama membuat backup `.bak`). Cara git clone dan dokumentasi lengkap ada
-di [repo GitHub](https://github.com/keika-sy/agentic-keya#readme).
+Update: `npm update -g agentic-keya`. Update not delete or
+overwrites config and session in `~/.keya/`; that writing to sana only
+keya yourself when you changing provider/preferensi (migrasi format
+config old creating backup `.bak`). Way git clone and dokumentasi complete exists
+in [repo GitHub](https://github.com/keika-sy/agentic-keya#readme).
 
 ## Quick start
 
@@ -36,75 +36,75 @@ cd ~/project-saya
 keya
 ```
 
-Wizard menanyakan nama, baseURL endpoint, API key (input
-tersembunyi), lalu model. Sesudah itu beri tugas dalam bahasa
-sehari-hari.
+Wizard menanyakan name, baseURL endpoint, API key (input
+tersembunyi), then model. After that beri task in language
+sehari-days.
 
-Permission modesnya tiga: `ask` minta izin tiap aksi yang mengubah sesuatu
-(bawaan), `plan` tidak mengubah project (tulis/edit/bash/`todo`
-denied; web + baca file rahasia tetap minta izin), `yolo` tanpa
-gate. Hati-hati dengan `yolo` — semua gate dilewati dan shell-nya
-penuh.
+Permission modesnya three: `ask` ask permission each action that changing something
+(default), `plan` not changing project (write/edit/bash/`todo`
+denied; web + read file secret still ask permission), `yolo` without
+gate. Hati-hati with `yolo` — all gate skipped and shell-nya
+full.
 
-Konteks yang dikirim ke model hanya instruksi fungsional netral
-tanpa persona bawaan, jadi prompt bawaan provider/model kamu tidak
-bentrok dengan persona dari keya. Eksekusi tool tampil live di tree
-eksekusi saat berjalan, bukan sesudah giliran done.
+Context that sent to model only instructions fungsional netral
+without persona default, so prompt default provider/model you not
+clashing with persona from keya. Execution tool shown live in tree
+execution when running, not after turn done.
 
 ## Core features
 
-- Baca/tulis/edit file, `bash`, git, search internet, gambar untuk
-  model vision. Path file terkunci ke folder project.
-- Kotak per giliran, tree eksekusi, mini-diff, render markdown,
-  syntax highlighting 18 bahasa.
-- `/models` menampilkan model semua provider berkelompok; memilih
-  model provider lain memindah provider sekalian, tersimpan di config.
-- Checkpoint + `/rollback`, `/rewind`, `/undo`, `/goal`, dan
-  `/review` (termasuk `--thermos`: dua rubrik paralel + sintesis).
-  Langkah tool per giliran tak terbatas secara bawaan (rem:
-  budget token `/budget`, Ctrl+C; batas sendiri lewat `maxSteps`
-  di config bila mau).
-- Mode swarm (`/swarm`): tugas besar dibagi koordinator ke lane
-  subagent paralel dengan kontrak handoff terverifikasi; tugas
-  kecil dikerjakan langsung. Saran compact di `/compact`.
-- Input multi-lines dan tempelan apa adanya (bracketed paste +
-  tempelan per-lines): Enter di tengah tempelan tidak mengirim
-  setengah msgs, dan tempelan tidak memilih/answering sendiri di
-  picker atau prompt izin.
-- `/help` ringkas per kategori (`/help <kategori>` detail seksi,
-  `/help semua` daftar penuh) dan picker session `/resume` berpaging
-  (`n`/`p`), muat di layar HP 40-50 kolom.
-- Bisa diperluas: skills, custom commands, rules, subagent, hooks,
+- Read/write/edit file, `bash`, git, search internet, image for
+  model vision. Path file locked to folder project.
+- Box per turn, tree execution, mini-diff, render markdown,
+  syntax highlighting 18 language.
+- `/models` showing model all provider grouped; picking
+  model provider other moves provider at once, stored in config.
+- Checkpoint + `/rollback`, `/rewind`, `/undo`, `/goal`, and
+  `/review` (including `--thermos`: two rubrik parallel + sintesis).
+  Steps tool per turn tak limited by default (rem:
+  budget token `/budget`, Ctrl+C; limit yourself via `maxSteps`
+  in config if want).
+- Mode swarm (`/swarm`): task large split koordinator to lane
+  subagent parallel with kontrak handoff terverifikasi; task
+  small dikerjakan directly. Saran compact in `/compact`.
+- Input multi-lines and paste as-is (bracketed paste +
+  paste per-lines): Enter in the middle paste not sending
+  setengah msgs, and paste not picking/answering yourself in
+  picker or prompt permission.
+- `/help` concise per category (`/help <kategori>` detail seksi,
+  `/help semua` list full) and picker session `/resume` berpaging
+  (`n`/`p`), muat in screen HP 40-50 column.
+- Can extended: skills, custom commands, rules, subagent, hooks,
   server MCP (stdio + streamable HTTP).
-- `multi_edit` atomik, tool `todo` persisten per project antar
-  session (`/todo`, di `~/.keya/todos` di luar repo), MCP streamable
-  HTTP ber-OAuth (`"oauth": true` + `/mcp login <nama>`, PKCE,
-  refresh otomatis, `/mcp logout <nama>` untuk cabut token),
-  diagnostik sintaks sesudah edit,
+- `multi_edit` atomic, tool `todo` persistent per project antar
+  session (`/todo`, in `~/.keya/todos` outside repo), MCP streamable
+  HTTP ber-OAuth (`"oauth": true` + `/mcp login <name>`, PKCE,
+  auto-refresh, `/mcp logout <name>` for revoke token),
+  diagnostik sintaks after edit,
   headless `keya run --json` + prompt stdin, cari/ekspor session.
-- Failover fallback provider (`/fallback`), antre prompt offline
+- Failover fallback provider (`/fallback`), queue prompt offline
   (`/queue` + `/queue lanjut`), budget tokens session (`/budget`).
-- Combo models (`/combo`): daftar model bernama lintas provider,
-  strategi fallback/rotasi/vote (vote biaya tokens berlipat,
-  disebut sebelum jalan); muncul di `/models`, akuntansi per anggota.
-- `/cost` per model+provider, `/context`, dan `/doctor` cek keokan
-  config/provider/skills/agent/hook/MCP/Node/git/folder project
-  (tidak mengubah file; contacting provider).
+- Combo models (`/combo`): list model named across provider,
+  strategy fallback/rotation/vote (vote cost tokens berlipat,
+  stated before runs); appears in `/models`, akuntansi per member.
+- `/cost` per model+provider, `/context`, and `/doctor` health check
+  config/provider/skills/agent/hook/MCP/Node/git/project folder
+  (not changing file; contacting provider).
 
 ## Security
 
-Setiap aksi yang mengubah sesuatu melewati gate izin sesuai mode.
-File project pihak ketiga dibagi dua lapis: item prompt (skills,
-commands, rules, subagent, instruksi) secara bawaan langsung active;
-item eksekusi (hooks, server MCP project) selalu wajib izin sekali
-per hash isi sebelum jalan/di-start. Kelola lewat `/trust`: matikan
-per item/semua, atau nyalakan mode ketat yang mewajibkan izin per
-hash juga untuk item prompt. Detailnya
-di [docs/keamanan.md](https://github.com/keika-sy/agentic-keya/blob/main/docs/keamanan.md).
+Each action that changing something over gate permission per mode.
+File project third-party split two layers: item prompt (skills,
+commands, rules, subagent, instructions) by default directly active;
+item execution (hooks, server MCP project) always required permission once
+per hash content before runs/in-start. Manage via `/trust`: disable
+per item/all, or enable mode strict that requires permission per
+hash also for item prompt. Detailnya
+in [docs/keamanan.md](https://github.com/keika-sy/agentic-keya/blob/main/docs/keamanan.md).
 
 ## Docs
 
-- [README GitHub](https://github.com/keika-sy/agentic-keya#readme) — tampilan dan demo
+- [README GitHub](https://github.com/keika-sy/agentic-keya#readme) — display and demo
 - [Features](https://github.com/keika-sy/agentic-keya/blob/main/docs/fitur.md)
 - [Quick start](https://github.com/keika-sy/agentic-keya/blob/main/docs/mulai-cepat.md)
 - [Security](https://github.com/keika-sy/agentic-keya/blob/main/docs/keamanan.md)

@@ -84,22 +84,22 @@ test('doctor: config/provider/skills/node/git, apiKey tidak tercetak, offline = 
   try {
     const cfg = { provider: 'satu', baseURL: 'https://api.example.com/v1', apiKey: 'kunci-uji-rahasia', model: 'grup/model-00' };
     let r = await runDoctor({ cfg, cwd: proj, fetchModelsImpl: async () => ['grup/model-00', 'grup/model-01'] });
-    assert.match(r.text, /✓ config terbaca/);
-    assert.match(r.text, /✓ provider bisa dihubungi — 2 model/);
-    assert.match(r.text, /✓ model active "grup\/model-00" ada/);
-    assert.match(r.text, /✓ API key terisi/);
-    assert.match(r.text, /folder skills terbaca/);
+    assert.match(r.text, /✓ config readable/);
+    assert.match(r.text, /✓ provider reachable — 2 model/);
+    assert.match(r.text, /✓ model active "grup\/model-00" in provider list/);
+    assert.match(r.text, /✓ API key filled/);
+    assert.match(r.text, /skills folder readable/);
     assert.match(r.text, /Node \d+/);
     assert.ok(!r.text.includes('kunci-uji-rahasia'), 'apiKey tidak pernah dicetak');
 
     r = await runDoctor({ cfg, cwd: proj, fetchModelsImpl: async () => { throw new Error('Tidak bisa contacting'); } });
-    assert.match(r.text, /⚠ provider tidak terhubungi/, 'offline = peringatan jujur, bukan ✗');
+    assert.match(r.text, /⚠ provider unreachable/, 'offline = peringatan jujur, bukan ✗');
     assert.strictEqual(r.bad, 0);
   } finally { process.env.HOME = oldHome; }
 
   // CLI keya doctor (provider contoh tidak terhubungi = tetap exit 0, peringatan)
   const out = runPipe(home, proj, '', ['doctor']);
-  assert.match(out, /config terbaca/);
+  assert.match(out, /config readable/);
   assert.ok(!out.includes('kunci-uji-rahasia'));
 });
 
@@ -122,11 +122,11 @@ test('checkpoint: snapshot, rollback pulihkan + delete file baru, delete, retens
     const r = cp.rollbackCheckpoint(proj, manifest.id);
     assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'isi awal\n');
     assert.ok(!fs.existsSync(path.join(proj, 'baru.txt')), 'file dibuat sesudah checkpoint didelete');
-    assert.match(r.actions.join('\n'), /didelete \(dibuat sesudah checkpoint\)/);
+    assert.match(r.actions.join('\n'), /deleted \(created after checkpoint\)/);
 
     // cwd lain denied
     const lain = tmp('keya-cp-lain-');
-    assert.match(cp.rollbackCheckpoint(lain, manifest.id).error, /project lain/);
+    assert.match(cp.rollbackCheckpoint(lain, manifest.id).error, /another project/);
 
     // retensi maks 20
     for (let i = 0; i < 25; i++) cp.snapshotPaths(proj, ['a.txt'], { name: 'r' + i });
@@ -143,11 +143,11 @@ test('slash checkpoint/rollback lewat pipa (mode yolo tanpa konfirmasi)', () => 
   writeConfig(home, 'https://api.example.com/v1');
   fs.writeFileSync(path.join(proj, 'a.txt'), 'awal\n');
   let out = runPipe(home, proj, '/checkpoint a.txt titik-aman\n/checkpoint daftar\n/exit\n');
-  assert.match(out, /\[checkpoint [\w-]+\] 1 file tersimpan \(snapshot untuk \/rollback\) · titik-aman/);
+  assert.match(out, /\[checkpoint [\w-]+\] 1 files saved · titik-aman/);
   assert.match(out, /titik-aman/);
   fs.writeFileSync(path.join(proj, 'a.txt'), 'berubah\n');
   out = runPipe(home, proj, '/rollback\n/exit\n', ['--yolo']);
-  assert.match(out, /a\.txt dipulihkan/);
+  assert.match(out, /a\.txt restored/);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'awal\n');
 });
 
@@ -163,7 +163,7 @@ test('atfile gambar: valid jadi lampiran, palsu/raksasa denied jujur', () => {
   assert.strictEqual(r.images.length, 1);
   assert.strictEqual(r.images[0].mime, 'image/png');
   assert.match(r.images[0].dataUri, /^data:image\/png;base64,/);
-  assert.match(r.notes.join('\n'), /bukan gambar/);
+  assert.match(r.notes.join('\n'), /not a valid/);
   const content = userContent(r.text, r.images);
   assert.strictEqual(content[1].type, 'image_url');
 });
@@ -196,7 +196,7 @@ test('gambar terkirim sebagai image_url, riwayat bersih base64, penolakan vision
     assert.match(first.content[1].image_url.url, /^data:image\/png;base64,/);
     const second = requests[1].messages.filter(m => m.role === 'user')[0];
     assert.strictEqual(typeof second.content, 'string', 'giliran berikut gambar tidak dikirim ulang');
-    assert.match(second.content, /gambar terlampir/);
+    assert.match(second.content, /attached images/);
     // file session bebas base64
     const sessDir = path.join(home, '.keya', 'sessions');
     const sess = fs.readdirSync(sessDir).filter(f => f.endsWith('.json'))
@@ -205,7 +205,7 @@ test('gambar terkirim sebagai image_url, riwayat bersih base64, penolakan vision
 
     mode = 'reject';
     out = await runPipeAsync(home, proj, 'lihat @layar.png\n/exit\n');
-    assert.match(out, /model ini menolak gambar/);
+    assert.match(out, /this model rejected the image/);
   } finally { srv.close(); }
 });
 
@@ -217,9 +217,9 @@ test('cost: rincian per model+provider, perkiraan ditandai, tanpa harga', async 
   cost.recordCost(stats, { provider: 'satu', model: 'grup/model-00' }, null, { input: 400, output: 100 });
   cost.recordCost(stats, { provider: 'dua', model: 'grup/model-07' }, { prompt_tokens: 500, completion_tokens: 50, total_tokens: 550 });
   const txt = cost.formatCost(stats);
-  assert.match(txt, /grup\/model-00 · satu — 2× request · masuk 1\.400 · quit 300 · total 1\.700 \(termasuk 1× perkiraan\)/);
+  assert.match(txt, /grup\/model-00 · satu — 2× requests · in 1\.400 · out 300 · total 1\.700 \(including 1× estimated\)/);
   assert.match(txt, /TOTAL session: 2\.250 tokens/);
-  assert.match(txt, /tanpa harga uang/);
+  assert.match(txt, /no money price/);
 });
 
 test('/cost sesudah chat + persisten lewat resume', async () => {
@@ -232,7 +232,7 @@ test('/cost sesudah chat + persisten lewat resume', async () => {
     const proj = tmp('keya-cost-proj-');
     writeConfig(home, base);
     let out = await runPipeAsync(home, proj, 'halo\n/cost\n/exit\n');
-    assert.match(out, /grup\/model-00 · satu — 1× request · masuk 1\.234 · quit 56 · total 1\.290/);
+    assert.match(out, /grup\/model-00 · satu — 1× requests · in 1\.234 · out 56 · total 1\.290/);
     out = await runPipeAsync(home, proj, '/resume\n1\n/cost\n/exit\n');
     assert.match(out, /total 1\.290/, 'rincian cost ikut session yang di-resume');
   } finally { srv.close(); }
@@ -265,11 +265,11 @@ test('/bg + /jobs + /jobs <id> lewat pipa mode yolo; plan denied', async () => {
   const proj = tmp('keya-bg-proj-');
   writeConfig(home, 'https://api.example.com/v1');
   const out = runPipe(home, proj, '/bg echo dari-bg\n/jobs\n/exit\n', ['--yolo']);
-  assert.match(out, /\[bg #1\] jalan di background \(batas waktu 60 menit\): echo dari-bg/);
-  assert.match(out, /#1 \[(jalan|done)\]/);
+  assert.match(out, /\[bg #1\] running in background \(60 min limit\): echo dari-bg/);
+  assert.match(out, /#1 \[(running|done)\]/);
 
   const outPlan = runPipe(home, proj, '/bg echo x\n/exit\n', ['--plan']);
-  assert.match(outPlan, /mode plan \(project tidak diubah\)/);
+  assert.match(outPlan, /denied: plan mode/);
 });
 
 test('tool bash background:true lewat chat mock', async () => {
@@ -291,7 +291,7 @@ test('tool bash background:true lewat chat mock', async () => {
     writeConfig(home, base);
     const out = await runPipeAsync(home, proj, 'jalankan di background\n/jobs\n/exit\n', ['--yolo']);
     assert.match(out, /sudah dimulai/);
-    assert.match(out, /#1 \[(jalan|done)\]/);
+    assert.match(out, /#1 \[(running|done)\]/);
   } finally { srv.close(); }
 });
 
@@ -318,11 +318,11 @@ test('checkpoint otomatis sesudah giliran mengubah >3 file', async () => {
     const proj = tmp('keya-autocp-proj-');
     writeConfig(home, base);
     const out = await runPipeAsync(home, proj, 'buat empat file\n/checkpoint daftar\n/exit\n', ['--yolo']);
-    assert.match(out, /checkpoint otomatis/);
-    assert.match(out, /otomatis · 4 file/);
+    assert.match(out, /auto checkpoint/);
+    assert.match(out, /auto · 4 file/);
     // rollback checkpoint otomatis mengdelete keempat file baru
     const out2 = runPipe(home, proj, '/rollback\n/exit\n', ['--yolo']);
-    assert.match(out2, /didelete \(dibuat sesudah checkpoint\)/);
+    assert.match(out2, /deleted \(created after checkpoint\)/);
     assert.ok(!fs.existsSync(path.join(proj, 'f1.txt')));
   } finally { srv.close(); }
 });

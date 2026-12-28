@@ -53,21 +53,21 @@ test('validateAskUser: bentuk sah dinormalisasi (string + objek, default)', () =
   assert.strictEqual(spec2.allowOther, false);
 });
 
-test('validateAskUser: kurang/lebih/duplikat/kosong/tipe salah denied berisi aturan', () => {
+test('validateAskUser: kurang/lebih/duplicate/empty/tipe salah denied berisi aturan', () => {
   const bad = [
     [{ options: ['a', 'b'] }, /question/],
     [{ question: '  ', options: ['a', 'b'] }, /question/],
     [{ question: 'Q', options: ['a'] }, /2-8/],
     [{ question: 'Q', options: ['1', '2', '3', '4', '5', '6', '7', '8', '9'] }, /2-8/],
     [{ question: 'Q', options: 'bukan array' }, /2-8/],
-    [{ question: 'Q', options: ['a', 'A'] }, /duplikat/],
-    [{ question: 'Q', options: ['a', '  '] }, /kosong/],
+    [{ question: 'Q', options: ['a', 'A'] }, /duplicate/],
+    [{ question: 'Q', options: ['a', '  '] }, /empty/],
     [{ question: 'Q', options: ['a', { description: 'tanpa label' }] }, /label/],
     [{ question: 'Q', options: ['a', 'b'], multi: 'ya' }, /boolean/],
     [{ question: 'Q', options: ['a', 'b'], allow_other: 1 }, /boolean/],
   ];
   for (const [args, re] of bad) {
-    assert.throws(() => askLib.validateAskUser(args), (e) => re.test(e.message) && /Aturan ask_user/.test(e.message), JSON.stringify(args));
+    assert.throws(() => askLib.validateAskUser(args), (e) => re.test(e.message) && /ask_user rules/.test(e.message), JSON.stringify(args));
   }
 });
 
@@ -90,8 +90,8 @@ test('choiceList radio: panah + Enter memilih opsi kedua, ringkasan tampil', asy
   const txt = output.text();
   assert.ok(txt.includes('Usage pendekatan yang mana?'), txt);
   assert.ok(txt.includes('(•) 1. Cepat'), txt);
-  assert.ok(txt.includes('Lainnya…'), txt);
-  assert.ok(txt.includes('↑↓/j/k gerak') && txt.includes('Enter select') && txt.includes('Ctrl+C cancel'), txt);
+  assert.ok(txt.includes('Other…'), txt);
+  assert.ok(txt.includes('↑↓/j/k move') && txt.includes('Enter select') && txt.includes('Ctrl+C cancel'), txt);
   session.clear(); session.close();
 });
 
@@ -116,7 +116,7 @@ test('choiceList centang: spasi centang dua opsi, Enter kirim keduanya', async (
   assert.deepStrictEqual(await p, { selected: ['Search', 'Highlight'], other: null });
   const txt = output.text();
   assert.ok(txt.includes('[✓] 1. Search'), txt);
-  assert.ok(txt.includes('↑↓/j/k gerak') && txt.includes('spasi centang') && txt.includes('Enter') && txt.includes('kirim') && txt.includes('Esc cancel'), txt);
+  assert.ok(txt.includes('↑↓/j/k move') && txt.includes('space check') && txt.includes('Enter') && txt.includes('send') && txt.includes('Esc cancel'), txt);
   session.close();
 });
 
@@ -128,7 +128,7 @@ test('choiceList centang: Enter kosong tidak mengirim; lepas centang jalan', asy
   send(ENTER); // kosong -> petunjuk, bukan kirim
   await tick();
   assert.strictEqual(settled, false, 'Enter kosong tidak boleh mengirim');
-  assert.ok(output.text().includes('Centang minimal satu pilihan dulu'), output.text());
+  assert.ok(output.text().includes('Check at least one option first'), output.text());
   send(SPACE, DOWN, SPACE, UP, SPACE, ENTER); // centang Search+Skills, lepas Search, kirim
   assert.deepStrictEqual(await p, { selected: ['Skills'], other: null });
   session.close();
@@ -141,7 +141,7 @@ test('choiceList Lainnya tunggal: select, ketik bebas, hasil teks user', async (
   const p = session.choiceList(spec);
   send(DOWN, DOWN, ENTER, 'ungu muda', ENTER);
   assert.deepStrictEqual(await p, { selected: [], other: 'ungu muda' });
-  assert.ok(output.text().includes('Lainnya:'), output.text());
+  assert.ok(output.text().includes('Other:'), output.text());
   session.close();
 });
 
@@ -160,7 +160,7 @@ test('choiceList Lainnya: Enter kosong denied, Esc kembali ke daftar', async () 
   const p = session.choiceList(spec);
   send(DOWN, DOWN, ENTER, ENTER); // masuk Lainnya, Enter kosong
   await tick();
-  assert.ok(output.text().includes('tidak boleh kosong'), output.text());
+  assert.ok(output.text().includes('must not be empty'), output.text());
   send(ESC, UP, UP, ENTER); // kembali, select Merah
   assert.deepStrictEqual(await p, { selected: ['Merah'], other: null });
   session.close();
@@ -192,33 +192,33 @@ test('choiceList Esc dan Ctrl+C: cancel jujur, bukan jawaban karangan', async ()
 // ---------- execTool + format hasil ----------
 test('execTool ask_user non-TTY: hasil jujur tanpa menggantung', async () => {
   const out = await execTool('ask_user', { question: 'Q?', options: ['A', 'B'] }, { cwd: process.cwd() });
-  assert.ok(out.includes('tidak ada terminal interactive'), out);
-  assert.ok(out.includes('Putuskan sendiri'), out);
+  assert.ok(out.includes('no interactive terminal'), out);
+  assert.ok(out.includes('Decide yourself'), out);
   const out2 = await execTool('ask_user', { question: 'Q?', options: ['A', 'B'] }, { cwd: process.cwd(), askUser: async () => null });
-  assert.ok(out2.includes('tidak ada terminal interactive'), out2);
+  assert.ok(out2.includes('no interactive terminal'), out2);
 });
 
 test('execTool ask_user: jawaban tunggal/centang/bebas/cancel terformat untuk model', async () => {
   const cwd = process.cwd();
   const single = await execTool('ask_user', { question: 'Pendekatan?', options: ['Cepat', 'Rapi'] },
     { cwd, askUser: async () => ({ selected: ['Cepat'], other: null }) });
-  assert.strictEqual(single, 'Jawaban user untuk "Pendekatan?": Cepat');
+  assert.strictEqual(single, 'User answer to "Pendekatan?": Cepat');
   const multi = await execTool('ask_user', { question: 'Features?', options: ['Search', 'Skills'], multi: true },
     { cwd, askUser: async () => ({ selected: ['Search'], other: 'panel' }) });
-  assert.strictEqual(multi, 'Jawaban user untuk "Features?" (centang, boleh lebih dari satu): Search, lainnya: panel');
+  assert.strictEqual(multi, 'User answer to "Features?" (checked, multiple allowed): Search, other: panel');
   const bebas = await execTool('ask_user', { question: 'Warna?', options: ['Merah', 'Biru'] },
     { cwd, askUser: async () => ({ selected: [], other: 'ungu' }) });
-  assert.strictEqual(bebas, 'Jawaban bebas user untuk "Warna?": ungu');
+  assert.strictEqual(bebas, 'User free answer to "Warna?": ungu');
   const cancel = await execTool('ask_user', { question: 'Q?', options: ['A', 'B'] },
     { cwd, askUser: async () => ({ cancelled: true }) });
-  assert.ok(cancel.includes('user membatalkan pertanyaan'), cancel);
-  assert.ok(cancel.includes('tanpa mengarang jawaban'), cancel);
+  assert.ok(cancel.includes('user cancelled question'), cancel);
+  assert.ok(cancel.includes('without inventing a user answer'), cancel);
 });
 
 test('execTool ask_user: argumen tidak valid = error berisi aturan', async () => {
   await assert.rejects(
     execTool('ask_user', { question: 'Q?', options: ['satu'] }, { cwd: process.cwd(), askUser: async () => ({}) }),
-    /2-8.*Aturan ask_user/s,
+    /2-8.*ask_user rules/s,
   );
 });
 
@@ -246,12 +246,12 @@ test('system prompt + tree: instruksi ask_user ada, ringkasan jawaban terbaca', 
   assert.ok(sp.includes('ask_user'), sp);
   assert.ok(sp.includes('keputusan yang memang milik user'), sp);
   assert.strictEqual(briefArgs('ask_user', { question: 'Features mana saja?' }), 'Features mana saja?');
-  assert.strictEqual(toolChild('ask_user', {}, 'Jawaban user untuk "Q?": Cepat', false), 'Cepat');
+  assert.strictEqual(toolChild('ask_user', {}, 'User answer to "Q?": Cepat', false), 'Cepat');
   assert.strictEqual(
-    toolChild('ask_user', {}, 'Jawaban user untuk "Q?" (centang, boleh lebih dari satu): Search, Skills', false),
+    toolChild('ask_user', {}, 'User answer to "Q?" (checked, multiple allowed): Search, Skills', false),
     'Search, Skills',
   );
-  assert.strictEqual(toolChild('ask_user', {}, '[ask_user: user membatalkan pertanyaan "Q?" — x]', false), 'dibatalkan user');
+  assert.strictEqual(toolChild('ask_user', {}, '[ask_user: user cancelled question "Q?" — x]', false), 'cancelled by user');
 });
 
 // ---------- dashboard ----------
@@ -265,13 +265,13 @@ test('dashboard waitChoice: centang via tombol, tampil di panel eksekusi, Esc ca
   const lines = ui.strip(tui.execLines(60).join('\n'));
   assert.ok(lines.includes('Features mana saja?'), lines);
   assert.ok(lines.includes('[✓] 1. Search'), lines);
-  assert.ok(lines.includes('spasi centang'), lines);
+  assert.ok(lines.includes('space check'), lines);
   tui.handleData(Buffer.from('\x1b[B'));       // turun ke Skills
   tui.handleData(Buffer.from(' '));            // centang Skills
   tui.handleData(Buffer.from('\r'));           // kirim
   assert.deepStrictEqual(await p, { selected: ['Search', 'Skills'], other: null });
   assert.strictEqual(tui.choice, null);
-  tui.toolResult('ask_user', 'Jawaban user untuk "Features mana saja?" (centang, boleh lebih dari satu): Search, Skills', false, { question: spec.question });
+  tui.toolResult('ask_user', 'User answer to "Features mana saja?" (checked, multiple allowed): Search, Skills', false, { question: spec.question });
   // Esc membatalkan pertanyaan berikutnya tanpa membunuh session.
   const spec2 = askLib.validateAskUser({ question: 'Lanjut?', options: ['Ya', 'Tidak'] });
   tui.toolStart('ask_user', { question: 'Lanjut?', options: ['Ya', 'Tidak'] });
@@ -361,10 +361,19 @@ print(clean)
   const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
   assert.ok(flat.includes('? keya asking'), out);                       // kotak tanya nested
   assert.ok(flat.includes('[✓] 1. Search internet'), out);                // centangan tampil
-  assert.ok(flat.includes('spasi centang'), out);                         // petunjuk tombol
+  assert.ok(flat.includes('space check'), out);                         // petunjuk tombol
   assert.ok(flat.includes('→ Search internet, Syntax highlighting'), out); // ringkasan tree: jawaban utuh, pertanyaan dipotong elipsis selebar kotak (v0.23.0)
   assert.ok(flat.includes('? Usage pendekatan yang mana? → Rapi'), out);   // radio ringkasan
   assert.ok(flat.includes('MODEL_DAPAT:'), out);
-  assert.ok(flat.includes('Jawaban user untuk "Features mana saja yang ditambahkan?" (centang, boleh lebih dari satu): Search internet, Syntax highlighting'), out);
-  assert.ok(flat.includes('Jawaban user untuk "Usage pendekatan yang mana?": Rapi'), out);
+  assert.ok(flat.includes('User answer to "Features mana saja yang ditambahkan?" (checked, multiple allowed): Search internet, Syntax highlighting'), out);
+  assert.ok(flat.includes('User answer to "Usage pendekatan yang mana?": Rapi'), out);
+});
+
+test('askAnswerText: format baru Inggris + format lama Indonesia sama-sama terbaca', () => {
+  assert.strictEqual(askLib.askAnswerText('User answer to "Q?" (checked, multiple allowed): A, B'), 'A, B');
+  assert.strictEqual(askLib.askAnswerText('Jawaban user untuk "Q?" (centang, boleh lebih dari satu): A, B'), 'A, B');
+  assert.strictEqual(askLib.askAnswerText('User free answer to "Q?": bebas'), 'bebas');
+  assert.strictEqual(askLib.askAnswerText('Jawaban bebas user untuk "Q?": bebas'), 'bebas');
+  assert.strictEqual(askLib.askAnswerText('[ask_user: user cancelled question "Q?" — no answer.]'), 'cancelled by user');
+  assert.strictEqual(askLib.askAnswerText('[ask_user: user membatalkan pertanyaan "Q?" — tanpa jawaban.]'), 'cancelled by user');
 });

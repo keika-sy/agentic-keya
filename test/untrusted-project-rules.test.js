@@ -48,14 +48,14 @@ test('15: command/rule/skill project belum-terpercaya tidak mematikan global; se
   assert.strictEqual(findCommand(c, 'sapa').source, 'global', 'global tetap yang jalan');
   assert.strictEqual(c.untrusted.length, 1);
   assert.strictEqual(c.untrusted[0].source, 'project');
-  assert.match(formatCommands(c), /tidak menimpa versi global/);
+  assert.match(formatCommands(c), /does not override active global version/);
 
   let r = discoverRules({ cwd: proj, home });
   assert.strictEqual(r.rules.find(x => x.name === 'aturan').source, 'global');
   assert.strictEqual(r.untrusted.length, 1);
   assert.match(alwaysRulesText(r), /Aturan global active/);
   assert.ok(!alwaysRulesText(r).includes('Aturan project'));
-  assert.match(formatRules(r), /tidak menimpa versi global/);
+  assert.match(formatRules(r), /does not override active global version/);
 
   let sk = skills.discoverSkills({ cwd: proj, globalDir: path.join(home, '.keya', 'skills'), home });
   assert.strictEqual(sk.skills.find(x => x.name === 'demo').source, 'global');
@@ -90,7 +90,7 @@ test('16: gitClone membunuh unduhan melewati batas ukuran + membersihkan tujuan'
   const t0 = Date.now();
   await assert.rejects(
     skills.gitClone('https://contoh.invalid/r.git', dest, { gitBin: shim, maxBytes: 100000, timeoutMs: 20000, pollMs: 50 }),
-    /melebihi batas ukuran unduhan/);
+    /over download size limit/);
   assert.ok(Date.now() - t0 < 10000, 'dibunuh saat unduhan, bukan waiting timeout');
   assert.strictEqual(fs.existsSync(dest), false, 'tujuan dibersihkan');
 });
@@ -104,7 +104,7 @@ test('16: gitClone timeout membunuh proses menggantung + bersih', async () => {
   const t0 = Date.now();
   await assert.rejects(
     skills.gitClone('https://contoh.invalid/r.git', dest, { gitBin: shim, timeoutMs: 300, pollMs: 50 }),
-    /melebihi batas waktu/);
+    /over timeout/);
   assert.ok(Date.now() - t0 < 5000);
   assert.strictEqual(fs.existsSync(dest), false);
 });
@@ -113,24 +113,24 @@ test('16: gitClone timeout membunuh proses menggantung + bersih', async () => {
 test('17: summarize bash background jujur; job melewati batas waktu dihentikan status timeout', async () => {
   const { summarize, execTool } = require('../lib/tools');
   const { JobManager, formatJobs } = require('../lib/jobs');
-  assert.match(summarize('bash', { command: 'sleep 9', background: true }), /bash \(background, batas waktu 60 menit/);
-  assert.match(summarize('bash', { command: 'sleep 9', background: true, timeout: 120 }), /batas waktu 2 menit/);
-  assert.match(summarize('bash', { command: 'sleep 9', background: true, timeout: 99999 }), /batas waktu 60 menit/, 'timeout raksasa dipotong batas job');
-  assert.match(summarize('bash', { command: 'ls' }), /bash \(batas waktu 60 detik\)/);
+  assert.match(summarize('bash', { command: 'sleep 9', background: true }), /bash \(background, time cap 60 min/);
+  assert.match(summarize('bash', { command: 'sleep 9', background: true, timeout: 120 }), /time cap 2 min/);
+  assert.match(summarize('bash', { command: 'sleep 9', background: true, timeout: 99999 }), /time cap 60 min/, 'timeout raksasa dipotong batas job');
+  assert.match(summarize('bash', { command: 'ls' }), /bash \(time cap 60s\)/);
 
   const proj = tmp('keya-17-');
   const jm = new JobManager({ termGraceMs: 200, killWaitMs: 2000 });
   const job = jm.start('sleep 30', proj, { timeoutMs: 300 });
-  assert.match(formatJobs(jm), /maks 0 detik|maks 1 detik/);
+  assert.match(formatJobs(jm), /max 0 s|max 1 s/);
   for (let i = 0; i < 50 && job.status !== 'timeout'; i++) await sleep(100);
   assert.strictEqual(job.status, 'timeout');
-  assert.match(job.output, /batas waktu job/);
+  assert.match(job.output, /job time limit/);
   assert.strictEqual(job.child, null, 'proses benar-benar mati');
 
   // Lewat execTool: timeout argumen diteruskan ke job.
   const jm2 = new JobManager({ termGraceMs: 200, killWaitMs: 2000 });
   const out = await execTool('bash', { command: 'sleep 30', background: true, timeout: 1 }, { cwd: proj, jobs: jm2 });
-  assert.match(out, /batas waktu 1 detik/);
+  assert.match(out, /time cap 1 s/);
   const j2 = jm2.list()[0];
   for (let i = 0; i < 50 && j2.status !== 'timeout'; i++) await sleep(100);
   assert.strictEqual(j2.status, 'timeout');
@@ -195,7 +195,7 @@ test('18: runTurn menyuntik rule hanya sesudah tool sukses, tidak menetap dari t
     assert.strictEqual(toolMsgs.length, 2);
     assert.ok(!toolMsgs[0].includes('JS-RULE-18'), 'tool failed: rule tidak disuntik ke riwayat');
     assert.ok(toolMsgs[1].includes('JS-RULE-18'), 'tool sukses path ternormalisasi: rule disuntik');
-    assert.ok(toolMsgs[1].includes('berlaku untuk app.js'), 'label path ternormalisasi');
+    assert.ok(toolMsgs[1].includes('applies to app.js'), 'label path ternormalisasi');
     assert.deepStrictEqual([...injected], ['js']);
   } finally { srv.close(); }
 });
@@ -233,7 +233,7 @@ test('20: @file/gambar dibatasi jumlah + total ukuran per prompt, kelebihan deni
   for (let i = 0; i < 12; i++) { writeFile(proj, `f${i}.txt`, 'isi ' + i); names.push('@f' + i + '.txt'); }
   let r = expandAtFiles(names.join(' '), proj);
   assert.strictEqual((r.text.match(/--- @f/g) || []).length, MAX_ATTACHMENTS);
-  assert.match(r.notes.join('\n'), /melebihi batas 10 lampiran/);
+  assert.match(r.notes.join('\n'), /over limit 10 attachments/);
 
   // 5 file 32KB: total teks dipotong di 128KB.
   const big = 'x'.repeat(40000);
@@ -249,7 +249,7 @@ test('20: @file/gambar dibatasi jumlah + total ukuran per prompt, kelebihan deni
   for (let i = 0; i < 3; i++) fs.writeFileSync(path.join(proj, `g${i}.png`), png);
   r = expandAtFiles('@g0.png @g1.png @g2.png', proj);
   assert.strictEqual(r.images.length, 2);
-  assert.match(r.notes.join('\n'), /total gambar per prompt melebihi batas 10 MB/);
+  assert.match(r.notes.join('\n'), /total images per prompt over 10 MB limit/);
 });
 
 // ---------- 21: race config antarproses ----------
@@ -300,7 +300,7 @@ test('22: manifest id/backup ../ denied, symlink backup quit denied, checkpoint 
   writeFile(proj, 'a.txt', 'isi sekarang');
   let plan = cp.planRollback(proj, manifest.id);
   assert.strictEqual(plan.entries[0].action, 'failed');
-  assert.match(plan.entries[0].reason, /nama backup tidak valid/);
+  assert.match(plan.entries[0].reason, /invalid backup name/);
   let r = cp.rollbackCheckpoint(proj, manifest.id);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'isi sekarang');
 
@@ -344,12 +344,12 @@ test('23: popUndo/revertPath menolak entry path/backup di luar project', () => {
   }));
   let r = undo.popUndo(proj);
   assert.strictEqual(r.conflict, true);
-  assert.match(r.reason, /di luar project/);
+  assert.match(r.reason, /outside project/);
   assert.strictEqual(fs.readFileSync(luar, 'utf8'), 'jangan disentuh', 'file luar tidak didelete');
 
   r = undo.revertPath(proj, '../luar-23.txt');
   assert.strictEqual(r.conflict, true);
-  assert.match(r.reason, /di luar project/);
+  assert.match(r.reason, /outside project/);
 
   // Entry path sah tapi backup traversal.
   writeFile(proj, 'a.txt', 'baru');
@@ -359,11 +359,11 @@ test('23: popUndo/revertPath menolak entry path/backup di luar project', () => {
   }));
   r = undo.popUndo(proj);
   assert.strictEqual(r.conflict, true);
-  assert.match(r.reason, /backup .* tidak valid/);
+  assert.match(r.reason, /invalid undo backup entry/);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'baru');
 
   // pushUndo path quit denied; src/../a.txt ternormalisasi.
-  assert.throws(() => undo.pushUndo(proj, '../x.txt', 'lama', 'baru'), /di luar project/);
+  assert.throws(() => undo.pushUndo(proj, '../x.txt', 'lama', 'baru'), /outside project/);
   fs.writeFileSync(undo.stackPath(proj), JSON.stringify({ cwd: proj, entries: [] }));
   undo.pushUndo(proj, 'src/../a.txt', 'lama', 'baru');
   assert.strictEqual(undo.readStack(proj).entries[0].path, 'a.txt');
@@ -390,6 +390,6 @@ test('24: GC hanya mengdelete backup yatim tua; stack tertulis atomik tanpa sisa
   assert.deepStrictEqual(leftovers, [], 'tidak ada tmp stack tertinggal');
   // Stack tetap valid + undo jalan sesudah GC.
   const r = undo.popUndo(proj);
-  assert.strictEqual(r.action, 'dipulihkan');
+  assert.strictEqual(r.action, 'restored');
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'lama');
 });

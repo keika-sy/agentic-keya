@@ -93,11 +93,11 @@ test('web: web_search sukses endpoint pertama, count dibatasi 10', async () => {
 });
 
 test('web: web_search query kosong denied; blokir semua endpoint = error jujur', async () => {
-  await assert.rejects(() => web.webSearch('   ', { fetchImpl: async () => mockResponse('') }), /query pencarian kosong/);
+  await assert.rejects(() => web.webSearch('   ', { fetchImpl: async () => mockResponse('') }), /search query empty/);
   const blocked = async () => mockResponse('captcha', { status: 403 });
   await assert.rejects(
     () => web.webSearch('apa saja', { fetchImpl: blocked }),
-    /pencarian web failed.*Bing: HTTP 403.*DuckDuckGo lite: HTTP 403/s);
+    /web search failed.*Bing: HTTP 403.*DuckDuckGo lite: HTTP 403/s);
   const hang = () => new Promise(() => {}); // tidak pernah membalas
   await assert.rejects(
     () => web.webSearch('slow', { fetchImpl: hang, timeoutMs: 50, endpoints: [web.SEARCH_ENDPOINTS[0]] }),
@@ -152,18 +152,18 @@ test('web: web_fetch potong 12k + penanda, redirect diikuti, skema file denied',
     assert.match(page.url, /\/baru$/, 'redirect diikuti sampai URL akhir');
     assert.strictEqual(page.text.length, web.FETCH_MAX_CHARS);
     assert.strictEqual(page.truncated, true);
-    assert.match(page.formatted, /terpotong/);
+    assert.match(page.formatted, /cut/);
   } finally { server.close(); }
-  await assert.rejects(() => web.webFetch('file:///etc/passwd'), /hanya http\/https/);
-  await assert.rejects(() => web.webFetch('bukan url'), /URL tidak valid/);
+  await assert.rejects(() => web.webFetch('file:///etc/passwd'), /only http\/https/);
+  await assert.rejects(() => web.webFetch('bukan url'), /invalid URL/);
 });
 
 test('web: execTool web_search/web_fetch + validasi argumen', async () => {
   const cwd = tmp('keya-web-');
   const out = await execTool('web_search', { query: 'caveman' }, { cwd, fetchImpl: async () => mockResponse(BING_FIXTURE) });
-  assert.match(out, /2 hasil via Bing/);
-  await assert.rejects(() => execTool('web_search', {}, { cwd }), /"query" wajib/);
-  await assert.rejects(() => execTool('web_fetch', { url: 'ftp://x' }, { cwd }), /hanya http\/https/);
+  assert.match(out, /2 results via Bing/);
+  await assert.rejects(() => execTool('web_search', {}, { cwd }), /"query" must be a string/);
+  await assert.rejects(() => execTool('web_fetch', { url: 'ftp://x' }, { cwd }), /only http\/https/);
 });
 
 // ---------- izin + toggle ----------
@@ -172,18 +172,18 @@ test('web: izin ask prompt tampil query/URL, plan minta izin, yolo langsung, non
   const asked = [];
   const gateAsk = { mode: 'ask', interactive: true, auto: false, ask: async (s) => { asked.push(s); return 'y'; } };
   assert.strictEqual(await checkPermission(gateAsk, 'web_search', { query: 'caveman skill' }, cwd), true);
-  assert.match(asked[0], /web_search: cari di internet "caveman skill"/);
+  assert.match(asked[0], /web_search: search web "caveman skill"/);
   assert.strictEqual(await checkPermission(gateAsk, 'web_fetch', { url: 'https://example.com/x' }, cwd), true);
-  assert.match(asked[1], /web_fetch: ambil page https:\/\/example\.com\/x/);
+  assert.match(asked[1], /web_fetch: fetch page https:\/\/example\.com\/x/);
   const gateNo = { mode: 'ask', interactive: true, auto: false, ask: async () => 'n' };
-  assert.strictEqual(await checkPermission(gateNo, 'web_search', { query: 'x' }, cwd), 'Denied oleh user.');
+  assert.strictEqual(await checkPermission(gateNo, 'web_search', { query: 'x' }, cwd), 'Denied by user.');
   // plan: web mengakses internet, jadi minta izin seperti ask;
   // non-interactive denied jujur.
   assert.strictEqual(await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'y' }, 'web_search', { query: 'x' }, cwd), true);
-  assert.strictEqual(await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'n' }, 'web_fetch', { url: 'https://e.com' }, cwd), 'Denied oleh user.');
-  assert.match(await checkPermission({ mode: 'plan', interactive: false, ask: async () => 'y' }, 'web_search', { query: 'x' }, cwd), /butuh izin/);
+  assert.strictEqual(await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'n' }, 'web_fetch', { url: 'https://e.com' }, cwd), 'Denied by user.');
+  assert.match(await checkPermission({ mode: 'plan', interactive: false, ask: async () => 'y' }, 'web_search', { query: 'x' }, cwd), /needs permission/);
   assert.strictEqual(await checkPermission({ mode: 'yolo', interactive: false }, 'web_search', { query: 'x' }, cwd), true);
-  assert.match(await checkPermission({ mode: 'ask', interactive: false }, 'web_search', { query: 'x' }, cwd), /butuh izin/);
+  assert.match(await checkPermission({ mode: 'ask', interactive: false }, 'web_search', { query: 'x' }, cwd), /needs permission/);
   // summarize langsung juga benar
   assert.match(summarize('web_search', { query: 'halo' }, cwd), /"halo"/);
 });
@@ -206,8 +206,8 @@ test('web: KEYA_WEB_SEARCH=0 / config webSearch false -> tool hilang + prompt ta
 });
 
 test('web: anak tree + briefArgs web_search/web_fetch', () => {
-  assert.strictEqual(toolChild('web_search', { query: 'x' }, '[web_search: "x" — 5 hasil via Bing]\n1. A', false), '5 hasil');
-  assert.match(toolChild('web_fetch', { url: 'https://example.com/a' }, '[web_fetch: https://example.com/a — Judul Halaman · 1\.234 karakter]\nisi', false), /Judul Halaman · 1\.234 karakter/);
+  assert.strictEqual(toolChild('web_search', { query: 'x' }, '[web_search: "x" — 5 hasil via Bing]\n1. A', false), '5 results');
+  assert.match(toolChild('web_fetch', { url: 'https://example.com/a' }, '[web_fetch: https://example.com/a — Judul Halaman · 1\.234 karakter]\nisi', false), /Judul Halaman · 1\.234 chars/);
   assert.strictEqual(briefArgs('web_search', { query: 'caveman skill' }), '"caveman skill"');
   assert.strictEqual(briefArgs('web_fetch', { url: 'https://example.com/a' }), 'https://example.com/a');
 });
@@ -295,7 +295,7 @@ test('web: runTurn mock — tree web_search tampil, jawaban mengutip URL sumber'
   } finally { server.close(); }
   const screen = stripAnsi(chunks.join(''));
   assert.match(screen, /searching web caveman skill github/);
-  assert.match(screen, /2 hasil/);
+  assert.match(screen, /2 results/);
   assert.match(screen, /https:\/\/github\.com\/JuliusBrussee\/caveman/);
   // hasil tool masuk riwayat dengan URL asli
   const toolMsg = messages.find(m => m.role === 'tool');

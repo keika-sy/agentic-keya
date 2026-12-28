@@ -279,7 +279,7 @@ test('slash: /theme alias tersimpan, /banner besar, /tampilan header ringkas', a
     `;
     const out = JSON.parse(execFileSync(process.execPath, ['-e', script],
       { env: { ...process.env, HOME: home }, encoding: 'utf8' }));
-    assert.ok(out.list.includes('mint') && out.list.includes('merah muda'), out.list);
+    assert.ok(out.list.includes('mint') && out.list.includes('merah-muda'), out.list);
     assert.ok(out.pink.includes('merah-muda'), out.pink);
     assert.strictEqual(out.pinkCompact, true, 'ganti tema diikuti header ringkas');
     assert.strictEqual(out.savedTheme, 'merah-muda', 'tema tersimpan kanonis di config');
@@ -289,7 +289,7 @@ test('slash: /theme alias tersimpan, /banner besar, /tampilan header ringkas', a
     assert.ok(out.banner.includes('○ unknown'), out.banner);
     assert.strictEqual(out.headerFlag, true);
     assert.strictEqual(out.header.trim(), 'model-x · prov · ○ unknown · mode ask');
-    assert.ok(out.bad.includes('Tema tidak dikenal'), out.bad);
+    assert.ok(out.bad.includes('Unknown theme'), out.bad);
   } finally {
     if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
     providerStatus.reset();

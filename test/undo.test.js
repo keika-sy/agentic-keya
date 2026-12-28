@@ -22,7 +22,7 @@ test('undo: siklus push->pop memulihkan isi persis', () => {
   pushUndo(cwd, 'a.txt', 'lama', 'baru');
   const r = popUndo(cwd);
   assert.strictEqual(r.path, 'a.txt');
-  assert.strictEqual(r.action, 'dipulihkan');
+  assert.strictEqual(r.action, 'restored');
   assert.strictEqual(fs.readFileSync(f, 'utf8'), 'lama');
   assert.strictEqual(popUndo(cwd), null); // stack kosong
 });
@@ -58,7 +58,7 @@ test('undo: file baru -> undo mengdelete file', () => {
   fs.writeFileSync(f, 'konten baru');
   pushUndo(cwd, 'baru.txt', null, 'konten baru');
   const r = popUndo(cwd);
-  assert.strictEqual(r.action, 'didelete (file baru dibatalkan)');
+  assert.strictEqual(r.action, 'deleted (new file cancelled)');
   assert.strictEqual(fs.existsSync(f), false);
 });
 
@@ -69,6 +69,6 @@ test('undo: entry lama tanpa hash tetap bisa di-undo (mode kompat)', () => {
   pushUndo(cwd, 'd.txt', 'versi lama'); // tanpa newContent -> tanpa hash
   fs.writeFileSync(f, 'diubah manual pun tetap dipulihkan');
   const r = popUndo(cwd);
-  assert.strictEqual(r.action, 'dipulihkan');
+  assert.strictEqual(r.action, 'restored');
   assert.strictEqual(fs.readFileSync(f, 'utf8'), 'versi lama');
 });

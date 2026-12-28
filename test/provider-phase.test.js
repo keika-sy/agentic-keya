@@ -289,7 +289,7 @@ test('renderer v0.42: retry satu lines status diperbarui, tidak bertumpuk', () =
     r.retryNote({ attempt: i, maxRetries: 3, delayMs: 500, status: 429 });
   }
   const text = strip(chunks.join(''));
-  assert.ok(!text.includes('gangguan sementara'), text);
+  assert.ok(!text.includes('provider hiccup'), text);
   assert.match(bar.phase, /retry 3\/3/);
   r._stopPhase();
   // Pipa: tetap tercatat ringkas per percobaan.
@@ -298,7 +298,7 @@ test('renderer v0.42: retry satu lines status diperbarui, tidak bertumpuk', () =
     { isTTY: false, columns: 80, write: (t) => pipeChunks.push(String(t)) },
     null, { box: false, env: { NO_COLOR: '' } });
   pipe.retryNote({ attempt: 1, maxRetries: 3, delayMs: 500, status: 429 });
-  assert.match(strip(pipeChunks.join('')), /\[provider gangguan sementara \(HTTP 429\) — retry 1\/3/);
+  assert.match(strip(pipeChunks.join('')), /\[provider hiccup \(HTTP 429\) — retry 1\/3/);
 });
 
 test('tree live: 17 bash tampil individual satu-satu, detail utuh di expand steps', () => {
@@ -315,7 +315,7 @@ test('tree live: 17 bash tampil individual satu-satu, detail utuh di expand step
   r.setStatus('thinking');
   for (let i = 1; i <= 17; i++) {
     r.toolStart('bash', { command: `cek-${i} --semua` }, {});
-    r.toolResult('bash', '(tidak ada output)', false, { command: `cek-${i} --semua` }, {});
+    r.toolResult('bash', '(no output)', false, { command: `cek-${i} --semua` }, {});
   }
   r.flushTree(true);
   // Layar akhir: 17 cabang individual terlihat berurutan (pengelompokan
@@ -325,7 +325,7 @@ test('tree live: 17 bash tampil individual satu-satu, detail utuh di expand step
   for (let i = 1; i <= 17; i++) {
     assert.strictEqual((text.match(new RegExp('cek-' + i + '(?![0-9])', 'g')) || []).length, 1, text);
   }
-  assert.ok(!/17 perintah bash/.test(text), text);
+  assert.ok(!/17 bash commands/.test(text), text);
   assert.ok(Array.isArray(store.lastTree) && store.lastTree.length >= 17,
     JSON.stringify(store.lastTree));
   const detail = store.lastTree.join('\n');
@@ -340,7 +340,7 @@ test('error provider v0.42: kuota 429 ringkas manusiawi tanpa JSON/request_id', 
     message: 'Your credit balance is too low', request_id: 'req_rahasia123',
   } });
   const text = copy.providerErrorText(429, raw);
-  assert.match(text, /Kuota\/kredit provider habis \(HTTP 429\)/);
+  assert.match(text, /Provider quota\/credit exhausted \(HTTP 429\)/);
   assert.match(text, /\/models/);
   assert.ok(!/[{}]|request_id|insufficient_credits|req_rahasia/.test(text), text);
   const generic = copy.providerErrorText(500,

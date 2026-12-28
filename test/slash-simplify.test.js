@@ -105,7 +105,7 @@ test('slash lama tidak dikenal lagi', async () => {
     '/full', '/notify off', '/skill', '/job 1', '/checkpoints',
     '/compact-advisor off', '/lanjut', '/save']) {
     const r = await processSlash(old, ctx);
-    assert.match(r.output, /Slash tidak dikenal/, old);
+    assert.match(r.output, /Unknown slash/, old);
   }
 });
 
@@ -133,9 +133,9 @@ test('/jobs <id> dan /jobs stop <id> (pengganti /job)', async () => {
   let r = await processSlash('/jobs 7', ctx);
   assert.match(r.output, /#7|sleep 1/);
   r = await processSlash('/jobs stop 7', ctx);
-  assert.match(r.output, /dihentikan/);
+  assert.match(r.output, /stopped/);
   r = await processSlash('/jobs 99', ctx);
-  assert.match(r.output, /tidak ditemukan/);
+  assert.match(r.output, /not found/);
 });
 
 test('/checkpoint daftar mengganti /checkpoints', async () => {
@@ -143,7 +143,7 @@ test('/checkpoint daftar mengganti /checkpoints', async () => {
   const ctx = makeCtx();
   const r = await processSlash('/checkpoint daftar', ctx);
   assert.match(r.output, /checkpoint/i);
-  assert.doesNotMatch(r.output, /Slash tidak dikenal/);
+  assert.doesNotMatch(r.output, /Unknown slash/);
   const delRes = await processSlash('/checkpoint delete', ctx);
   assert.doesNotMatch(delRes.output, /\/checkpoints/);
 });
@@ -180,7 +180,7 @@ test('/queue lanjut mengganti /lanjut', async () => {
   });
   r = await processSlash('/queue lanjut', done);
   assert.ok(!r.resumeTurn);
-  assert.match(r.output, /tidak ada giliran terputus/);
+  assert.match(r.output, /no interrupted turn/);
   const list = await processSlash('/queue', pending);
   assert.doesNotMatch(list.output, /\/lanjut/);
 });
@@ -236,7 +236,7 @@ test('gelombang 2: /summary /learn /steps /advisor /branch dicabut, total 46', a
   const ctx = makeCtx({ messages: [{ role: 'system', content: 'x' }, { role: 'user', content: 'hai' }, { role: 'assistant', content: 'halo' }] });
   for (const old of ['/summary', '/summary on', '/learn pelajaran', '/steps', '/steps 10', '/advisor kenapa', '/branch coba']) {
     const r = await processSlash(old, ctx);
-    assert.match(r.output, /Slash tidak dikenal/, old);
+    assert.match(r.output, /Unknown slash/, old);
     assert.ok(!r.runAdvisor, old + ' tidak running advisor');
   }
 });
@@ -263,7 +263,7 @@ test('steps tak terbatas: tanpa maxSteps loop melewati batas lama 50', async () 
         askContinue: async () => { asks++; return false; } });
     assert.strictEqual(n, 56, '55 steps tool + 1 jawaban teks, tanpa stopped di 50');
     assert.strictEqual(asks, 0, 'tidak pernah ditanya lanjut');
-    assert.doesNotMatch(r.notes.join('\n'), /Limits \d+ steps tercapai/);
+    assert.doesNotMatch(r.notes.join('\n'), /Step limit \d+ reached/);
   } finally { server.close(); }
 });
 
@@ -285,7 +285,7 @@ test('steps terisi sendiri: maxSteps config tetap stopped + tawaran lanjut', asy
         askContinue: async () => { asks++; return asks === 1; } });
     assert.strictEqual(asks, 2, 'ditanya lanjut tiap mentok');
     assert.strictEqual(n, 7, '3 + jatah 3 + 1 penutup');
-    assert.match(r.notes.join('\n'), /Limits 3 steps tercapai/);
+    assert.match(r.notes.join('\n'), /Step limit 3 reached/);
   } finally { server.close(); }
 });
 

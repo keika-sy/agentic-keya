@@ -46,7 +46,7 @@ test('14: parser jawaban izin menerima yes/ok, menolak typo/Enter/a sekali-jalan
   assert.strictEqual(copy.parsePermissionAnswer('', { allowAuto: true }), null);
   assert.strictEqual(copy.parsePermissionAnswer('yess', { allowAuto: true }), null);
   assert.strictEqual(copy.permissionRetryText({ allowAuto: false, attemptsLeft: 2 }),
-    'Jawaban tidak dikenal — ketik y (ya) atau n (tidak), lalu Enter. Esc/Ctrl+C = tolak. Sisa percobaan: 2.');
+    'Unknown answer — type y (yes) or n (no), then Enter. Esc/Ctrl+C = deny. Tries left: 2.');
   assert.strictEqual(copy.PERMISSION_MAX_ATTEMPTS, 3);
 });
 
@@ -72,7 +72,7 @@ test('3: placeholder provider tidak tampil sebagai provider active', () => {
     version: '0.31.1', provider: 'default', model: 'nama-model', mode: 'ask',
     cwd: '/tmp/x', width: 72, providerConfigured: false,
   }));
-  assert.ok(banner.includes('belum ada provider'), banner);
+  assert.ok(banner.includes('no provider'), banner);
   assert.ok(banner.includes('keya provider add'), banner);
   assert.ok(!banner.includes('nama-model'), banner);
   assert.ok(!banner.includes('api.example.com'), banner);
@@ -86,38 +86,38 @@ test('18: provider pertama lewat pipa langsung active, placeholder dibuang', () 
   const bin = path.join(__dirname, '..', 'bin', 'keya.js');
   const env = { ...process.env, HOME: home };
   let out = execFileSync(process.execPath, [bin, 'provider', 'list'], { env, encoding: 'utf8' });
-  assert.ok(out.includes('Belum ada provider'), out);
+  assert.ok(out.includes('No provider yet'), out);
   assert.ok(!out.includes('nama-model'), out);
   out = execFileSync(process.execPath, [bin, 'provider', 'add',
     '--name', 'satu', '--base-url', 'https://api.example.net/v1', '--model', 'model-satu'],
   { env, encoding: 'utf8' });
-  assert.ok(out.includes('tersimpan dan langsung active (provider pertama)'), out);
+  assert.ok(out.includes('saved and now active (first provider)'), out);
   const cfg = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.strictEqual(cfg.activeProvider, 'satu');
   assert.deepStrictEqual(Object.keys(cfg.providers), ['satu']);
   out = execFileSync(process.execPath, [bin, 'provider', 'add',
     '--name', 'dua', '--base-url', 'https://api.example.org/v1', '--model', 'model-dua'],
   { env, encoding: 'utf8' });
-  assert.ok(out.includes('tersimpan, belum active'), out);
+  assert.ok(out.includes('saved, not active yet'), out);
   assert.ok(out.includes('keya provider use dua'), out);
   // 16: delete non-TTY tanpa --force denied dengan detail.
   const r = spawnSync(process.execPath, [bin, 'provider', 'remove', 'dua'],
     { env, encoding: 'utf8' });
   assert.strictEqual(r.status, 1);
-  assert.ok((r.stdout + r.stderr).includes('tidak bisa dibatalkan'), r.stdout + r.stderr);
+  assert.ok((r.stdout + r.stderr).includes('no undo'), r.stdout + r.stderr);
   assert.ok((r.stdout + r.stderr).includes('--force'), r.stdout + r.stderr);
   fs.rmSync(home, { recursive: true, force: true });
 });
 
 test('19: error provider dipetakan + steps berikut + detail ringkas', () => {
   assert.match(copy.providerErrorText(401, 'bad key', { model: 'm' }),
-    /menolak API key \(HTTP 401\).*Periksa API key.*Detail provider: bad key/);
-  assert.match(copy.providerErrorText(403, ''), /melarang akses \(HTTP 403\)/);
-  assert.match(copy.providerErrorText(404, ''), /tidak menemukan alamat\/model.*HTTP 404.*\/models/);
-  assert.match(copy.providerErrorText(429, ''), /membatasi laju.*HTTP 429.*Tunggu/);
-  assert.match(copy.providerErrorText(503, ''), /bermasalah \(HTTP 503\).*Coba lagi/);
+    /rejected API key \(HTTP 401\).*Check key.*Provider detail: bad key/);
+  assert.match(copy.providerErrorText(403, ''), /denied access \(HTTP 403\)/);
+  assert.match(copy.providerErrorText(404, ''), /not found \(HTTP 404\).*\/models/);
+  assert.match(copy.providerErrorText(429, ''), /rate limit hit \(HTTP 429\).*Wait/);
+  assert.match(copy.providerErrorText(503, ''), /server error \(HTTP 503\).*Retry/);
   assert.match(copy.providerNetworkText('https://api.example.net/v1', 'ECONNREFUSED'),
-    /Tidak bisa contacting provider.*periksa koneksi internet dan API URL/);
+    /Cannot contact provider.*check internet \+ active provider API URL/);
 });
 
 test('15+44: dashboard diff tersembunyi + status failed tidak berlabel done', async () => {
@@ -131,15 +131,15 @@ test('15+44: dashboard diff tersembunyi + status failed tidak berlabel done', as
   const p = tui.waitPermission(`write_file: a.txt\n${diff}\n${copy.onceOnlyText()}`,
     null, { autoCategory: null });
   const lines = ui.strip(tui.execLines(90).join('\n'));
-  assert.ok(lines.includes('5 lines diff tersembunyi'), lines);
+  assert.ok(lines.includes('5 hidden diff lines'), lines);
   assert.ok(lines.includes('/expand'), lines);
-  assert.ok(lines.includes('Tolak bila kamu perlu meninjau'), lines);
+  assert.ok(lines.includes('Deny if you need to review'), lines);
   assert.ok(lines.includes('[y] once'), lines);
   assert.ok(!lines.includes('[a] auto'), lines);
-  assert.ok(lines.includes('waiting izin'), lines);
+  assert.ok(lines.includes('waiting permission'), lines);
   // Typo ditanya ulang, lalu yes diterima sebagai y.
   tui.input = 'yess'; tui.submit();
-  assert.ok(ui.strip(tui.execLines(90).join('\n')).includes('Jawaban tidak dikenal'));
+  assert.ok(ui.strip(tui.execLines(90).join('\n')).includes('Unknown answer'));
   tui.input = 'yes'; tui.submit();
   assert.strictEqual(await p, 'y');
   tui.toolResult('write_file', 'failed total', true, { path: 'a.txt' }, {});
@@ -155,19 +155,19 @@ test('20+47: HELP berkelompok muat HP; slash tak dikenal memberi saran', () => {
   for (const cat of ['Usage:', 'Examples:', 'Provider & model:', 'Skill:', 'Modes & options:', 'Config & env:']) {
     assert.ok(help.includes(cat), cat);
   }
-  assert.ok(help.includes('belum ada provider terkonfigurasi') || help.includes('Belum ada provider'), help);
+  assert.ok(help.includes('No provider configured?'), help);
   assert.strictEqual(copy.unknownSlashText('providr', ['provider', 'model']),
-    'Slash tidak dikenal: /providr — mungkin maksudmu /provider?');
+    'Unknown slash: /providr — did you mean /provider?');
   assert.strictEqual(copy.unknownSlashText('zzzzzz', ['provider']),
-    'Slash tidak dikenal: /zzzzzz — daftar perintah: /help');
+    'Unknown slash: /zzzzzz — commands: /help');
 });
 
 test('21+48: gloss mode/trust tidak bertabrakan', () => {
-  assert.strictEqual(copy.modeLabel('ask'), 'mode ask (tanya dulu sebelum aksi yang mengubah sesuatu)');
-  assert.strictEqual(copy.modeLabel('plan'), 'mode plan (project tidak diubah; web + baca file rahasia minta izin, todo denied)');
-  assert.strictEqual(copy.modeLabel('yolo'), 'mode yolo (tanpa izin, shell penuh)');
-  assert.match(copy.trustStatusText(false), /mode bawaan.*hash \(sidik isi/);
-  assert.match(copy.trustStatusText(true), /mode ketat/);
+  assert.strictEqual(copy.modeLabel('ask'), 'mode ask (ask before anything changes)');
+  assert.strictEqual(copy.modeLabel('plan'), 'mode plan (no project changes; web + secret-file reads ask first, todo denied)');
+  assert.strictEqual(copy.modeLabel('yolo'), 'mode yolo (no permission prompts, full shell)');
+  assert.match(copy.trustStatusText(false), /Trust project: default.*hash = file fingerprint/);
+  assert.match(copy.trustStatusText(true), /Trust project: strict/);
   assert.ok(!copy.trustStatusText(false).includes('Trust ON'));
 });
 
@@ -176,7 +176,7 @@ test('41-46: istilah, angka Indonesia, footer, picker, nama tool', () => {
   assert.strictEqual(copy.fmtDurationMs(1900), '1,9s');
   assert.strictEqual(copy.fmtBytes(12500), '12,2 KB');
   assert.strictEqual(copy.fmtTokens(4179), '4.179 tokens');
-  assert.strictEqual(copy.ACTIVE_MARK, '• active');
+  assert.strictEqual(copy.ACTIVE_MARK, '• on');
   assert.ok(copy.PICKER_HINT.includes('PgUp/PgDn') && copy.PICKER_HINT.includes('Ctrl+C'));
   assert.ok(copy.FILTER_PICKER_HINT.includes('Ctrl+U'));
   assert.strictEqual(copy.toolHumanName('write_file'), 'Write file');

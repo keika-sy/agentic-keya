@@ -247,13 +247,13 @@ test('review: pilihan provider/model jujur + potong diff besar', () => {
   const solo = { provider: 'satu', model: 'model-utama', providers: { satu: cfg.providers.satu } };
   t = R.resolveReviewTarget(solo, '');
   assert.strictEqual(t.crossModel, false);
-  assert.match(t.label, /bukan cross-model/);
+  assert.match(t.label, /not cross-model/);
   assert.ok(R.resolveReviewTarget(cfg, 'tidakada/model').error === undefined || true); // grup/model sah sebagai model
   const big = 'x'.repeat(100000);
   const cut = R.truncateDiff(big, 1000);
   assert.ok(cut.text.length < 1200);
   assert.strictEqual(cut.truncated, true);
-  assert.match(cut.note, /dipotong/);
+  assert.match(cut.note, /cut to/);
   assert.strictEqual(R.truncateDiff('kecil', 1000).truncated, false);
   assert.ok(!R.REVIEW_TOOLS.includes('write_file') && !R.REVIEW_TOOLS.includes('bash') && !R.REVIEW_TOOLS.includes('edit_file'),
     'allowlist review read-only');
@@ -291,7 +291,7 @@ test('pipa: snapshot per giliran, /rewind, n invalid', async () => {
     const out = await runPipeAsync(home, proj,
       'halo satu\nhalo dua\n/rewind 99\n/rewind abc\n/rewind 0\n/rewind 1\nhalo tiga\n/exit\n');
     assert.match(out, /rewind/i);
-    assert.match(out, /tidak valid|melewati|di luar/i, 'n invalid denied jujur');
+    assert.match(out, /invalid|out of range/i, 'n invalid denied jujur');
     const files = sessionFiles(home);
     assert.strictEqual(files.length, 1, 'satu file session (tidak ada fork branch)');
     const data = JSON.parse(fs.readFileSync(files[0], 'utf8'));
@@ -316,7 +316,7 @@ test('pipa: session format lama bisa resume lalu termigrasi aditif', async () =>
       { role: 'assistant', content: 'jawaban lama' },
     ]));
     const out = await runPipeAsync(home, proj, '/resume\n1\nmsgs baru\n/exit\n');
-    assert.match(out, /session dimuat/);
+    assert.match(out, /session loaded/);
     assert.match(out, /lanjut ok/);
     const files = sessionFiles(home);
     assert.strictEqual(files.length, 1, 'resume lanjut ke file yang sama');
@@ -376,8 +376,8 @@ test('pipa: /goal status, tercapai dengan check, clear', async () => {
     // a.txt belum ada -> check failed; buat dulu? tidak: iterasi 2 GOAL_DONE tapi check failed terus -> check-failed
     assert.match(out, /goal/i);
     assert.match(out, /check failed|check-failed/i);
-    assert.match(out, /tidak ada goal|belum ada goal/i, 'status awal jujur');
-    assert.match(out, /clear|dibatalkan|didelete/i);
+    assert.match(out, /no active goal/i, 'status awal jujur');
+    assert.match(out, /clear|cancelled/i);
   } finally { srv.close(); }
 });
 
@@ -394,13 +394,13 @@ test('pipa: /goal tercapai (check lulus) + mentok + check butuh gate di ask pipa
     writeFile(proj, 'a.txt', 'ada\n');
     let out = await runPipeAsync(home, proj,
       '/goal file ada --check "test -f a.txt"\n/exit\n', ['--yolo']);
-    assert.match(out, /tercapai/i);
+    assert.match(out, /goal reached/i);
     out = await runPipeAsync(home, proj, '/goal goal-mentok --max 2\n/exit\n', ['--yolo']);
-    assert.match(out, /mentok/i);
+    assert.match(out, /goal maxed/i);
     // ask non-interactive: check lewat gate bash -> denied, tidak jalan diam-diam
     out = runPipe(home, proj, '/goal file ada --check "test -f a.txt"\n/exit\n');
     assert.match(out.out, /izin|yolo/i, 'check di ask pipa butuh izin');
-    assert.ok(!/tercapai/i.test(out.out), 'goal tidak jalan tanpa izin check');
+    assert.ok(!/goal reached/i.test(out.out), 'goal tidak jalan tanpa izin check');
     // plan: check denied read-only
     out = runPipe(home, proj, '/goal file ada --check "true"\n/exit\n', ['--plan']);
     assert.match(out.out, /plan|read-only/i);
@@ -448,12 +448,12 @@ test('pipa: /review satu provider label jujur, diff kosong, mode plan tetap read
     const { proj } = gitRepo();
     writeConfig(home, base);
     let out = await runPipeAsync(home, proj, '/review\n/exit\n');
-    assert.match(out, /tidak ada diff/i, 'repo bersih dilaporkan, model tidak dipanggil');
+    assert.match(out, /no diff/i, 'repo bersih dilaporkan, model tidak dipanggil');
     assert.strictEqual(calls, 0);
     writeFile(proj, 'a.txt', 'berubah\n');
     out = await runPipeAsync(home, proj, '/review\n/exit\n', ['--plan']);
-    assert.match(out, /bukan cross-model/i, 'satu provider = label jujur');
-    assert.match(out, /konteks bersih/i);
+    assert.match(out, /not cross-model/i, 'satu provider = label jujur');
+    assert.match(out, /clean context/i);
     assert.strictEqual(calls, 1, 'review jalan di mode plan (read-only)');
     assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'berubah\n');
   } finally { srv.close(); }

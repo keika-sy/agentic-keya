@@ -43,14 +43,14 @@ test('tahap1-1: git_diff mengecualikan .env/kunci (unstaged+staged), file normal
   assert.ok(!unstaged.includes('awal-rahasia'), 'isi lama .env juga tidak terkirim');
   assert.match(unstaged, /console\.log\(2\)/, 'diff file normal tetap tampil');
   assert.match(unstaged, /contoh-baru/, '.env.example bukan rahasia, tetap tampil');
-  assert.match(unstaged, /file rahasia dikecualikan: \.env/, 'catatan jujur menyebut file yang dikecualikan');
+  assert.match(unstaged, /secret-file diff excluded: \.env/, 'catatan jujur menyebut file yang dikecualikan');
 
   write(proj, 'kunci.pem', '-----BEGIN CONTOH-----\nbocor-pem-456\n');
   git('add', '.env', 'kunci.pem');
   const staged = await execTool('git_diff', { staged: true }, { cwd: proj });
   assert.ok(!staged.includes('bocor-unstaged-123'), 'isi .env staged tidak terkirim');
   assert.ok(!staged.includes('bocor-pem-456'), 'isi .pem staged tidak terkirim');
-  assert.match(staged, /file rahasia dikecualikan:/, 'catatan eksklusi staged ada');
+  assert.match(staged, /secret-file diff excluded:/, 'catatan eksklusi staged ada');
 });
 
 test('tahap1-1: git_diff hanya-rahasia = catatan saja; rename rahasia->netral dikecualikan; plan tetap aman', async () => {
@@ -67,14 +67,14 @@ test('tahap1-1: git_diff hanya-rahasia = catatan saja; rename rahasia->netral di
   const only = await execTool('git_diff', {}, { cwd: proj });
   assert.ok(!only.includes('berubah-saja-000') && !only.includes('isi-rename-789'),
     'diff hanya-rahasia tidak memuat isi: ' + only);
-  assert.match(only, /file rahasia dikecualikan: \.env/);
+  assert.match(only, /secret-file diff excluded: \.env/);
 
   git('checkout', '--', '.env');
   git('mv', '.env', 'catatan.txt');
   const renamed = await execTool('git_diff', { staged: true }, { cwd: proj });
   assert.ok(!renamed.includes('isi-rename-789'),
     'rename .env->catatan.txt tidak membocorkan isi lewat nama netral: ' + renamed);
-  assert.match(renamed, /file rahasia dikecualikan: \.env/);
+  assert.match(renamed, /secret-file diff excluded: \.env/);
 });
 
 test('tahap1-1: /review collectGitDiff mengecualikan rahasia + catatan ke reviewer', async () => {
@@ -92,7 +92,7 @@ test('tahap1-1: /review collectGitDiff mengecualikan rahasia + catatan ke review
   assert.match(d.diff, /dua/, 'diff normal tetap direview');
   assert.deepStrictEqual(d.secretExcluded, ['.env']);
   const task = R.reviewTask(d.diff, { untracked: d.untracked, secretExcluded: d.secretExcluded });
-  assert.match(task, /file rahasia dikecualikan: \.env/, 'reviewer diberi tahu ada yang tidak direview');
+  assert.match(task, /secret-file diff excluded: \.env/, 'reviewer diberi tahu ada yang tidak direview');
   assert.ok(!task.includes('bocor-review-321'));
 
   // Hanya rahasia yang berubah: empty jujur + secretExcluded tercatat.
@@ -144,7 +144,7 @@ test('tahap1-2: measurement git diff mengecualikan rahasia; git show/log --patch
   const r = await measureRunner(proj, null)('git diff');
   assert.ok(!r.stdout.includes('bocor-measure-654'), 'measurement diff tidak memuat isi .env');
   assert.match(r.stdout, /dua/, 'diff normal tetap terukur');
-  assert.match(r.stdout, /file rahasia dikecualikan: \.env/);
+  assert.match(r.stdout, /secret-file diff excluded: \.env/);
   assert.strictEqual(isReadOnlyMeasureCommand('git show'), false, 'git show polos = diff commit, denied');
   assert.strictEqual(isReadOnlyMeasureCommand('git show --patch'), false);
   assert.strictEqual(isReadOnlyMeasureCommand('git log --patch'), false);

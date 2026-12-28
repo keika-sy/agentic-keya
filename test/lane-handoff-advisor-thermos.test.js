@@ -11,7 +11,7 @@ test('handoff: kategori verifikasi diparse, phone-verified denied, tanpa bukti d
   assert.strictEqual(ok.verification.effective, 'test-verified');
   const noEvidence = parseLaneHandoff('Selesai.\nVerification: live-verified');
   assert.strictEqual(noEvidence.verification.effective, 'typecheck-only');
-  assert.match(noEvidence.verification.note, /bukti/);
+  assert.match(noEvidence.verification.note, /Evidence/);
   const phone = parseLaneHandoff('Selesai.\nVerification: phone-verified\nEvidence: katanya bisa');
   assert.strictEqual(phone.verification.effective, 'unverified');
   assert.match(phone.verification.note, /phone-verified/);
@@ -33,7 +33,7 @@ test('handoff: failure taxonomy + saran retry baku per mode', () => {
   const note = laneFailureNote('keamanan', new Error('request timeout'));
   assert.match(note, /mode=timeout/);
   assert.match(note, /retry:/);
-  assert.match(laneFailureNote('x', new Error('Denied oleh user')), /jangan retry/);
+  assert.match(laneFailureNote('x', new Error('Denied oleh user')), /do not retry/);
 });
 
 test('handoff: measurements hanya perintah read-only allowlist, drift ditandai', async () => {

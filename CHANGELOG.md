@@ -2,6 +2,13 @@
 
 Riwayat versi Agentic Keya, terbaru di atas. Kembali ke [README](README.md).
 
+- **v0.66.0** — campur Inggris ringkas KESELURUHAN, sapuan penuh:
+  semua teks tampilan (copy/help/slash/picker/wizard/error/header/
+  live trace/tree/izin/tool result/docs/README) Inggris pendek;
+  penanda `• active` → `• on`. Alias input Indonesia tetap
+  diterima (`hapus`, `batal`, `/sessions hapus`, `/trust matikan`).
+  Sisa Indonesia yang disengaja: komentar kode, alias input,
+  nilai internal tersimpan, system prompt ke model.
 - **v0.65.0** — campur Inggris ringkas keseluruhan: label/hint/
   status/tree/live trace/separator/picker/wizard/help/docs/README
   pakai istilah Inggris pendek (reading/editing/running, done,

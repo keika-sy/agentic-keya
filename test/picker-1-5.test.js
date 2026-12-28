@@ -66,12 +66,12 @@ test('komponen picker: j/k navigasi filter kosong, type to filter, onHighlight, 
   assert.strictEqual(st.filter, 'erja');
   assert.deepStrictEqual(seen.slice(-1), ['k'], 'sorotan mengikuti hasil filter');
   const lines = filterLines(createFilterState({
-    title: 'Cabut izin', allowManual: false, deleteAction: true,
-    deleteLabel: 'cabut', enterLabel: 'cabut',
+    title: 'Revoke trust', allowManual: false, deleteAction: true,
+    deleteLabel: 'revoke', enterLabel: 'revoke',
     items: [{ label: 'mcp/contoh', value: 1 }],
   }), 40).map(l => ui.strip(l));
   const hint = lines[lines.length - 1];
-  assert.match(hint, /Enter cabut · Ctrl\+D cabut · Esc/);
+  assert.match(hint, /Enter revoke · Ctrl\+D revoke · Esc/);
   assert.ok(hint.length <= 40, 'hint muat 40 kolom: ' + hint);
   for (const l of lines) assert.ok(ui.visLen(l) <= 40, 'lines muat 40 kolom: ' + l);
 });
@@ -93,7 +93,7 @@ test('picker tema: pratinjau tanpa save, Esc pulihkan persis, Enter menerapkan+m
     return { cancelled: true, summarized: true };
   };
   const cancel = await chooseThemeInteractive(ctx, cancelPick);
-  assert.match(cancel.output, /dibatalkan — tema tetap default/);
+  assert.match(cancel.output, /cancelled — theme stays default/);
   assert.strictEqual(ui.getTheme(), 'default', 'Esc mengembalikan tema semula persis');
   assert.strictEqual(ctx.cfg.theme, 'default', 'cfg tidak berubah saat pratinjau/cancel');
   const afterCancel = fs.existsSync(configFile) ? fs.readFileSync(configFile, 'utf8') : null;
@@ -104,7 +104,7 @@ test('picker tema: pratinjau tanpa save, Esc pulihkan persis, Enter menerapkan+m
     return { value: 'mint', summarized: true };
   };
   const ok = await chooseThemeInteractive(ctx, enterPick);
-  assert.match(ok.output, /\[tema: mint\] tersimpan di config/);
+  assert.match(ok.output, /\[theme: mint\] saved to config/);
   assert.strictEqual(ui.getTheme(), 'mint');
   assert.strictEqual(ctx.cfg.theme, 'mint');
   assert.strictEqual(JSON.parse(fs.readFileSync(configFile, 'utf8')).theme, 'mint');
@@ -136,7 +136,7 @@ test('picker skills: detail+muat, delete project denied, delete global konfirmas
     return { value: 'load', summarized: true };
   };
   const loaded = await chooseSkillInteractive(ctx, loadPick);
-  assert.match(loaded.output, /\[skill alpha dimuat/);
+  assert.match(loaded.output, /\[skill alpha loaded/);
   assert.ok(ctx.messages.some(m => String(m.content).includes('Isi alpha lines satu')),
     'isi skill masuk konteks giliran berikut');
 
@@ -147,22 +147,22 @@ test('picker skills: detail+muat, delete project denied, delete global konfirmas
     step++;
     if (step === 1) return { value: itemByLabel(opts, 'beta').value, action: 'delete' };
     if (step === 2) {
-      assert.match(opts.notice, /berasal dari project.*tidak didelete dari picker/);
+      assert.match(opts.notice, /project skill — not deleted here/);
       return { value: itemByLabel(opts, 'alpha').value, action: 'delete' };
     }
     if (step === 3) {
       assert.match(opts.title, /Delete skill alpha\?/);
       assert.strictEqual(opts.items[opts.initial].label, 'Cancel', 'konfirmasi berbawaan Cancel');
-      assert.match(opts.notice, /hilang permanen/);
+      assert.match(opts.notice, /permanently deleted/);
       return { value: 'y', summarized: true };
     }
-    assert.match(opts.notice, /skill didelete: alpha/);
+    assert.match(opts.notice, /skill deleted: alpha/);
     assert.ok(!itemByLabel(opts, 'alpha'), 'daftar refresh sesudah delete');
     assert.ok(itemByLabel(opts, 'beta'), 'skill project tetap ada');
     return { cancelled: true, summarized: true };
   };
   const out = await chooseSkillInteractive(ctx, deletePick);
-  assert.match(out.output, /dibatalkan/);
+  assert.match(out.output, /cancelled/);
   assert.ok(!fs.existsSync(globalDir), 'folder skill global terdelete');
   assert.ok(fs.existsSync(projDir), 'skill project tidak disentuh');
 });
@@ -191,7 +191,7 @@ test('picker agents: Enter definisi ringkas, kembali, Esc cancel bersih', async 
     return { cancelled: true, summarized: true };
   };
   const out = await chooseAgentInteractive(ctx, pick);
-  assert.match(out.output, /\[picker agents dibatalkan\]/);
+  assert.match(out.output, /\[agents picker cancelled\]/);
   assert.strictEqual(step, 3, 'detail kembali ke daftar, bukan quit');
 });
 
@@ -216,7 +216,7 @@ test('picker commands: argumen ditanya, runSlash sama persis slash ketikan, bent
     asked = opts;
     return { value: 'app.js keamanan' };
   });
-  assert.match(asked.label, /Argumen \/periksa/);
+  assert.match(asked.label, /Arguments \/periksa/);
   assert.match(asked.hint, /<file> \[fokus\]/);
   assert.strictEqual(r1.runSlash, '/periksa app.js keamanan');
   // Sama persis seperti mengetik slash-nya: processSlash mengembang.
@@ -234,10 +234,10 @@ test('picker commands: argumen ditanya, runSlash sama persis slash ketikan, bent
   const r3 = await chooseCommandInteractive(ctx, async (opts) => {
     step++;
     if (step === 1) return { value: opts.items.find(i => i.label.startsWith('/periksa')).value, summarized: true };
-    assert.match(opts.notice, /dibatalkan — command not run/);
+    assert.match(opts.notice, /cancelled — command not run/);
     return { cancelled: true, summarized: true };
   }, async () => ({ cancelled: true }));
-  assert.match(r3.output, /dibatalkan/);
+  assert.match(r3.output, /cancelled/);
   assert.strictEqual(r3.runSlash, undefined);
 
   // Bentrok builtin: Enter denied dengan msgs, tetap di daftar.
@@ -245,10 +245,10 @@ test('picker commands: argumen ditanya, runSlash sama persis slash ketikan, bent
   const r4 = await chooseCommandInteractive(ctx, async (opts) => {
     step++;
     if (step === 1) return { value: opts.items.find(i => i.label === '/help').value, summarized: true };
-    assert.match(opts.notice, /bentrok dengan builtin/);
+    assert.match(opts.notice, /conflicts with builtin/);
     return { cancelled: true, summarized: true };
   }, async () => ({ value: '' }));
-  assert.match(r4.output, /dibatalkan/);
+  assert.match(r4.output, /cancelled/);
 });
 
 test('picker trust: detail sebelum cabut, konfirmasi Cancel, refresh di tempat', async () => {
@@ -272,7 +272,7 @@ test('picker trust: detail sebelum cabut, konfirmasi Cancel, refresh di tempat',
   const pick = async (opts) => {
     step++;
     if (step === 1) {
-      assert.strictEqual(opts.deleteLabel, 'cabut');
+      assert.strictEqual(opts.deleteLabel, 'revoke');
       const labels = opts.items.map(i => i.label);
       assert.ok(labels.includes('instruksi/AGENTS.md'), labels.join(','));
       assert.ok(labels.includes('hooks (hooks.json)'), labels.join(','));
@@ -280,13 +280,13 @@ test('picker trust: detail sebelum cabut, konfirmasi Cancel, refresh di tempat',
       return { value: itemByLabel(opts, 'mcp/contoh').value, summarized: true };
     }
     if (step === 2) {
-      assert.match(opts.title, /Cabut izin mcp\/contoh\?/);
+      assert.match(opts.title, /Revoke trust mcp\/contoh\?/);
       assert.strictEqual(opts.items[opts.initial].label, 'Cancel', 'konfirmasi berbawaan Cancel');
       assert.match(opts.notice, /api\.example\.com\/mcp/, 'URL MCP terlihat sebelum cabut');
       return { value: 'y', summarized: true };
     }
     if (step === 3) {
-      assert.match(opts.notice, /izin dicabut: mcp\/contoh/);
+      assert.match(opts.notice, /trust revoked: mcp\/contoh/);
       assert.ok(!itemByLabel(opts, 'mcp/contoh'), 'daftar refresh: MCP hilang dari active');
       return { value: itemByLabel(opts, 'hooks (hooks.json)').value, action: 'delete' };
     }
@@ -294,12 +294,12 @@ test('picker trust: detail sebelum cabut, konfirmasi Cancel, refresh di tempat',
       assert.match(opts.notice, /echo halo-contoh/, 'perintah hook terlihat sebelum cabut');
       return { value: 'n', summarized: true }; // Cancel
     }
-    assert.match(opts.notice, /Cabut izin dibatalkan/);
+    assert.match(opts.notice, /Revoke cancelled/);
     assert.ok(itemByLabel(opts, 'hooks (hooks.json)'), 'hook tetap active sesudah cancel');
     return { cancelled: true, summarized: true };
   };
   const out = await chooseTrustInteractive(ctx, pick);
-  assert.match(out.output, /dibatalkan/);
+  assert.match(out.output, /cancelled/);
   const after = projectTrustItems(proj);
   const mcp = after.find(x => x.kind === 'mcp');
   const hooks = after.find(x => x.kind === 'hooks');
@@ -316,7 +316,7 @@ test('dashboard: waitTextInput argumen + Esc cancel, input chat utuh', async () 
   const p = tui.waitTextInput({ label: 'Argumen /periksa', hint: '<file> [fokus]' });
   const lines = ui.strip(tui.execLines(44).join('\n'));
   assert.match(lines, /Argumen \/periksa:/);
-  assert.match(lines, /Enter jalankan · Esc/);
+  assert.match(lines, /Enter run · Esc/);
   tui.handleData(Buffer.from('app.js'));
   tui.handleData(Buffer.from('\r'));
   assert.deepStrictEqual(await p, { value: 'app.js' });
@@ -336,14 +336,14 @@ test('pipa: /theme /skills /agents /commands /trust tetap teks lama tanpa ANSI',
   const ctx = ctxFor(proj);
 
   const theme = await processSlash('/theme', ctx);
-  assert.match(theme.output, /Select tema — ketik nomor/);
+  assert.match(theme.output, /Select theme — number/);
   assert.strictEqual(ctx.picker.type, 'theme');
   const themeArg = await processSlash('/theme mono', ctxFor(proj));
-  assert.match(themeArg.output, /\[tema: mono\]/);
+  assert.match(themeArg.output, /\[theme: mono\]/);
   ui.setTheme('default');
 
   const skills = await processSlash('/skills', ctxFor(proj));
-  assert.match(skills.output, /beta|\(Belum ada skill/);
+  assert.match(skills.output, /beta|\(No skills/);
 
   const agents = await processSlash('/agents', ctxFor(proj));
   assert.match(agents.output, /lokal \[project\]/);
@@ -353,7 +353,7 @@ test('pipa: /theme /skills /agents /commands /trust tetap teks lama tanpa ANSI',
 
   const trust = await processSlash('/trust', ctxFor(proj));
   assert.match(trust.output, /instruksi\/AGENTS\.md/);
-  assert.match(trust.output, /Matikan: \/trust matikan/);
+  assert.match(trust.output, /Off: \/trust matikan/);
 
   for (const out of [theme.output, skills.output, agents.output, commands.output, trust.output]) {
     assert.ok(!out.includes('\x1b['), 'pipa tanpa ANSI: ' + JSON.stringify(out.slice(0, 80)));

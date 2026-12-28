@@ -47,7 +47,7 @@ test('delete session: d<nomor> di picker + konfirmasi + refresh daftar', async (
   const items = listSessions({ limit: 60, dir });
   assert.strictEqual(items.length, 3);
   const text = sessionPickerText(items, 0);
-  assert.match(text, /d<nomor> delete session · q cancel/, 'hint delete tampil');
+  assert.match(text, /d<number> delete session · q cancel/, 'hint delete tampil');
   for (const line of text.split('\n')) {
     if (line.includes('delete session')) assert.ok(line.length <= 50, 'hint muat lebar HP: ' + line);
   }
@@ -59,14 +59,14 @@ test('delete session: d<nomor> di picker + konfirmasi + refresh daftar', async (
   assert.ok(fs.existsSync(files[1]), 'belum terdelete sebelum konfirmasi');
   // Cancel: aman, kembali ke daftar utuh.
   const cancel = await resolvePicker(ctx, 'n');
-  assert.match(cancel, /dibatalkan/);
+  assert.match(cancel, /cancelled/);
   assert.match(cancel, /session lama dua/, 'daftar refresh utuh sesudah cancel');
   assert.ok(fs.existsSync(files[1]));
   assert.strictEqual(ctx.picker.type, 'session');
   // Delete beneran: file + sidecar hilang, daftar tanpa session itu.
   await resolvePicker(ctx, 'd 2');
   const done = await resolvePicker(ctx, 'y');
-  assert.match(done, /session didelete: "session lama dua"/);
+  assert.match(done, /session deleted: "session lama dua"/);
   assert.ok(!fs.existsSync(files[1]), 'file session terdelete dari disk');
   assert.ok(!fs.existsSync(files[1] + '.meta'), 'sidecar meta ikut terdelete');
   assert.ok(!fs.existsSync(files[1] + '.cost'), 'sidecar cost ikut terdelete');
@@ -88,11 +88,11 @@ test('delete session: session active denied di picker dan slash', async () => {
   const ctx = ctxFor(dir, files[0]);
   ctx.picker = { type: 'session', items, page: 0, pageSize: 8, query: '' };
   const out = await resolvePicker(ctx, 'd' + (activeIdx + 1));
-  assert.match(out, /sedang active — tidak bisa didelete dari dalam dirinya/);
+  assert.match(out, /currently on — cannot delete from inside itself/);
   assert.ok(fs.existsSync(files[0]));
   assert.strictEqual(ctx.picker.type, 'session', 'tetap di picker, bukan konfirmasi');
   const slash = await processSlash('/sessions delete ' + (activeIdx + 1), ctx);
-  assert.match(slash.output, /sedang active — tidak bisa didelete/);
+  assert.match(slash.output, /that session is active/);
   assert.ok(fs.existsSync(files[0]));
 });
 
@@ -106,24 +106,24 @@ test('delete session: slash nomor, id, dan semua (konfirmasi pipa)', async () =>
   const ask = await processSlash('/sessions delete 2', ctx);
   assert.match(ask.output, /Delete session "beta"/);
   const cancel = await resolvePicker(ctx, 'n');
-  assert.match(cancel, /dibatalkan/);
+  assert.match(cancel, /cancelled/);
   assert.ok(fs.existsSync(files[1]), 'cancel = tidak terdelete');
   // Id (nama file tanpa .json).
   const askId = await processSlash('/sessions delete 2026-12-20T10-00-00-000Z', ctx);
   assert.match(askId.output, /Delete session "alpha"/);
   const doneId = await resolvePicker(ctx, 'y');
-  assert.match(doneId, /session didelete: "alpha"/);
+  assert.match(doneId, /session deleted: "alpha"/);
   assert.ok(!fs.existsSync(files[0]));
   // Semua: beta terdelete, gamma active selamat.
   const askAll = await processSlash('/sessions delete semua', ctx);
-  assert.match(askAll.output, /Delete 1 session tersimpan \(session yang sedang active tidak ikut didelete\)\?/);
+  assert.match(askAll.output, /Delete 1 saved sessions \(active kept\)\?/);
   const doneAll = await resolvePicker(ctx, 'y');
-  assert.match(doneAll, /1 session didelete — session yang sedang active tidak didelete/);
+  assert.match(doneAll, /1 session deleted — active session not deleted/);
   assert.ok(!fs.existsSync(files[1]));
   assert.ok(fs.existsSync(files[2]), 'session active selamat');
   // Tanpa argumen / nomor ngawur: msgs pakai, tidak mengdelete apa pun.
   assert.match((await processSlash('/sessions delete', ctx)).output, /Usage: \/sessions delete/);
-  assert.match((await processSlash('/sessions delete 99', ctx)).output, /di luar daftar/);
+  assert.match((await processSlash('/sessions delete 99', ctx)).output, /out of range/);
   assert.ok(fs.existsSync(files[2]));
 });
 
@@ -133,6 +133,6 @@ test('delete session: path di luar folder session denied', () => {
   fs.writeFileSync(luar, '{}');
   const { deleteSession } = require('../lib/cli-session');
   const r = deleteSession(luar, null, dir);
-  assert.match(r.error, /bukan file session tersimpan/);
+  assert.match(r.error, /not a saved session file/);
   assert.ok(fs.existsSync(luar), 'file luar tidak disentuh');
 });

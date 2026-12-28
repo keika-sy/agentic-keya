@@ -20,7 +20,7 @@ test('liveLabel: kata kerja + target per aksi', () => {
   assert.strictEqual(live.liveLabel('grep_search', { pattern: 'toolStart' }), 'searching toolStart');
   assert.strictEqual(live.liveLabel('web_fetch', { url: 'https://example.com/x' }), 'opening https://example.com/x');
   assert.strictEqual(live.liveLabel('bash', { command: 'npm test' }), 'running npm test');
-  assert.strictEqual(live.liveLabel('spawn_agent', { name: 'audit' }, { phase: 'lane 2' }), 'lane 2 mulai: audit');
+  assert.strictEqual(live.liveLabel('spawn_agent', { name: 'audit' }, { phase: 'lane 2' }), 'lane 2 started: audit');
 });
 
 test('detectCd: cd saja, cd && perintah, bukan cd', () => {
