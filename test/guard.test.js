@@ -23,18 +23,18 @@ test('guardPath: path normal di dalam project lolos', () => {
   assert.strictEqual(guardPath(root, 'sub'), path.join(root, 'sub'));
 });
 
-test('guardPath: ../ tekstual ditolak', () => {
+test('guardPath: ../ tekstual denied', () => {
   const { root } = setup();
   assert.throws(() => guardPath(root, '../outside/secret.txt'), /di luar project/);
 });
 
-test('guardPath: symlink file ke luar ditolak', () => {
+test('guardPath: symlink file ke luar denied', () => {
   const { root, outside } = setup();
   fs.symlinkSync(path.join(outside, 'secret.txt'), path.join(root, 'link.txt'));
   assert.throws(() => guardPath(root, 'link.txt'), /symlink/);
 });
 
-test('guardPath: symlink direktori ke luar ditolak (target di dalamnya)', () => {
+test('guardPath: symlink direktori ke luar denied (target di dalamnya)', () => {
   const { root, outside } = setup();
   fs.symlinkSync(outside, path.join(root, 'linkdir'));
   assert.throws(() => guardPath(root, 'linkdir/secret.txt'), /symlink/);
@@ -53,7 +53,7 @@ test('guardPath: tulis file baru di subfolder dalam lolos', () => {
   assert.strictEqual(guardPath(root, 'sub/dalam/lagi.txt'), path.join(root, 'sub', 'dalam', 'lagi.txt'));
 });
 
-test('execTool read_file lewat symlink keluar tertolak', async () => {
+test('execTool read_file lewat symlink quit tertolak', async () => {
   const { root, outside } = setup();
   fs.symlinkSync(path.join(outside, 'secret.txt'), path.join(root, 'link.txt'));
   await assert.rejects(() => execTool('read_file', { path: 'link.txt' }, { cwd: root }), /symlink/);

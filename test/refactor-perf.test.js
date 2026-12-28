@@ -65,14 +65,14 @@ test('35: markdown tidak kuadratik, rekursi dibatasi, tabel besar dipotong jujur
   const tabel = renderMarkdown('| a | b |\n|---|---|\n' + '| x | y |\n'.repeat(250),
     { width: 40, color: false });
   assert.ok(tabel.length <= 203, 'tabel dibatasi: ' + tabel.length);
-  assert.match(tabel[tabel.length - 1], /50 baris tabel lain dipotong/);
+  assert.match(tabel[tabel.length - 1], /50 lines tabel lain dipotong/);
 });
 
-test('36/55: grep katastrofik ditolak, .gitignore dihormati, walk berbatas', async () => {
+test('36/55: grep katastrofik denied, .gitignore dihormati, walk berbatas', async () => {
   const { assertSafeRegex, execTool } = require('../lib/tools');
   for (const p of ['(a+)+$', '.*.*.*x', '(a|aa)+$', '(a|a)*', '([a-z]+)*',
     '(\\w+\\s?)*', 'a{2000,}', '(x)\\1', '[\\s\\S]*[\\s\\S]*']) {
-    assert.throws(() => assertSafeRegex(p), /ditolak/, p);
+    assert.throws(() => assertSafeRegex(p), /denied/, p);
   }
   for (const p of ['(halo|dunia)+', 'foo.*bar', '\\d+-\\d+', '(abc)+']) {
     assert.doesNotThrow(() => assertSafeRegex(p), p);
@@ -129,7 +129,7 @@ test('54: tool read-only berurutan jalan paralel, urutan hasil utuh', async () =
         }));
         res.end('data: ' + JSON.stringify({ choices: [{ delta: { tool_calls: calls } }] }) + '\n\ndata: [DONE]\n\n');
       } else {
-        res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: 'selesai' } }] }) + '\n\ndata: [DONE]\n\n');
+        res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: 'done' } }] }) + '\n\ndata: [DONE]\n\n');
       }
     });
   });

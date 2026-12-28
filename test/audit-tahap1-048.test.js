@@ -5,8 +5,8 @@
 //     rahasia->nama netral dan mode plan).
 //  2. Measurement swarm: spawn array + env tersaring + hardening git
 //     yang sama (core.fsmonitor repo asing tidak dieksekusi).
-//  3. Failover interaktif: error transien (429) tetap failover ke
-//     cadangan; batas token pertama interaktif tetap bertanya dan
+//  3. Failover interactive: error transien (429) tetap failover ke
+//     cadangan; batas token pertama interactive tetap asking dan
 //     tidak failover diam-diam sebelum pilihan user.
 const fs = require('fs');
 const os = require('os');
@@ -104,7 +104,7 @@ test('tahap1-1: /review collectGitDiff mengecualikan rahasia + catatan ke review
 });
 
 // ---------- temuan 2: measurement hardening ----------
-test('tahap1-2: measurement git status tidak menjalankan core.fsmonitor repo asing', async () => {
+test('tahap1-2: measurement git status tidak running core.fsmonitor repo asing', async () => {
   const { proj, git } = gitRepo();
   write(proj, 'a.txt', 'isi\n');
   git('add', '.'); git('commit', '-qm', 'awal');
@@ -127,12 +127,12 @@ test('tahap1-2: measurement git status tidak menjalankan core.fsmonitor repo asi
     if (prevGitDir === undefined) delete process.env.GIT_DIR;
     else process.env.GIT_DIR = prevGitDir;
   }
-  // Bukan allowlist = tidak dijalankan sama sekali (tanpa shell).
+  // Bukan allowlist = not run sama sekali (tanpa shell).
   await assert.rejects(run('git status; touch ' + pwn), /allowlist/);
   assert.ok(!fs.existsSync(pwn), 'metakarakter shell tidak dieksekusi');
 });
 
-test('tahap1-2: measurement git diff mengecualikan rahasia; git show/log --patch ditolak allowlist', async () => {
+test('tahap1-2: measurement git diff mengecualikan rahasia; git show/log --patch denied allowlist', async () => {
   const { proj, git } = gitRepo();
   write(proj, '.env', 'KUNCI=awal\n');
   write(proj, 'app.js', 'satu\n');
@@ -145,7 +145,7 @@ test('tahap1-2: measurement git diff mengecualikan rahasia; git show/log --patch
   assert.ok(!r.stdout.includes('bocor-measure-654'), 'measurement diff tidak memuat isi .env');
   assert.match(r.stdout, /dua/, 'diff normal tetap terukur');
   assert.match(r.stdout, /file rahasia dikecualikan: \.env/);
-  assert.strictEqual(isReadOnlyMeasureCommand('git show'), false, 'git show polos = diff commit, ditolak');
+  assert.strictEqual(isReadOnlyMeasureCommand('git show'), false, 'git show polos = diff commit, denied');
   assert.strictEqual(isReadOnlyMeasureCommand('git show --patch'), false);
   assert.strictEqual(isReadOnlyMeasureCommand('git log --patch'), false);
   assert.strictEqual(isReadOnlyMeasureCommand('git show --stat'), true, 'bentuk stat tetap boleh diukur');
@@ -153,7 +153,7 @@ test('tahap1-2: measurement git diff mengecualikan rahasia; git show/log --patch
   assert.strictEqual(isReadOnlyMeasureCommand('git diff --stat'), true);
 });
 
-// ---------- temuan 3: failover interaktif ----------
+// ---------- temuan 3: failover interactive ----------
 function mockServer(handler) {
   return new Promise(resolve => {
     const srv = http.createServer(handler);
@@ -191,7 +191,7 @@ const twoCfg = (primaryBase, fbBase) => ({
 });
 const gateYolo = () => ({ mode: 'yolo', interactive: true, auto: false, ask: async () => 'n' });
 
-test('tahap1-3: interaktif 429 -> failover ke cadangan, prompt token-pertama tidak muncul', async () => {
+test('tahap1-3: interactive 429 -> failover ke cadangan, prompt token-pertama tidak muncul', async () => {
   let primaryHits = 0; let fbHits = 0;
   const bad = await mockServer(async (req, res) => {
     await readBody(req); primaryHits++;
@@ -213,14 +213,14 @@ test('tahap1-3: interaktif 429 -> failover ke cadangan, prompt token-pertama tid
       askFirstTokenTimeout: async () => { asked++; return null; },
     });
     assert.strictEqual(primaryHits, 1, 'utama dicoba sekali (retryMax 0)');
-    assert.strictEqual(fbHits, 1, 'cadangan kena hit di mode interaktif (dulu 0)');
-    assert.strictEqual(asked, 0, '429 bukan kasus token pertama — tidak bertanya');
+    assert.strictEqual(fbHits, 1, 'cadangan kena hit di mode interactive (dulu 0)');
+    assert.strictEqual(asked, 0, '429 bukan kasus token pertama — tidak asking');
     assert.ok(events.includes('text:dari cadangan'), events.join(','));
     assert.ok(events.some(e => /failover/.test(e)), 'catatan failover jujur: ' + events.join(','));
   } finally { bad.srv.close(); good.srv.close(); }
 });
 
-test('tahap1-3: interaktif batas token pertama tetap bertanya, cadangan tidak kena sebelum pilihan', async () => {
+test('tahap1-3: interactive batas token pertama tetap asking, cadangan tidak kena sebelum pilihan', async () => {
   let fbHits = 0;
   const slow = await mockServer(async (req, res) => {
     await readBody(req);
@@ -245,11 +245,11 @@ test('tahap1-3: interaktif batas token pertama tetap bertanya, cadangan tidak ke
         home: tmp('keya-tahap1-home-'),
         askFirstTokenTimeout: async (spec) => {
           specSeen = spec;
-          return { selected: [spec.options[2].label], other: null }; // Batalkan
+          return { selected: [spec.options[2].label], other: null }; // Cancel
         },
       }),
       (e) => e.code === 'KEYA_FIRST_TOKEN_TIMEOUT');
-    assert.ok(specSeen, 'pilihan lanjut/ganti/batal tetap ditampilkan');
+    assert.ok(specSeen, 'pilihan lanjut/ganti/cancel tetap ditampilkan');
     assert.strictEqual(fbHits, 0, 'failover token-pertama ditahan sampai pilihan user');
   } finally { slow.srv.close(); good.srv.close(); }
 });

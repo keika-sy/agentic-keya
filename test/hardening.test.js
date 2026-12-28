@@ -1,6 +1,6 @@
 'use strict';
 // Test regresi audit v0.10.0 -> hardening v0.11.0. HOME temp diset SEBELUM
-// require modul yang membaca os.homedir() saat load (undo/config).
+// require modul yang reading os.homedir() saat load (undo/config).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -57,7 +57,7 @@ class StubRenderer {
 }
 
 // ---------- K1: edit_file literal, pola $ tidak ditafsir ----------
-test('K1: edit_file dengan new_string berisi $& $\' $1 menulis persis literal', async () => {
+test('K1: edit_file dengan new_string berisi $& $\' $1 writing persis literal', async () => {
   const cwd = proj();
   const f = path.join(cwd, 'a.js');
   fs.writeFileSync(f, 'const x = OLD;\n');
@@ -72,7 +72,7 @@ test('K1: edit_file dengan new_string berisi $& $\' $1 menulis persis literal', 
 
 test('K1: toolChild edit_file menghitung diff dari penggantian literal', () => {
   const child = toolChild('edit_file', { old_string: 'OLD', new_string: '$&' }, 'OK: a diedit', false, { oldContent: 'x OLD y' });
-  assert.strictEqual(child, '+1 −1 baris');
+  assert.strictEqual(child, '+1 −1 lines');
 });
 
 // ---------- R1: validasi argumen wajib ----------
@@ -120,7 +120,7 @@ test('T1: abort sesudah tool ke-1 -> tool ke-2 TIDAK dieksekusi', async () => {
   });
   try {
     const ctrl = new AbortController();
-    const renderer = new StubRenderer(() => ctrl.abort()); // abort tepat sesudah tool pertama selesai
+    const renderer = new StubRenderer(() => ctrl.abort()); // abort tepat sesudah tool pertama done
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'buat dua file' }];
     await assert.rejects(
       runTurn(mockCfg(base), messages, { cwd, gate: GATE_YOLO, signal: ctrl.signal, renderer }),
@@ -135,7 +135,7 @@ test('T1: abort sesudah tool ke-1 -> tool ke-2 TIDAK dieksekusi', async () => {
 });
 
 // ---------- R1 (loop): argumen JSON rusak = error jelas ke model ----------
-test('R1: argumen tool bukan JSON valid -> pesan error jelas, tool tidak jalan', async () => {
+test('R1: argumen tool bukan JSON valid -> msgs error jelas, tool tidak jalan', async () => {
   const cwd = proj();
   let n = 0;
   const { server, base } = await startMock((req, res) => {
@@ -165,7 +165,7 @@ test('R5/R4: delta tool_calls tanpa index/id -> dua call terpisah, id unik', asy
         usageEv(),
       ]);
     }
-    return sse(res, [textEv('selesai'), usageEv()]);
+    return sse(res, [textEv('done'), usageEv()]);
   });
   try {
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'buat dua' }];
@@ -181,10 +181,10 @@ test('R5/R4: delta tool_calls tanpa index/id -> dua call terpisah, id unik', asy
   } finally { server.close(); }
 });
 
-// ---------- S4: batas langkah eksplisit (maxSteps terisi) ----------
+// ---------- S4: batas steps eksplisit (maxSteps terisi) ----------
 // Bawaan tak terbatas sejak v0.64.0 (dites di slash-simplify);
 // maxSteps yang diisi pengguna tetap menghentikan loop.
-test('S4: provider selalu minta tool + maxSteps 50 -> berhenti di 50 langkah + baris penutup eksplisit', async () => {
+test('S4: provider selalu minta tool + maxSteps 50 -> stopped di 50 steps + lines penutup eksplisit', async () => {
   const cwd = proj();
   fs.writeFileSync(path.join(cwd, 'target.txt'), 'isi\n');
   let n = 0;
@@ -196,8 +196,8 @@ test('S4: provider selalu minta tool + maxSteps 50 -> berhenti di 50 langkah + b
     const out = { buf: '', write(s) { this.buf += String(s); } };
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'baca terus' }];
     await runTurn(mockCfg(base), messages, { cwd, gate: GATE_YOLO, renderer: new StubRenderer(), out, maxSteps: 50 });
-    assert.strictEqual(n, 51, '50 langkah tool + 1 penutup tanpa tool (temuan 59)');
-    assert.match(out.buf, /Batas 50 langkah tercapai/);
+    assert.strictEqual(n, 51, '50 steps tool + 1 penutup tanpa tool (temuan 59)');
+    assert.match(out.buf, /Limits 50 steps tercapai/);
   } finally { server.close(); }
 });
 
@@ -205,17 +205,17 @@ test('S4: provider selalu minta tool + maxSteps 50 -> berhenti di 50 langkah + b
 test('S1: body /models menggantung -> timeout menembak, bukan hang', async () => {
   const { server, base } = await startMock((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.write('{"data":['); // body tidak pernah selesai
+    res.write('{"data":['); // body tidak pernah done
   });
   try {
     const t0 = Date.now();
-    await assert.rejects(fetchModels({ baseURL: base, apiKey: '' }, { timeoutMs: 400 }), /Provider tidak menjawab dalam 0,4 dtk/);
-    assert.ok(Date.now() - t0 < 3000, 'harus selesai karena timeout, bukan menunggu body');
+    await assert.rejects(fetchModels({ baseURL: base, apiKey: '' }, { timeoutMs: 400 }), /Provider tidak answering dalam 0,4s/);
+    assert.ok(Date.now() - t0 < 3000, 'harus done karena timeout, bukan waiting body');
   } finally { if (server.closeAllConnections) server.closeAllConnections(); server.close(); }
 });
 
-// ---------- S2: regex katastrofik ditolak, grep normal jalan ----------
-test('S2: pola (a+)+$ ditolak seketika; pola & panjang berlebih juga ditolak', async () => {
+// ---------- S2: regex katastrofik denied, grep normal jalan ----------
+test('S2: pola (a+)+$ denied seketika; pola & panjang berlebih juga denied', async () => {
   const cwd = proj();
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'a'.repeat(45) + 'b');
   fs.writeFileSync(path.join(cwd, 'b.txt'), 'halo dunia');
@@ -230,7 +230,7 @@ test('S2: pola (a+)+$ ditolak seketika; pola & panjang berlebih juga ditolak', a
 });
 
 // ---------- S3: read_file file raksasa ----------
-test('S3: file 300MB — limit kecil dibaca via rentang (cepat), tanpa limit ditolak', async () => {
+test('S3: file 300MB — limit kecil dibaca via rentang (cepat), tanpa limit denied', async () => {
   const cwd = proj();
   const f = path.join(cwd, 'big.txt');
   fs.writeFileSync(f, 'BARIS_SATU\n');
@@ -243,17 +243,17 @@ test('S3: file 300MB — limit kecil dibaca via rentang (cepat), tanpa limit dit
   await assert.rejects(execTool('read_file', { path: 'big.txt', limit: 2000 }, { cwd }), /terlalu besar/);
 });
 
-// ---------- S5: /diff & /revert hanya sesi ini ----------
-test('S5: sessionChanges/revertPath disaring penanda sesi', () => {
+// ---------- S5: /diff & /revert hanya session ini ----------
+test('S5: sessionChanges/revertPath disaring penanda session', () => {
   const cwd = proj();
   const f = path.join(cwd, 'f.txt');
   fs.writeFileSync(f, 'v1');
   pushUndo(cwd, 'f.txt', 'v0', 'v1');
   const future = Date.now() + 60000;
-  assert.strictEqual(sessionChanges(cwd, future).length, 0); // entry lama bukan sesi ini
+  assert.strictEqual(sessionChanges(cwd, future).length, 0); // entry lama bukan session ini
   assert.strictEqual(sessionChanges(cwd, 0).length, 1);
   assert.strictEqual(sessionChanges(cwd, Date.now() - 60000).length, 1);
-  assert.strictEqual(revertPath(cwd, 'f.txt', future), null); // di luar cakupan sesi
+  assert.strictEqual(revertPath(cwd, 'f.txt', future), null); // di luar cakupan session
   assert.strictEqual(fs.readFileSync(f, 'utf8'), 'v1'); // tidak disentuh
   const r = revertPath(cwd, 'f.txt', 0);
   assert.ok(r && !r.conflict);
@@ -287,8 +287,8 @@ test('R2: config.json 0600 + ~/.keya 0700, file longgar diperketat saat load', (
   assert.strictEqual(fs.statSync(cfgLib.CONFIG_PATH).mode & 0o777, 0o600);
 });
 
-// ---------- R10: StatusBar menyusut < 6 baris ----------
-test('R10: resize ke rows<6 -> bar nonaktif rapi + region direset', () => {
+// ---------- R10: StatusBar menyusut < 6 lines ----------
+test('R10: resize ke rows<6 -> bar nonactive rapi + region direset', () => {
   const out = { isTTY: true, rows: 24, columns: 80, buf: [], write(s) { this.buf.push(String(s)); } };
   const bar = new ui.StatusBar(out);
   assert.strictEqual(bar.start({ provider: 'p', model: 'm' }), true);
@@ -300,7 +300,7 @@ test('R10: resize ke rows<6 -> bar nonaktif rapi + region direset', () => {
 });
 
 // ---------- S6: antrean TUI bukan jawaban izin ----------
-test('S6: baris terantre sebelum izin tampil TIDAK termakan sebagai jawaban', async () => {
+test('S6: lines terantre sebelum izin tampil TIDAK termakan sebagai jawaban', async () => {
   const tui = new Tui({ version: '0.0.0', cfg: { provider: 'p', model: 'm' }, cwd: proj(), getMode: () => 'ask', onLine: async () => {} });
   tui.draw = () => {};
   tui.lineQueue.push('n'); // user mengetik prompt lain saat agent sibuk
@@ -308,13 +308,13 @@ test('S6: baris terantre sebelum izin tampil TIDAK termakan sebagai jawaban', as
   const wp = tui.waitPermission('izin: bash x');
   wp.then(v => { resolved = v; });
   await sleep(60);
-  assert.strictEqual(resolved, null); // izin masih menunggu jawaban BARU
+  assert.strictEqual(resolved, null); // izin masih waiting jawaban BARU
   assert.deepStrictEqual(tui.lineQueue, ['n']); // prompt user utuh di antrean
   tui.input = 'y';
   tui.submit();
   assert.strictEqual(await wp, 'y');
   assert.strictEqual(resolved, 'y');
-  assert.deepStrictEqual(tui.lineQueue, ['n']); // tetap utuh sesudah izin selesai
+  assert.deepStrictEqual(tui.lineQueue, ['n']); // tetap utuh sesudah izin done
 });
 
 // ---------- T3: REPL linear mengantre input (child process) ----------
@@ -327,7 +327,7 @@ async function waitFor(fn, timeoutMs) {
   }
 }
 
-test('T3: input di tengah giliran diproses BERURUTAN sesudah giliran selesai', { timeout: 30000 }, async () => {
+test('T3: input di tengah giliran diproses BERURUTAN sesudah giliran done', { timeout: 30000 }, async () => {
   let n = 0;
   const { server, base } = await startMock((req, res) => {
     n++;

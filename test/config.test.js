@@ -24,7 +24,7 @@ function runWithHome(home) {
   }
 }
 
-test('config: file rusak -> exit 1 + pesan jelas, file tidak diubah', () => {
+test('config: file rusak -> exit 1 + msgs jelas, file tidak diubah', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'keya-cfg-'));
   fs.mkdirSync(path.join(home, '.keya'), { recursive: true });
   const cfgPath = path.join(home, '.keya', 'config.json');

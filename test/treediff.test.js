@@ -1,6 +1,6 @@
 'use strict';
-// Test mini-diff isi baris berubah di tree eksekusi v0.21.0: data ops
-// (treeDiffData), render baris (miniDiffLines), formatTree childLines,
+// Test mini-diff isi lines berubah di tree eksekusi v0.21.0: data ops
+// (treeDiffData), render lines (miniDiffLines), formatTree childLines,
 // renderer linear berkotak/pipa/toggle/NO_COLOR, panel eksekusi
 // dashboard, config/env, dan PTY asli tugas edit + slash /tampilan treediff.
 const test = require('node:test');
@@ -43,7 +43,7 @@ const fakeOut = (columns, isTTY = true) => {
   return { isTTY, columns, rows: 24, chunks, write(s) { chunks.push(String(s)); }, text() { return screenText(chunks.join('')); }, raw() { return chunks.join(''); } };
 };
 
-test('treeDiffData edit: baris −/+ urut mengikuti diff, konteks tidak ikut', () => {
+test('treeDiffData edit: lines −/+ urut mengikuti diff, konteks tidak ikut', () => {
   const d = treeDiffData('edit_file',
     { path: 'app.js', old_string: 'const lama = 1', new_string: 'const baru = 2\nconsole.log(baru)' },
     { oldContent: 'const lama = 1\ntetap();\n' });
@@ -55,9 +55,9 @@ test('treeDiffData edit: baris −/+ urut mengikuti diff, konteks tidak ikut', (
   assert.deepStrictEqual(frag.lines, ['- lama', '+ baru', '+ baru2']);
 });
 
-test('treeDiffData write: file baru baris awal +, timpa diff isi lama, sama -> null', () => {
+test('treeDiffData write: file baru lines awal +, timpa diff isi lama, sama -> null', () => {
   const baru = treeDiffData('write_file', { path: 'a.js', content: 'satu\ndua\n' }, { oldContent: null });
-  assert.deepStrictEqual(baru.lines, ['+ satu', '+ dua']); // newline akhir bukan baris kosong ekstra
+  assert.deepStrictEqual(baru.lines, ['+ satu', '+ dua']); // newline akhir bukan lines kosong ekstra
   const timpa = treeDiffData('write_file', { path: 'a.js', content: 'a\nx\nc\n' }, { oldContent: 'a\nb\nc\n' });
   assert.deepStrictEqual(timpa.lines, ['- b', '+ x']);
   assert.strictEqual(treeDiffData('write_file', { path: 'a.js', content: 'sama\n' }, { oldContent: 'sama\n' }), null);
@@ -65,12 +65,12 @@ test('treeDiffData write: file baru baris awal +, timpa diff isi lama, sama -> n
   assert.strictEqual(treeDiffData('write_file', { path: 'a.js', content: '' }, { oldContent: null }), null);
 });
 
-test('treeDiffData batas: 30 baris -> 10 tampil + hidden 20; maxLines custom/0', () => {
-  const content = Array.from({ length: 30 }, (_, i) => `baris ${i + 1}`).join('\n');
+test('treeDiffData batas: 30 lines -> 10 tampil + hidden 20; maxLines custom/0', () => {
+  const content = Array.from({ length: 30 }, (_, i) => `lines ${i + 1}`).join('\n');
   const d = treeDiffData('write_file', { path: 'a.txt', content }, { oldContent: null });
   assert.strictEqual(d.lines.length, 10);
-  assert.strictEqual(d.lines[0], '+ baris 1');
-  assert.strictEqual(d.lines[9], '+ baris 10');
+  assert.strictEqual(d.lines[0], '+ lines 1');
+  assert.strictEqual(d.lines[9], '+ lines 10');
   assert.strictEqual(d.hidden, 20);
   const tiga = treeDiffData('write_file', { path: 'a.txt', content }, { oldContent: null }, 3);
   assert.strictEqual(tiga.lines.length, 3);
@@ -81,7 +81,7 @@ test('treeDiffData batas: 30 baris -> 10 tampil + hidden 20; maxLines custom/0',
   const newC = Array.from({ length: 8 }, (_, i) => `baru ${i}`).join('\n');
   const e = treeDiffData('write_file', { path: 'a.txt', content: newC }, { oldContent: oldC });
   assert.strictEqual(e.lines.length, 10);
-  assert.strictEqual(e.hidden, 6); // total 16 baris berubah
+  assert.strictEqual(e.hidden, 6); // total 16 lines berubah
 });
 
 test('treeDiffData biner/bukan teks -> null (hitungan saja)', () => {
@@ -94,35 +94,35 @@ test('treeDiffData biner/bukan teks -> null (hitungan saja)', () => {
 
 test('formatTree childLines: menjorok sejajar anak, cabang tengah + penutup', () => {
   const lines = formatTree([
-    { label: '⚙ edit_file app.js', mark: '✓', dur: '0.1s', child: '+2 −1 baris', childLines: ['− const lama = 1', '+ const baru = 2', '+ console.log(baru)'] },
+    { label: '⚙ edit_file app.js', mark: '✓', dur: '0.1s', child: '+2 −1 lines', childLines: ['− const lama = 1', '+ const baru = 2', '+ console.log(baru)'] },
     { label: '⚙ bash node app.js', mark: '✓', dur: '0.0s', child: '2' },
   ]);
   assert.deepStrictEqual(lines, [
     '├─ ⚙ edit_file app.js ✓ 0.1s',
-    '│    ╰─ +2 −1 baris',
+    '│    ╰─ +2 −1 lines',
     '│       − const lama = 1',
     '│       + const baru = 2',
     '│       + console.log(baru)',
     '╰─ ⚙ bash node app.js ✓ 0.0s',
     '     ╰─ 2',
   ]);
-  const last = formatTree([{ label: '⚙ write_file a.js', mark: '✓', child: '+1 −0 baris', childLines: ['+ isi'] }]);
-  assert.deepStrictEqual(last, ['╰─ ⚙ write_file a.js ✓', '     ╰─ +1 −0 baris', '        + isi']);
+  const last = formatTree([{ label: '⚙ write_file a.js', mark: '✓', child: '+1 −0 lines', childLines: ['+ isi'] }]);
+  assert.deepStrictEqual(last, ['╰─ ⚙ write_file a.js ✓', '     ╰─ +1 −0 lines', '        + isi']);
 });
 
 test('miniDiffLines berwarna: hanya simbol −/+ berwarna tanpa latar, penanda sisa', () => {
   const lines = ui.miniDiffLines(
-    ['- const lama = 1', '+ const baru = "dua";', '… +7 baris lain'],
+    ['- const lama = 1', '+ const baru = "dua";', '… +7 lines lain'],
     40, { path: 'app.js', color: true, syntax: true });
   assert.strictEqual(lines.length, 3);
-  assert.ok(!lines.join('').includes('48;'), 'nol latar baris penuh');
+  assert.ok(!lines.join('').includes('48;'), 'nol latar lines penuh');
   assert.ok(lines[0].includes('\x1b[1;38;5;203m−\x1b[0m '), 'simbol − merah terang tebal saja');
   assert.ok(lines[1].includes('\x1b[1;38;5;82m+\x1b[0m '), 'simbol + hijau terang tebal saja');
   assert.ok(lines[0].includes(hl.PALETTES.default.keyword), 'token keyword tetap ter-highlight');
   assert.ok(lines[1].includes(hl.PALETTES.default.string), 'token string tetap ter-highlight');
   assert.ok(ui.strip(lines[0]).startsWith('− const lama = 1'));
   assert.ok(ui.strip(lines[1]).startsWith('+ const baru'));
-  assert.strictEqual(ui.strip(lines[2]), '… +7 baris lain');
+  assert.strictEqual(ui.strip(lines[2]), '… +7 lines lain');
   assert.ok(lines[2].includes('\x1b[2m'), 'penanda sisa redup');
   for (const l of lines.slice(0, 2)) assert.strictEqual(ui.visLen(l), 40, JSON.stringify(ui.strip(l)));
   // Syntax off: kode polos, simbol tetap berwarna.
@@ -136,8 +136,8 @@ test('miniDiffLines berwarna: hanya simbol −/+ berwarna tanpa latar, penanda s
   for (const l of plain) assert.ok(!l.includes('\x1b['), JSON.stringify(l));
 });
 
-test('miniDiffLines: baris panjang dipotong elipsis satu baris, tab + kontrol aman', () => {
-  const long = ui.miniDiffLines(['+ const pesan = "' + 'kata '.repeat(30) + '";'], 40,
+test('miniDiffLines: lines panjang dipotong elipsis satu lines, tab + kontrol aman', () => {
+  const long = ui.miniDiffLines(['+ const msgs = "' + 'kata '.repeat(30) + '";'], 40,
     { path: 'app.js', color: true, syntax: true });
   assert.strictEqual(long.length, 1);
   assert.strictEqual(ui.visLen(long[0]), 40);
@@ -150,14 +150,14 @@ test('miniDiffLines: baris panjang dipotong elipsis satu baris, tab + kontrol am
 });
 
 test('miniDiffLines plain (NO_COLOR): nol ANSI, isi + awalan − tetap tampil', () => {
-  const lines = ui.miniDiffLines(['- const lama = 1', '+ const baru = 2', '… +3 baris lain'], 40, { plain: true });
-  assert.deepStrictEqual(lines, ['− const lama = 1', '+ const baru = 2', '… +3 baris lain']);
+  const lines = ui.miniDiffLines(['- const lama = 1', '+ const baru = 2', '… +3 lines lain'], 40, { plain: true });
+  assert.deepStrictEqual(lines, ['− const lama = 1', '+ const baru = 2', '… +3 lines lain']);
   for (const l of lines) assert.ok(!l.includes('\x1b['), JSON.stringify(l));
 });
 
 async function editTurn(out, opts) {
   const r = new LinearRenderer(out, null, opts);
-  r.setStatus('berpikir');
+  r.setStatus('thinking');
   r.beginResponse();
   r.text('Siap.\n');
   r.endResponse();
@@ -176,7 +176,7 @@ test('renderer kotak: mini-diff di bawah +2 −1 di dalam kotak, lebar persis', 
   await editTurn(out, { env: {} });
   const lines = out.text().split('\n').filter(Boolean);
   const idx = (re) => lines.findIndex(l => re.test(l));
-  const iChild = idx(/╰─ \+2 −1 baris/);
+  const iChild = idx(/╰─ \+2 −1 lines/);
   const iDel = idx(/const lama = 1/);
   const iAdd = idx(/const baru = 2/);
   const iLog = idx(/console\.log\(baru\)/);
@@ -188,7 +188,7 @@ test('renderer kotak: mini-diff di bawah +2 −1 di dalam kotak, lebar persis', 
   }
 });
 
-test('renderer kotak: write 30 baris -> 10 isi + penanda … +20 baris lain', async () => {
+test('renderer kotak: write 30 lines -> 10 isi + penanda … +20 lines lain', async () => {
   const out = fakeOut(60);
   const r = new LinearRenderer(out, null, { env: {} });
   const content = Array.from({ length: 30 }, (_, i) => `console.log(${i + 1});`).join('\n');
@@ -196,17 +196,17 @@ test('renderer kotak: write 30 baris -> 10 isi + penanda … +20 baris lain', as
   r.toolResult('write_file', 'OK', false, { path: 'a.js', content }, { oldContent: null });
   r.flushTree(true);
   const text = out.text();
-  assert.ok(text.includes('+30 −0 baris'), text);
+  assert.ok(text.includes('+30 −0 lines'), text);
   assert.ok(text.includes('console.log(10);'), text);
   assert.ok(!text.includes('console.log(11);'), text);
   assert.ok(text.includes('… +20 tersembunyi · /expand'), text);
   for (const l of text.split('\n').filter(Boolean)) assert.strictEqual(ui.visLen(l), 60, l);
 });
 
-test('renderer: toggle mati / env KEYA_TREE_DIFF=0 / pipa / gagal = hitungan saja', async () => {
+test('renderer: toggle mati / env KEYA_TREE_DIFF=0 / pipa / failed = hitungan saja', async () => {
   const off = fakeOut(60);
   await editTurn(off, { env: {}, treeDiff: false });
-  assert.ok(off.text().includes('+2 −1 baris') && !off.text().includes('const lama'), off.text());
+  assert.ok(off.text().includes('+2 −1 lines') && !off.text().includes('const lama'), off.text());
   const envOff = fakeOut(60);
   await editTurn(envOff, { env: { KEYA_TREE_DIFF: '0' } });
   assert.ok(!envOff.text().includes('const lama'), envOff.text());
@@ -219,18 +219,18 @@ test('renderer: toggle mati / env KEYA_TREE_DIFF=0 / pipa / gagal = hitungan saj
   rp.toolStart('write_file', { path: 'a.js', content: 'satu\ndua' }, {});
   rp.toolResult('write_file', 'OK', false, { path: 'a.js', content: 'satu\ndua' }, { oldContent: null });
   rp.flushTree(true);
-  assert.ok(pipe.text().includes('+2 −0 baris') && !pipe.text().includes('satu'), pipe.text());
-  // Gagal / ditolak izin: tidak ada mini-diff.
-  const gagal = fakeOut(60);
-  const rg = new LinearRenderer(gagal, null, { env: {} });
+  assert.ok(pipe.text().includes('+2 −0 lines') && !pipe.text().includes('satu'), pipe.text());
+  // Gagal / denied izin: tidak ada mini-diff.
+  const failed = fakeOut(60);
+  const rg = new LinearRenderer(failed, null, { env: {} });
   const args = { path: 'app.js', old_string: 'const lama = 1', new_string: 'const baru = 2' };
   rg.toolStart('edit_file', args, {});
-  rg.toolResult('edit_file', 'Ditolak oleh user.', true, args, { oldContent: 'const lama = 1\n' });
+  rg.toolResult('edit_file', 'Denied oleh user.', true, args, { oldContent: 'const lama = 1\n' });
   rg.flushTree(true);
-  assert.ok(gagal.text().includes('Ditolak oleh user.') && !gagal.text().includes('const baru'), gagal.text());
+  assert.ok(failed.text().includes('Denied oleh user.') && !failed.text().includes('const baru'), failed.text());
 });
 
-test('renderer NO_COLOR TTY: mini-diff tampil polos tanpa ANSI di barisnya', async () => {
+test('renderer NO_COLOR TTY: mini-diff tampil polos tanpa ANSI di lines-nya', async () => {
   const out = fakeOut(60);
   await editTurn(out, { env: { NO_COLOR: '1' } });
   const rawLines = out.raw().split('\n');
@@ -356,9 +356,9 @@ print('FILE_OK' if open(os.path.join(cwd, 'app.js')).read() == 'const baru = 2\\
   child.stdout.on('data', d => { out += d; });
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
-  assert.ok(out.includes('+2 −1 baris'), out);              // anak hitungan
-  assert.ok(out.includes('− const lama = 1'), out);          // isi baris hapus
-  assert.ok(out.includes('+ const baru = 2'), out);          // isi baris tambah
+  assert.ok(out.includes('+2 −1 lines'), out);              // anak hitungan
+  assert.ok(out.includes('− const lama = 1'), out);          // isi lines delete
+  assert.ok(out.includes('+ const baru = 2'), out);          // isi lines tambah
   assert.ok(out.includes('+ console.log(baru)'), out);
   assert.ok(out.includes('RAW_SYM_OK'), out);                // simbol −/+ berwarna, nol latar diff
   assert.ok(out.includes('treediff — mini-diff'), out);          // slash status

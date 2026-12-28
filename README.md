@@ -9,12 +9,12 @@
 # Agentic Keya
 
 [![npm](https://img.shields.io/npm/v/agentic-keya?style=flat-square)](https://www.npmjs.com/package/agentic-keya)
-[![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/lisensi-MIT-green?style=flat-square)](LICENSE)
 [![CI](https://github.com/keika-sy/agentic-keya/actions/workflows/main.yml/badge.svg)](https://github.com/keika-sy/agentic-keya/actions/workflows/main.yml)
 
-**[Instalasi](#-instalasi)** · **[Mulai cepat](#-mulai-cepat)** ·
-**[Tampilan](#-tampilan)** · **[Fitur](#-fitur)** ·
-**[Keamanan](#-keamanan)** · **[Dokumentasi](#-dokumentasi)**
+**[Install](#-install)** · **[Quick start](#-quick-start)** ·
+**[UI](#-ui)** · **[Features](#-features)** ·
+**[Security](#-security)** · **[Docs](#-docs)**
 
 </div>
 
@@ -27,37 +27,37 @@ Node.js builtins saja), tampilan kotak per giliran yang
 sadar lebar layar, dan izin di tangan pengguna: aksi yang mengubah
 sesuatu melewati gate izin, kode pihak ketiga yang benar-benar
 dijalankan (hook/server MCP project) wajib izin terpisah per hash
-isi, sedangkan item prompt project secara bawaan langsung aktif —
+isi, sedangkan item prompt project secara bawaan langsung active —
 jadi bukan semua hal ditanyakan, dan batasnya disebut apa adanya. Providernya bebas, endpoint OpenAI-compatible apa
-pun, tanpa preset bawaan. Endpoint, kunci API, dan model kamu yang
+pun, tanpa preset bawaan. Endpoint, API key, dan model kamu yang
 menentukan.
 
 <div align="center">
 
 | 📱 Betah di Termux | 🔒 Izin di tanganmu | 🪶 Zero dependencies |
 | :---: | :---: | :---: |
-| Kotak per giliran sadar lebar layar, keyboard buka-tutup tidak merusak tampilan. | Aksi yang mengubah sesuatu minta izin; izin terpisah per hash khusus eksekusi pihak ketiga (hook/MCP project); item prompt project aktif bawaan; kelola di `/trust`. | Hanya Node.js builtins. Tidak ada yang perlu diunduh selain paketnya. |
+| Kotak per giliran sadar lebar layar, keyboard buka-tutup tidak merusak tampilan. | Aksi yang mengubah sesuatu minta izin; izin terpisah per hash khusus eksekusi pihak ketiga (hook/MCP project); item prompt project active bawaan; kelola di `/trust`. | Hanya Node.js builtins. Tidak ada yang perlu diunduh selain paketnya. |
 
 </div>
 
-## 📑 Daftar isi
+## 📑 Contents
 
-- [📦 Instalasi](#-instalasi) — npm atau git clone
-- [🚀 Mulai cepat](#-mulai-cepat) — provider pertama + mode izin
-- [🖥️ Tampilan](#-tampilan) — demo sesi + kotak per giliran
-- [✨ Fitur](#-fitur)
-- [🔒 Keamanan](#-keamanan) — gate izin + trust per hash
+- [📦 Install](#-install) — npm atau git clone
+- [🚀 Quick start](#-quick-start) — provider pertama + mode izin
+- [🖥️ UI](#-ui) — demo session + kotak per giliran
+- [✨ Features](#-features)
+- [🔒 Security](#-security) — gate izin + trust per hash
 - [📌 Status](#-status)
-- [📚 Dokumentasi](#-dokumentasi)
-- [📄 Lisensi](#-lisensi)
+- [📚 Docs](#-docs)
+- [📄 License](#-license)
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
-## 📦 Instalasi
+## 📦 Install
 
-Syaratnya satu: **Node.js ≥ 13** (`node --version`). Di Termux pasang dulu dengan `pkg install -y nodejs`. Ada dua cara, pilih salah satu.
+Syaratnya satu: **Node.js ≥ 13** (`node --version`). Di Termux pasang dulu dengan `pkg install -y nodejs`. Ada dua cara, select salah satu.
 
-### Cara 1 — npm
+### Option 1 — npm
 
 ```sh
 npm install -g agentic-keya
@@ -70,9 +70,9 @@ Update-nya:
 npm update -g agentic-keya
 ```
 
-Catatan jujur: paket npm masih tertinggal di 0.30.0; fitur README ini adalah keadaan repo/git yang jauh lebih baru — untuk versi terbaru pakai Cara 2 (git clone) sampai publish npm berikutnya.
+Catatan jujur: paket npm masih tertinggal di 0.30.0; fitur README ini adalah keadaan repo/git yang jauh lebih baru — untuk versi terbaru pakai Option 2 (git clone) sampai publish npm berikutnya.
 
-### Cara 2 — git clone
+### Option 2 — git clone
 
 ```sh
 git clone https://github.com/keika-sy/agentic-keya.git
@@ -89,30 +89,30 @@ juga bisa: `node bin/keya.js`. Update-nya sama di kedua platform:
 git pull && ./install.sh
 ```
 
-Update tidak menghapus atau menimpa config dan sesi di `~/.keya/`.
-Yang bisa menulis ke sana adalah keya sendiri saat kamu mengubah
+Update tidak mengdelete atau menimpa config dan session di `~/.keya/`.
+Yang bisa writing ke sana adalah keya sendiri saat kamu mengubah
 provider/preferensi, atau migrasi format config lama (dengan backup
 `.bak`) — bukan proses update-nya.
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
-## 🚀 Mulai cepat
+## 🚀 Quick start
 
 Sudah terpasang, tinggal sambungkan provider pertama:
 
 ```sh
-keya provider   # menu provider, pilih Tambah provider
+keya provider   # menu provider, select Add provider
 cd ~/project-saya
 keya
 ```
 
 Wizard provider menanyakan nama, baseURL endpoint OpenAI-compatible,
-kunci API (input tersembunyi), lalu model. Sesudah itu beri tugas dalam
+API key (input tersembunyi), lalu model. Sesudah itu beri tugas dalam
 bahasa sehari-hari, misalnya "audit script ini, jangan ubah apa-apa,
 aku cuma mau review".
 
-Mode izinnya tiga: `ask` minta izin tiap aksi yang mengubah sesuatu
-(bawaan), `plan` tidak mengubah project (tulis/edit/bash/`todo` ditolak; web + baca file rahasia tetap minta izin), `yolo` tanpa gate.
+Permission modesnya tiga: `ask` minta izin tiap aksi yang mengubah sesuatu
+(bawaan), `plan` tidak mengubah project (tulis/edit/bash/`todo` denied; web + baca file rahasia tetap minta izin), `yolo` tanpa gate.
 Sekali jalan tanpa REPL juga bisa:
 
 ```sh
@@ -120,45 +120,45 @@ keya --yolo run "tambah fungsi halo di app.js dan tes"
 ```
 
 Hati-hati dengan `--yolo`: semua gate izin dilewati dan shell-nya
-penuh. Pakai hanya di folder yang memang kamu relakan diubah.
-Daftar perintah lengkap, konfigurasi, dan environment variable ada
+penuh. Usage hanya di folder yang memang kamu relakan diubah.
+List perintah lengkap, konfigurasi, dan environment variable ada
 di [docs/mulai-cepat.md](docs/mulai-cepat.md).
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
-## 🖥️ Tampilan
+## 🖥️ UI
 
 Satu giliran = satu kotak. Pesanmu, jawaban, eksekusi tool, dan prompt izin
-semuanya tinggal di dalam kotak yang sama — tidak ada baris yang bocor ke
-tepi layar, ditutup kotak selesai yang menyebut total tokens sesi.
+semuanya tinggal di dalam kotak yang sama — tidak ada lines yang bocor ke
+tepi layar, ditutup kotak done yang menyebut total tokens session.
 Demo di bawah dihasilkan renderer aslinya, teksnya persis:
 
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/demo.svg?v=1" width="100%" alt="Demo sesi Agentic Keya: banner terpusat, kotak header, kotak You, tree eksekusi dengan prompt izin, dan kotak selesai melengkung terpusat">
+<img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/demo.svg?v=1" width="100%" alt="Demo session Agentic Keya: banner terpusat, kotak header, kotak You, tree eksekusi dengan prompt izin, dan kotak done melengkung terpusat">
 
 </div>
 
 Jawaban dirender sebagai markdown sungguhan saat mengalir — heading,
 **bold**, daftar, tabel, dan blok kode berpagar tampil terformat, bukan
-penanda mentah. Saat keya menulis kode, cabang eksekusinya hidup: pena
-bergerak, label `menulis <file>` disapu gradasi, dan penghitung baris naik
+penanda mentah. Saat keya writing kode, cabang eksekusinya hidup: pena
+bergerak, label `writing <file>` disapu gradasi, dan penghitung lines naik
 menuju totalnya sebelum ditutup cabang final `✓`.
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
-## ✨ Fitur
+## ✨ Features
 
 - Agent penuh: baca/tulis/edit file, `bash`, git, search internet,
   gambar untuk model vision. Path file terkunci ke folder project.
-- Tampilan kotak per giliran, tree eksekusi, mini-diff, render
+- UI kotak per giliran, tree eksekusi, mini-diff, render
   markdown, dan syntax highlighting 18 bahasa. Tema warna `/theme`:
   bawaan, mint, ungu, oranye, merah muda, matrix, mono, sunset.
-- Titik status provider di header (`● sehat`/`● lambat`/`● gagal`/
-  `○ belum diketahui`) dari request nyata + satu probe hemat saat
+- Titik status provider di header (`● ok`/`● slow`/`● failed`/
+  `○ unknown`) dari request nyata + satu probe hemat saat
   startup/ganti provider — tanpa polling. Banner besar hanya awal
-  sesi; header berikutnya ringkas satu baris (`/banner`, `/tampilan header`).
-- Provider/model diganti di tengah sesi lewat menu panah + filter ketik (tersimpan di config);
+  session; header berikutnya ringkas satu lines (`/banner`, `/tampilan header`).
+- Provider/model diganti di tengah session lewat menu panah + filter ketik (tersimpan di config);
   picker yang sama untuk `/theme` (pratinjau langsung), `/skills`, `/agents`, `/commands`, `/trust`, `/mcp`, `/fallback`, `/rewind` + checkpoint, `/todo`, `/jobs`, `/queue`, `/combo`.
 - Sesi bisa dimundurkan: checkpoint + `/rollback`, `/rewind`, `/undo`.
   Ada juga `/goal` dan `/review` (termasuk `--thermos`: dua rubrik paralel
@@ -170,25 +170,25 @@ menuju totalnya sebelum ditutup cabang final `✓`.
 - Bisa diperluas tanpa mengubah kode: skills, custom commands,
   rules, subagent, hooks, dan server MCP (stdio + streamable HTTP).
 - `multi_edit` atomik beberapa file satu izin, tool `todo`
-  persisten per project antar sesi (`/todo`, tersimpan di
+  persisten per project antar session (`/todo`, tersimpan di
   `~/.keya/todos` di luar repo), dan diagnostik sintaks JS/JSON
   sesudah edit. Server MCP streamable HTTP ber-OAuth didukung:
   `"oauth": true` + `/mcp login <nama>` (discovery, PKCE,
   refresh otomatis; token di `~/.keya/mcp-oauth.json` 0600,
   cabut dengan `/mcp logout <nama>`). Headless:
   `keya run --json` + prompt stdin. Sesi bisa dicari dari isinya
-  (`/sessions cari`), diekspor (`/sessions ekspor md|json`), dan dihapus
-  (picker `/sessions`: Enter buka, Ctrl+D hapus).
-- Tahan jaringan putus: failover otomatis ke provider cadangan
+  (`/sessions cari`), diekspor (`/sessions ekspor md|json`), dan didelete
+  (picker `/sessions`: Enter buka, Ctrl+D delete).
+- Tahan jaringan putus: failover otomatis ke fallback provider
   (`/fallback`), prompt offline diantre persisten dan terkirim saat
   koneksi balik (`/queue`, `/queue lanjut` tanpa mengulang tool), budget
-  token sesi mode hemat kuota (`/budget`, mati bila belum diatur). Combo models (`/combo`): daftar model bernama lintas provider, strategi fallback/rotasi/vote (vote = suara mayoritas teks singkat tanpa tool, biaya tokens berlipat disebut sebelum jalan); muncul di `/models`, header combo + model aktif, `/cost` per anggota.
+  token session mode hemat kuota (`/budget`, mati bila belum diatur). Combo models (`/combo`): daftar model bernama lintas provider, strategi fallback/rotasi/vote (vote = suara mayoritas teks singkat tanpa tool, biaya tokens berlipat disebut sebelum jalan); muncul di `/models`, header combo + model active, `/cost` per anggota.
 - Jujur soal biaya dan konteks: `/cost` per model+provider,
-  `/context` per kategori, `/doctor` cek kesehatan
+  `/context` per kategori, `/doctor` cek keokan
   config/provider/skills/agent/hook/MCP/Node/git/folder project
-  (tidak mengubah file; menghubungi provider).
-- Input multi-baris dan tempelan apa adanya. <kbd>Alt</kbd>+<kbd>Enter</kbd>
-  baris baru, Enter mengirim, <kbd>Ctrl</kbd>+<kbd>C</kbd> membatalkan
+  (tidak mengubah file; contacting provider).
+- Input multi-lines dan tempelan apa adanya. <kbd>Alt</kbd>+<kbd>Enter</kbd>
+  lines baru, Enter mengirim, <kbd>Ctrl</kbd>+<kbd>C</kbd> membatalkan
   giliran yang sedang jalan.
 
 Detail tiap fitur, termasuk batasnya, ada di [docs/fitur.md](docs/fitur.md).
@@ -197,11 +197,11 @@ Alur satu giliran dan diagram arsitekturnya ada di
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
-## 🔒 Keamanan
+## 🔒 Security
 
 Setiap aksi yang mengubah sesuatu melewati gate izin sesuai mode.
 File project pihak ketiga dibagi dua lapis. Item prompt — skills,
-commands, rules, subagent, instruksi — secara bawaan langsung aktif,
+commands, rules, subagent, instruksi — secara bawaan langsung active,
 jadi awalan startup bersih. Item eksekusi — hooks dan server MCP
 project, kode yang benar-benar dijalankan — selalu wajib izin sekali
 per hash isi sebelum jalan/di-start, di mode apa pun. Pengelolaan
@@ -214,20 +214,20 @@ Model izin lengkap dan batasnya ada di
 
 ## 📌 Status
 
-Versi 0.64.0, suite test 766 hijau. Keya dipakai harian di Termux dan Linux. Yang belum terbukti di HP tidak diklaim selesai, dan batas tiap
-fitur ditulis apa adanya di dokumennya. Keputusan yang disengaja,
+Versi 0.65.0, suite test 769 hijau. Keya dipakai harian di Termux dan Linux. Yang belum terbukti di HP tidak diklaim done, dan batas tiap
+fitur ditulis apa adanya di dokumennya. Design decisions,
 misalnya tidak ada preset provider dan tidak ada klik mouse untuk
 diff, dicatat di [docs/roadmap.md](docs/roadmap.md).
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
-## 📚 Dokumentasi
+## 📚 Docs
 
-- [Fitur](docs/fitur.md) — kemampuan lengkap per kelompok
-- [Mulai cepat](docs/mulai-cepat.md) — instalasi dua cara, perintah, konfigurasi, env
-- [Arsitektur](docs/arsitektur.md) — struktur kode dan state lokal
-- [Keamanan](docs/keamanan.md) — model izin dan batasnya
-- [Pengembangan](docs/pengembangan.md) — test dan konvensi
+- [Features](docs/fitur.md) — kemampuan lengkap per kelompok
+- [Quick start](docs/mulai-cepat.md) — instalasi dua cara, perintah, konfigurasi, env
+- [Architecture](docs/arsitektur.md) — struktur kode dan state lokal
+- [Security](docs/keamanan.md) — model izin dan batasnya
+- [Development](docs/pengembangan.md) — test dan konvensi
 - [FAQ](docs/faq.md)
 - [Roadmap & status](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
@@ -235,7 +235,7 @@ diff, dicatat di [docs/roadmap.md](docs/roadmap.md).
 
 <img src="https://raw.githubusercontent.com/keika-sy/agentic-keya/main/assets/divider.svg?v=1" width="100%" alt="">
 
-## 📄 Lisensi
+## 📄 License
 
 [MIT](LICENSE)
 

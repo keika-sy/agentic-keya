@@ -1,8 +1,8 @@
 'use strict';
-// Mode swarm otomatis (v0.36.0): /swarm saklar sesi + config + env,
+// Mode swarm otomatis (v0.36.0): /swarm saklar session + config + env,
 // koordinator membagi tugas besar ke lane spawn_agent PARALEL,
 // tugas kecil dikerjakan langsung, Ctrl+C membatalkan semua lane,
-// budget token gabungan, lane gagal tidak membunuh lane lain.
+// budget token gabungan, lane failed tidak membunuh lane lain.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -88,7 +88,7 @@ test('swarm: tugas besar -> lane spawn_agent paralel bersamaan lalu sintesis', a
       const toolText = body.messages.filter(m => m.role === 'tool').map(msgText).join('\n');
       assert.match(toolText, /temuan keamanan/);
       assert.match(toolText, /temuan konsistensi/);
-      return sse(res, [textEv('Sintesis swarm: kedua lane selesai.', usageEv)]);
+      return sse(res, [textEv('Sintesis swarm: kedua lane done.', usageEv)]);
     }
     // Lane anak: tahan sebentar supaya tumpang tindih terbukti.
     active++; maxActive = Math.max(maxActive, active);
@@ -114,7 +114,7 @@ test('swarm: tugas besar -> lane spawn_agent paralel bersamaan lalu sintesis', a
     await runTurn(cfgFor(base, { swarm: { enabled: true, maxAgents: 5 } }), messages, {
       cwd: proj, gate: gateYolo(), out: outSink(), renderer, sessionStats: stats, home,
     });
-    assert.ok(maxActive >= 2, `lane jalan bersamaan (maks aktif ${maxActive})`);
+    assert.ok(maxActive >= 2, `lane jalan bersamaan (maks active ${maxActive})`);
     assert.strictEqual(coordinatorCalls, 2, 'koordinator: bagi lane lalu sintesis');
     const final = messages[messages.length - 1];
     assert.match(final.content, /Sintesis swarm/);
@@ -164,7 +164,7 @@ test('swarm: tugas kecil dikerjakan langsung tanpa spawn; swarm off perilaku lam
   } finally { srv.close(); }
 });
 
-test('swarm: lane gagal tidak membunuh lane lain; laporan menyebut kegagalan', async () => {
+test('swarm: lane failed tidak membunuh lane lain; laporan menyebut kegagalan', async () => {
   const { runTurn } = require('../lib/agent');
   const home = tmp('keya-swarm-home-');
   const proj = tmp('keya-swarm-proj-');
@@ -172,12 +172,12 @@ test('swarm: lane gagal tidak membunuh lane lain; laporan menyebut kegagalan', a
     if (isCoordinator(body) && !hasToolResult(body)) {
       const calls = [
         { index: 0, id: 'c1', function: { name: 'spawn_agent', arguments: JSON.stringify({ lane: 'rusak', agent: 'tidak-ada', task: 'Lane rusak: kerjakan.' }) } },
-        { index: 1, id: 'c2', function: { name: 'spawn_agent', arguments: JSON.stringify({ lane: 'sehat', task: 'Lane sehat: kerjakan.' }) } },
+        { index: 1, id: 'c2', function: { name: 'spawn_agent', arguments: JSON.stringify({ lane: 'ok', task: 'Lane ok: kerjakan.' }) } },
       ];
       return sse(res, [{ choices: [{ delta: { tool_calls: calls } }] }, textEv('', usageEv)]);
     }
-    if (isCoordinator(body)) return sse(res, [textEv('Sintesis: satu lane gagal, satu selesai.', usageEv)]);
-    return sse(res, [textEv('hasil lane sehat', usageEv)]);
+    if (isCoordinator(body)) return sse(res, [textEv('Sintesis: satu lane failed, satu done.', usageEv)]);
+    return sse(res, [textEv('hasil lane ok', usageEv)]);
   }));
   try {
     const messages = [
@@ -189,8 +189,8 @@ test('swarm: lane gagal tidak membunuh lane lain; laporan menyebut kegagalan', a
     });
     const toolResults = messages.filter(m => m.role === 'tool').map(msgText);
     assert.strictEqual(toolResults.length, 2);
-    assert.ok(toolResults.some(t => /tidak ditemukan|✗/.test(t)), 'lane gagal dilaporkan: ' + toolResults.join(' | '));
-    assert.ok(toolResults.some(t => /hasil lane sehat/.test(t)), 'lane sehat tetap selesai');
+    assert.ok(toolResults.some(t => /tidak ditemukan|✗/.test(t)), 'lane failed dilaporkan: ' + toolResults.join(' | '));
+    assert.ok(toolResults.some(t => /hasil lane ok/.test(t)), 'lane ok tetap done');
     assert.match(messages[messages.length - 1].content, /Sintesis/);
   } finally { srv.close(); }
 });
@@ -211,7 +211,7 @@ test('swarm: Ctrl+C membatalkan semua lane', async () => {
     if (isCoordinator(body)) return sse(res, [textEv('tidak boleh sampai sini', usageEv)]);
     childStarted++;
     await sleep(5000);
-    if (!res.destroyed) sse(res, [textEv('terlambat', usageEv)]);
+    if (!res.destroyed) sse(res, [textEv('terslow', usageEv)]);
   }));
   try {
     const ctrl = new AbortController();
@@ -227,9 +227,9 @@ test('swarm: Ctrl+C membatalkan semua lane', async () => {
     assert.strictEqual(childStarted, 2, 'kedua lane mulai');
     ctrl.abort();
     await assert.rejects(turn, (e) => e.name === 'AbortError');
-    assert.ok(Date.now() - t0 < 4000, 'batal cepat, tidak menunggu lane selesai');
+    assert.ok(Date.now() - t0 < 4000, 'cancel cepat, tidak waiting lane done');
     const toolResults = messages.filter(m => m.role === 'tool');
-    assert.strictEqual(toolResults.length, 2, 'kedua tool_call berpasangan hasil batal');
+    assert.strictEqual(toolResults.length, 2, 'kedua tool_call berpasangan hasil cancel');
   } finally { srv.close(); }
 });
 
@@ -263,7 +263,7 @@ test('swarm: budget token gabungan menghentikan lane berikut', async () => {
     await runTurn(cfgFor(base, { swarm: { enabled: true, maxAgents: 5 }, tokenBudget: 1000 }), messages, {
       cwd: proj, gate: gateYolo(), out: outSink(), home, sessionStats: stats,
     }).catch(e => {
-      assert.match(e.message, /budget/i, 'berhenti karena budget gabungan: ' + e.message);
+      assert.match(e.message, /budget/i, 'stopped karena budget gabungan: ' + e.message);
     });
     assert.ok(stats.total >= 990, 'total gabungan tercatat: ' + stats.total);
     assert.ok(childRequests <= 2, 'lane tidak beranak request tanpa batas');
@@ -288,8 +288,8 @@ test('swarm: /swarm saklar tersimpan config + tampil di header; env menang', asy
     };
     let out = run('/swarm\n/swarm on\n/swarm\n/tampilan header\n/exit\n');
     assert.match(out, /\[swarm\] mati/i);
-    assert.match(out, /\[swarm\] aktif.*maks 5/i);
-    assert.match(out, /swarm.*5/i, 'header menyebut swarm aktif + maks');
+    assert.match(out, /\[swarm\] active.*maks 5/i);
+    assert.match(out, /swarm.*5/i, 'header menyebut swarm active + maks');
     let saved = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
     assert.deepStrictEqual(saved.swarm, { enabled: true, maxAgents: 5 }, 'tersimpan di config');
     out = run('/swarm 3\n/swarm off\n/swarm\n/exit\n');
@@ -297,6 +297,6 @@ test('swarm: /swarm saklar tersimpan config + tampil di header; env menang', asy
     saved = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
     assert.deepStrictEqual(saved.swarm, { enabled: false, maxAgents: 3 });
     out = run('/swarm\n/exit\n', { KEYA_SWARM: '1', KEYA_SWARM_MAX_AGENTS: '4' });
-    assert.match(out, /\[swarm\] aktif.*maks 4/i, 'env KEYA_SWARM + KEYA_SWARM_MAX_AGENTS menang');
+    assert.match(out, /\[swarm\] active.*maks 4/i, 'env KEYA_SWARM + KEYA_SWARM_MAX_AGENTS menang');
   } finally { srv.close(); }
 });

@@ -1,5 +1,5 @@
 'use strict';
-// Test v0.17.0: animasi menulis kode (frame murni + renderer + PTY
+// Test v0.17.0: animasi writing kode (frame murni + renderer + PTY
 // ask-mode) dan README profesional (anchor, badge, tanpa brand lain /
 // domain pribadi, perintah cocok dengan --help & slash REPL).
 const test = require('node:test');
@@ -12,33 +12,33 @@ const { writingFrame, writeLineTotal, writingShown, LinearRenderer } = require('
 
 const strip = ui.strip;
 
-// ---------- frame menulis (murni) ----------
-test('anim menulis: label verb + file + penghitung naik menuju total', () => {
-  const args = { path: 'app.js', content: Array.from({ length: 40 }, (_, i) => 'baris' + i).join('\n') };
+// ---------- frame writing (murni) ----------
+test('anim writing: label verb + file + penghitung naik menuju total', () => {
+  const args = { path: 'app.js', content: Array.from({ length: 40 }, (_, i) => 'lines' + i).join('\n') };
   const f0 = strip(writingFrame('write_file', args, 0, 0));
   const f1 = strip(writingFrame('write_file', args, 1, 400));
   const f2 = strip(writingFrame('write_file', args, 2, 2000));
-  assert.match(f0, /✎ menulis app\.js/);
-  assert.match(f1, /✐ menulis app\.js/); // pena bergantian
-  const shown = (f) => Number(f.match(/\+(\d+)\/40 baris/)[1]);
+  assert.match(f0, /✎ writing app\.js/);
+  assert.match(f1, /✐ writing app\.js/); // pena bergantian
+  const shown = (f) => Number(f.match(/\+(\d+)\/40 lines/)[1]);
   assert.ok(shown(f0) >= 1 && shown(f0) < shown(f1), `${f0} -> ${f1}`);
   assert.ok(shown(f1) < shown(f2) && shown(f2) <= 40, `${f1} -> ${f2}`);
   assert.match(f2, /▓/); // bilah progres terisi
 });
 
-test('anim menulis: edit_file = mengedit, total dari new_string; kosong aman', () => {
+test('anim writing: edit_file = editing, total dari new_string; kosong aman', () => {
   assert.strictEqual(writeLineTotal('edit_file', { new_string: 'a\nb\nc' }), 3);
   assert.strictEqual(writeLineTotal('write_file', { content: '' }), 0);
   assert.strictEqual(writeLineTotal('bash', { command: 'ls' }), 0);
   const f = strip(writingFrame('edit_file', { path: 'x.js', old_string: 'a', new_string: 'a\nb' }, 0, 100));
-  assert.match(f, /mengedit x\.js/);
-  assert.match(f, /\+[12]\/2 baris/);
+  assert.match(f, /editing x\.js/);
+  assert.match(f, /\+[12]\/2 lines/);
   const kosong = strip(writingFrame('write_file', { path: 'kosong.txt', content: '' }, 0, 100));
-  assert.match(kosong, /menulis kosong\.txt/);
-  assert.ok(!kosong.includes('/0 baris'));
+  assert.match(kosong, /writing kosong\.txt/);
+  assert.ok(!kosong.includes('/0 lines'));
 });
 
-test('anim menulis: writingShown monoton, tidak pernah melewati total', () => {
+test('anim writing: writingShown monoton, tidak pernah melewati total', () => {
   let prev = 0;
   for (const ms of [0, 50, 100, 250, 500, 1000, 3000, 60000]) {
     const s = writingShown(100, ms);
@@ -49,7 +49,7 @@ test('anim menulis: writingShown monoton, tidak pernah melewati total', () => {
 });
 
 // ---------- renderer: statis tanpa animasi (pipa/NO_ANIM) ----------
-test('anim menulis: renderer non-TTY tidak mengeluarkan frame animasi', () => {
+test('anim writing: renderer non-TTY tidak mengeluarkan frame animasi', () => {
   const chunks = [];
   const out = { isTTY: false, columns: 80, rows: 24, write(s) { chunks.push(String(s)); } };
   const r = new LinearRenderer(out, null, { box: false });
@@ -58,11 +58,11 @@ test('anim menulis: renderer non-TTY tidak mengeluarkan frame animasi', () => {
   r.toolResult('write_file', 'OK', false, { path: 'a.js', content: 'satu\ndua' }, { oldContent: null });
   r.endResponse();
   const raw = chunks.join('');
-  assert.ok(!raw.includes('menulis a.js'), raw); // nol frame animasi di pipa
+  assert.ok(!raw.includes('writing a.js'), raw); // nol frame animasi di pipa
   assert.ok(!raw.includes('✎') && !raw.includes('✐'), raw);
 });
 
-test('anim menulis: KEYA_NO_ANIM=1 mematikan animEnabled', () => {
+test('anim writing: KEYA_NO_ANIM=1 mematikan animEnabled', () => {
   const prev = process.env.KEYA_NO_ANIM;
   process.env.KEYA_NO_ANIM = '1';
   try { assert.strictEqual(ui.animEnabled(), false); }
@@ -113,7 +113,7 @@ test('README: badge shields terbentuk benar, versi tunggal cocok package.json', 
   const badges = [...readme.matchAll(/img\.shields\.io\/badge\/([^)\s]+)/g)].map(m => m[1]);
   assert.ok(badges.length >= 1 && badges.length <= 3, 'badge kecil maks 3: ' + badges.join(','));
   // Badge versi cukup satu: dinamis dari npm. Badge statis versi
-  // dobel dirapikan v0.31.2; versi tertulis dijaga di baris Status.
+  // dobel dirapikan v0.31.2; versi tertulis dijaga di lines Status.
   assert.ok(readme.includes('img.shields.io/npm/v/agentic-keya'), 'badge versi npm dinamis');
   assert.ok(!badges.some(b => b.includes('versi-')), 'tanpa badge versi statis dobel');
   assert.ok(readme.includes('Versi ' + pkg.version + ','), 'versi Status = package.json');
@@ -135,7 +135,7 @@ test('README: perintah & slash yang didokumentasikan benar-benar ada', () => {
 });
 
 // ---------- PTY asli: ask-mode tugas tulis file, animasi tampil ----------
-test('PTY: animasi menulis tampil, cabang final bersih (ask-mode)', { timeout: 30000 }, async (t) => {
+test('PTY: animasi writing tampil, cabang final bersih (ask-mode)', { timeout: 30000 }, async (t) => {
   if (spawnSync('python3', ['-c', 'import pty']).status !== 0) return t.skip('python3/pty tidak tersedia');
   const driver = `
 import os, pty, time, json, threading, tempfile, select, re, signal, fcntl, termios, struct
@@ -184,8 +184,8 @@ def drain(sec):
             out += d
 def drain_until(marker, sec=12.0):
     # Tunggu penanda nyata, bukan tidur tetap: di CI Node 13 startup
-    # + giliran bisa lebih lambat dari jendela tetap, dan 'y' yang
-    # tiba sebelum prompt izin masuk antrean baris (bukan jawaban
+    # + giliran bisa lebih slow dari jendela tetap, dan 'y' yang
+    # tiba sebelum prompt izin masuk antrean lines (bukan jawaban
     # izin) sehingga giliran menggantung.
     end = time.time() + sec
     while time.time() < end:
@@ -210,9 +210,9 @@ print('FILE_OK' if os.path.exists(os.path.join(cwd, 'tulis.js')) else 'FILE_MISS
   child.stdout.on('data', d => { out += d; });
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
-  assert.ok(out.includes('menulis tulis.js'), out);          // frame animasi tampil
-  assert.ok(/\+[0-9]+\/40 baris/.test(out), out);           // penghitung baris
-  assert.ok(out.includes('menulis tulis.js ✓'), out);    // cabang final bersih
-  assert.ok(out.includes('+40 −0 baris'), out);             // anak ringkasan final
+  assert.ok(out.includes('writing tulis.js'), out);          // frame animasi tampil
+  assert.ok(/\+[0-9]+\/40 lines/.test(out), out);           // penghitung lines
+  assert.ok(out.includes('writing tulis.js ✓'), out);    // cabang final bersih
+  assert.ok(out.includes('+40 −0 lines'), out);             // anak ringkasan final
   assert.ok(out.includes('FILE_OK'), out);
 });

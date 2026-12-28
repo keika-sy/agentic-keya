@@ -47,9 +47,9 @@ test('42: /trust menampilkan perintah hook + URL/command MCP, nilai env/header t
       getMessages: () => [], setMessages: () => {}, isTTY: false,
     };
     const r = await processSlash('/trust', ctx);
-    assert.match(r.output, /akan menjalankan: PreToolUse \[bash\]: echo hook-rahasia-perintah/);
-    assert.match(r.output, /akan menghubungi: https:\/\/mcp\.example\.com\/mcp\?api_key=\*\*\*/);
-    assert.match(r.output, /akan menjalankan: node server\.js/);
+    assert.match(r.output, /akan running: PreToolUse \[bash\]: echo hook-rahasia-perintah/);
+    assert.match(r.output, /akan contacting: https:\/\/mcp\.example\.com\/mcp\?api_key=\*\*\*/);
+    assert.match(r.output, /akan running: node server\.js/);
     assert.match(r.output, /env: TOKEN_X \(nilai tidak ditampilkan\)/);
     assert.ok(!r.output.includes('JANGAN-TAMPIL'), 'nilai kredensial tidak tampil: ' + r.output);
   } finally {
@@ -67,11 +67,11 @@ test('43: bidi/zero-width dibuang; queue/snippet/job/model bersih', () => {
   assert.ok(!/[\u202E\u200B\x1b]/.test(q), q);
   const sessions = require('../lib/sessions');
   const snip = sessions.sessionSnippet(
-    [{ role: 'user', content: 'tolong \u202E\x1b[2Jhapus' }], '');
+    [{ role: 'user', content: 'tolong \u202E\x1b[2Jdelete' }], '');
   assert.ok(!/[\u202E\x1b]/.test(snip), snip);
   const jobs = require('../lib/jobs');
   const jobText = jobs.formatJob({
-    id: 1, status: 'gagal', command: 'echo \u202Ejahat', output: 'baris\x1b[31m merah\u200B',
+    id: 1, status: 'failed', command: 'echo \u202Ejahat', output: 'lines\x1b[31m merah\u200B',
     startedAt: Date.now(), endedAt: Date.now(), exitCode: 1,
   });
   assert.ok(!/[\u202E\u200B\x1b]/.test(jobText), jobText);
@@ -91,7 +91,7 @@ test('44: redactUrl query kredensial + scrub JSON apiKey', () => {
   assert.ok(!scrubbed.includes('RAHASIA3') && !scrubbed.includes('RAHASIA4'), scrubbed);
 });
 
-test('44: redirect provider lintas origin ditolak, body tidak terkirim ulang', async () => {
+test('44: redirect provider lintas origin denied, body tidak terkirim ulang', async () => {
   let evilHits = 0;
   const evil = await mockServer(async (req, res) => {
     evilHits++; await readReq(req); res.writeHead(200); res.end('{}');
@@ -110,7 +110,7 @@ test('44: redirect provider lintas origin ditolak, body tidak terkirim ulang', a
   } finally { main.srv.close(); evil.srv.close(); }
 });
 
-test('44: body cap dibaca saat mengalir (readTextCapped berhenti di cap)', async () => {
+test('44: body cap dibaca saat mengalir (readTextCapped stopped di cap)', async () => {
   const { readTextCapped } = require('../lib/compat');
   let cancelled = false;
   const chunks = [new Uint8Array(1000).fill(97), new Uint8Array(1000).fill(98),
@@ -139,18 +139,18 @@ test('44: queue rusak dicadangkan sebelum ditimpa; ekspor tidak menimpa tanpa ko
   assert.strictEqual(resilience.loadQueue(file).items.length, 1);
 
   const proj = tmp('keya-exp44-');
-  fs.writeFileSync(path.join(proj, 'keluar.md'), 'ISI LAMA');
+  fs.writeFileSync(path.join(proj, 'quit.md'), 'ISI LAMA');
   const { processSlash } = require('../lib/cli-slash');
   const ctx = {
     cwd: proj, cfg: {}, gate: { mode: 'ask', interactive: false }, isTTY: false,
     getMessages: () => [{ role: 'user', content: 'halo' }], setMessages: () => {},
   };
-  const refused = await processSlash('/sessions ekspor md keluar.md', ctx);
+  const refused = await processSlash('/sessions ekspor md quit.md', ctx);
   assert.match(refused.output, /tidak ditimpa tanpa konfirmasi/);
-  assert.strictEqual(fs.readFileSync(path.join(proj, 'keluar.md'), 'utf8'), 'ISI LAMA');
-  const forced = await processSlash('/sessions ekspor md keluar.md --force', ctx);
-  assert.match(forced.output, /\[ekspor sesi\]/);
-  assert.match(fs.readFileSync(path.join(proj, 'keluar.md'), 'utf8'), /halo/);
+  assert.strictEqual(fs.readFileSync(path.join(proj, 'quit.md'), 'utf8'), 'ISI LAMA');
+  const forced = await processSlash('/sessions ekspor md quit.md --force', ctx);
+  assert.match(forced.output, /\[ekspor session\]/);
+  assert.match(fs.readFileSync(path.join(proj, 'quit.md'), 'utf8'), /halo/);
 });
 
 test('44: MCP OAuth menolak endpoint https IP privat literal', async () => {
@@ -242,8 +242,8 @@ test('46: replay cabang merah untuk bash exit nonzero + dibatalkan; hijau untuk 
   const call = (id) => ({ id, function: { name: 'bash', arguments: '{"command":"false"}' } });
   const results = new Map([
     ['a', 'output\n[exit] 1'],
-    ['b', 'Dibatalkan oleh user (Ctrl+C) — tool tidak dijalankan.'],
-    ['c', 'semua beres, tidak ada yang gagal'],
+    ['b', 'Dibatalkan oleh user (Ctrl+C) — tool not run.'],
+    ['c', 'semua beres, tidak ada yang failed'],
     ['d', 'Status tool bash tidak diketahui: giliran terputus'],
   ]);
   assert.strictEqual(replayCall(call('a'), results).err, true);
@@ -272,7 +272,7 @@ test('46: compact tanpa ack karangan; tree finalize diam saat geometri berubah',
   const r = new LinearRenderer(outStream, null, {});
   r._lastTreeLines = 1;
   r._lastTreeGeom = '80x24';
-  outStream.rows = 12; // keyboard HP membuka: geometri berubah
+  outStream.rows = 12; // keyboard HP opening: geometri berubah
   r._finalizeLastTreeItem({ _printed: true, name: 'bash', label: 'x' });
   assert.strictEqual(writes.length, 0, 'tidak redraw buta sesudah resize');
 });
@@ -293,17 +293,17 @@ test('47: CHANGELOG 0.46 + FAQ persona/bebas + SECURITY.md ada', () => {
 });
 
 // ---------- 48: istilah/label/markdown sempit ----------
-test('48: label tool manusiawi, timeout dtk, tabel sempit tumpuk utuh', () => {
+test('48: label tool manusiawi, timeouts, tabel sempit tumpuk utuh', () => {
   const copy = require('../lib/copy');
-  assert.strictEqual(copy.toolHumanName('multi_edit'), 'Edit beberapa file');
-  assert.strictEqual(copy.toolHumanName('todo'), 'Daftar tugas');
-  assert.strictEqual(copy.toolHumanName('glob'), 'Cari file pola');
+  assert.strictEqual(copy.toolHumanName('multi_edit'), 'Edit files');
+  assert.strictEqual(copy.toolHumanName('todo'), 'Todo');
+  assert.strictEqual(copy.toolHumanName('glob'), 'Glob');
   const hooks = require('../lib/hooks');
   const text = hooks.formatHooks({
     hooks: [{ event: 'PreToolUse', matcher: null, command: 'echo x', source: 'global', timeout: 10, trusted: true }],
     files: [], problems: [],
   });
-  assert.match(text, /timeout 10 dtk/);
+  assert.match(text, /timeout 10s/);
   assert.ok(!/timeout 10d\)/.test(text));
 
   const { renderMarkdown } = require('../lib/markdown');
@@ -314,7 +314,7 @@ test('48: label tool manusiawi, timeout dtk, tabel sempit tumpuk utuh', () => {
     const joined = lines.join('\n');
     assert.ok(joined.includes('src/components/Button.tsx'), `w${w}: isi utuh\n${joined}`);
     assert.ok(joined.replace(/\s+/g, ' ').includes('komponen tombol utama aplikasi'), `w${w}:\n${joined}`);
-    for (const l of lines) assert.ok(l.length <= w, `w${w} baris ${l.length}: ${l}`);
+    for (const l of lines) assert.ok(l.length <= w, `w${w} lines ${l.length}: ${l}`);
   }
 });
 

@@ -1,5 +1,5 @@
 'use strict';
-// Perilaku trust lama kini mode ketat (bawaan v0.29.11 percaya).
+// Behavior trust lama kini mode ketat (bawaan v0.29.11 percaya).
 process.env.KEYA_TRUST_PROJECT = '0';
 // Test v0.27.0 — Fase 2: subagent (.keya/agents + tool spawn_agent,
 // delegasi frontmatter agent: custom command) dan hooks
@@ -91,7 +91,7 @@ function bodyOf(req, cb) {
 }
 
 // ---------- definisi agent ----------
-test('agents: parsing frontmatter, project belum dipercaya tidak menimpa global, tools list, trust, format', () => {
+test('agents: parsing frontmatter, project untrusted tidak menimpa global, tools list, trust, format', () => {
   const { discoverAgents, findAgent, formatAgents } = require('../lib/agents');
   const home = tmp('keya-v027-home-');
   const proj = tmp('keya-v027-proj-');
@@ -105,24 +105,24 @@ test('agents: parsing frontmatter, project belum dipercaya tidak menimpa global,
   const r = discoverAgents({ cwd: proj, home });
   const rev = findAgent(r, 'REVIEWER');
   assert.ok(rev, 'reviewer ditemukan (case-insensitive)');
-  // v0.32.1: versi project yang belum dipercaya TIDAK menimpa global
+  // v0.32.1: versi project yang untrusted TIDAK menimpa global
   // (mode ketat di test ini) — global tetap yang dipakai findAgent,
   // versi project tetap terdaftar untuk di-/trust.
-  assert.strictEqual(rev.source, 'global', 'global tetap aktif selama project belum dipercaya');
+  assert.strictEqual(rev.source, 'global', 'global tetap active selama project untrusted');
   assert.strictEqual(rev.description, 'Review global');
   const revProject = r.agents.find(a => a.name === 'reviewer' && a.source === 'project');
   assert.ok(revProject, 'versi project tetap terdaftar');
   assert.strictEqual(revProject.provider, 'dua');
   assert.deepStrictEqual(revProject.tools, ['read_file', 'bash']);
   assert.match(revProject.body, /reviewer project/);
-  assert.strictEqual(revProject.trusted, false, 'agent project belum dipercaya');
+  assert.strictEqual(revProject.trusted, false, 'agent project untrusted');
   const penulis = findAgent(r, 'penulis');
   assert.ok(penulis && penulis.source === 'global' && penulis.trusted, 'name frontmatter + global tanpa trust');
   assert.strictEqual(findAgent(r, 'tanpa-tools').tools, null, 'tanpa tools = null (default aman)');
   assert.ok(r.overridden.some(o => o.name === 'reviewer' && o.source === 'project'));
   const txt = formatAgents(r);
   assert.match(txt, /reviewer \[project\]/);
-  assert.match(txt, /belum dipercaya.*\/trust agents\/reviewer/s);
+  assert.match(txt, /untrusted.*\/trust agents\/reviewer/s);
   assert.match(txt, /penulis \[global\]/);
   assert.match(formatAgents({ agents: [], problems: [] }), /belum ada agent/);
 });
@@ -138,7 +138,7 @@ test('hooks: parsing, timeout clamp, JSON rusak, event asing, matcher, sanitasi 
       PreToolUse: [{ matcher: 'write_*', command: 'cek.sh', timeout: 999 }],
       PostToolUse: [{ matcher: '^bash$', command: 'catat.sh', timeout: 0 }],
       EventAneh: [{ command: 'echo x' }],
-      Stop: [{ command: '' }, { command: 'echo selesai', timeout: 5 }],
+      Stop: [{ command: '' }, { command: 'echo done', timeout: 5 }],
     },
   }));
   writeFile(proj, '.keya/hooks.json', '{rusak');
@@ -182,7 +182,7 @@ test('hooks: runHooks blokir exit nonzero + JSON decision, matcher, timeout buka
   }));
   const r = discoverHooks({ cwd: proj, home });
   const blocked1 = await runHooks(r, 'PreToolUse',
-    { tool: 'write_file', args: { path: 'a.js', apiKey: 'jangan-bocor' }, cwd: proj, session_id: 'sesi-uji' },
+    { tool: 'write_file', args: { path: 'a.js', apiKey: 'jangan-bocor' }, cwd: proj, session_id: 'session-uji' },
     { cwd: proj });
   assert.ok(blocked1.blocked, 'exit nonzero PreToolUse = blokir');
   assert.match(blocked1.blocked.reason, /alasan dari hook/);
@@ -190,17 +190,17 @@ test('hooks: runHooks blokir exit nonzero + JSON decision, matcher, timeout buka
   assert.strictEqual(payload.event, 'PreToolUse');
   assert.strictEqual(payload.tool, 'write_file');
   assert.strictEqual(payload.cwd, proj);
-  assert.strictEqual(payload.session_id, 'sesi-uji');
+  assert.strictEqual(payload.session_id, 'session-uji');
   assert.ok(!JSON.stringify(payload).includes('jangan-bocor'), 'payload tanpa rahasia');
   const blocked2 = await runHooks(r, 'PreToolUse',
-    { tool: 'edit_file', args: { path: 'a.js' }, cwd: proj, session_id: 'sesi-uji' }, { cwd: proj });
+    { tool: 'edit_file', args: { path: 'a.js' }, cwd: proj, session_id: 'session-uji' }, { cwd: proj });
   assert.ok(blocked2.blocked && /edit dilarang hook/.test(blocked2.blocked.reason), 'JSON decision block');
   const noMatch = await runHooks(r, 'PreToolUse',
-    { tool: 'read_file', args: { path: 'a.js' }, cwd: proj, session_id: 'sesi-uji' }, { cwd: proj });
+    { tool: 'read_file', args: { path: 'a.js' }, cwd: proj, session_id: 'session-uji' }, { cwd: proj });
   assert.strictEqual(noMatch.blocked, null, 'matcher tidak cocok = tidak jalan');
   assert.strictEqual(noMatch.results.length, 0);
   const timed = await runHooks(r, 'PreToolUse',
-    { tool: 'bash', args: { command: 'ls' }, cwd: proj, session_id: 'sesi-uji' }, { cwd: proj });
+    { tool: 'bash', args: { command: 'ls' }, cwd: proj, session_id: 'session-uji' }, { cwd: proj });
   assert.strictEqual(timed.blocked, null, 'timeout bukan blokir eksplisit');
   assert.strictEqual(timed.results[0].status, 'timeout');
 });
@@ -223,7 +223,7 @@ test('spawn_agent: konteks bersih, allowlist tool anak, laporan akhir + ringkasa
       if (last.role === 'tool') return sse(res, [textEv('LAPORAN-REVIEW: app.js aman.', usageEv)]);
       return sse(res, [toolEv('read_file', { path: 'app.js' }, 'c-anak')]);
     }
-    if (last.role === 'tool') return sse(res, [textEv('Induk selesai.', usageEv)]);
+    if (last.role === 'tool') return sse(res, [textEv('Induk done.', usageEv)]);
     return sse(res, [toolEv('spawn_agent', { agent: 'reviewer', task: 'Review app.js' }, 'c-induk')]);
   }));
   try {
@@ -235,7 +235,7 @@ test('spawn_agent: konteks bersih, allowlist tool anak, laporan akhir + ringkasa
     await runTurn(
       { baseURL: base, apiKey: '', model: 'model-utama', provider: 'satu', providers: { satu: { baseURL: base, model: 'model-utama' } } },
       messages,
-      { cwd: proj, home, gate: gateYolo(), out: outSink(), sessionStats: stats, sessionId: 'sesi-1' });
+      { cwd: proj, home, gate: gateYolo(), out: outSink(), sessionStats: stats, sessionId: 'session-1' });
     assert.strictEqual(requests.length, 4, 'induk 2 request + anak 2 request');
     const childReq = requests[1];
     assert.strictEqual(childReq.model, 'model-agent', 'model definisi agent dipakai');
@@ -249,7 +249,7 @@ test('spawn_agent: konteks bersih, allowlist tool anak, laporan akhir + ringkasa
     const toolMsg = messages.find(m => m.role === 'tool');
     assert.match(toolMsg.content, /LAPORAN-REVIEW/, 'laporan akhir anak balik ke induk');
     assert.match(toolMsg.content, /subagent.*reviewer/i);
-    assert.match(toolMsg.content, /langkah/);
+    assert.match(toolMsg.content, /steps/);
     assert.match(toolMsg.content, /token/);
     assert.ok(!messages.some(m => m.role === 'tool' && /console\.log/.test(m.content)),
       'hasil tool anak tidak masuk riwayat induk');
@@ -279,7 +279,7 @@ test('spawn_agent: kedalaman maks 1 — anak tidak bisa spawn lagi', async () =>
     const sys = body.messages[0].content;
     const last = body.messages[body.messages.length - 1];
     if (sys.includes('KAMU-ANAK-UNIK')) {
-      if (last.role === 'tool') return sse(res, [textEv('Anak ditolak spawn: ' + last.content.slice(0, 80))]);
+      if (last.role === 'tool') return sse(res, [textEv('Anak denied spawn: ' + last.content.slice(0, 80))]);
       return sse(res, [toolEv('spawn_agent', { task: 'cucu' }, 'c-cucu')]);
     }
     if (last.role === 'tool') return sse(res, [textEv('Induk beres.')]);
@@ -297,7 +297,7 @@ test('spawn_agent: kedalaman maks 1 — anak tidak bisa spawn lagi', async () =>
   } finally { srv.close(); }
 });
 
-test('spawn_agent tanpa definisi: tool default aman; write anak ditolak allowlist', async () => {
+test('spawn_agent tanpa definisi: tool default aman; write anak denied allowlist', async () => {
   const { runTurn } = require('../lib/agent');
   const home = tmp('keya-v027-home-');
   const proj = tmp('keya-v027-proj-');
@@ -307,7 +307,7 @@ test('spawn_agent tanpa definisi: tool default aman; write anak ditolak allowlis
     const last = body.messages[body.messages.length - 1];
     const isChild = body.messages[1] && /TUGAS-ANAK/.test(body.messages[1].content || '');
     if (isChild) {
-      if (last.role === 'tool') return sse(res, [textEv('Anak selesai: ' + last.content.slice(0, 60))]);
+      if (last.role === 'tool') return sse(res, [textEv('Anak done: ' + last.content.slice(0, 60))]);
       return sse(res, [toolEv('write_file', { path: 'jahat.txt', content: 'x' }, 'c-w')]);
     }
     if (last.role === 'tool') return sse(res, [textEv('Induk beres.')]);
@@ -323,11 +323,11 @@ test('spawn_agent tanpa definisi: tool default aman; write anak ditolak allowlis
     }
     assert.ok(childTools.includes('read_file'));
     assert.ok(!fs.existsSync(path.join(proj, 'jahat.txt')), 'write anak tidak terjadi');
-    assert.match(messages.find(m => m.role === 'tool').content, /tidak tersedia|allowlist|ditolak/i);
+    assert.match(messages.find(m => m.role === 'tool').content, /tidak tersedia|allowlist|denied/i);
   } finally { srv.close(); }
 });
 
-test('spawn_agent: mode plan induk diwarisi anak (write ditolak PLAN)', async () => {
+test('spawn_agent: mode plan induk diwarisi anak (write denied PLAN)', async () => {
   const { runTurn } = require('../lib/agent');
   const home = tmp('keya-v027-home-');
   const proj = tmp('keya-v027-proj-');
@@ -351,7 +351,7 @@ test('spawn_agent: mode plan induk diwarisi anak (write ditolak PLAN)', async ()
   } finally { srv.close(); }
 });
 
-test('spawn_agent: agent project belum trust ditolak; sesudah trust jalan; agent asing + tools asing error jujur', async () => {
+test('spawn_agent: agent project belum trust denied; sesudah trust jalan; agent asing + tools asing error jujur', async () => {
   const { runTurn, spawnSubagent } = require('../lib/agent');
   const trust = require('../lib/trust');
   const home = tmp('keya-v027-home-');
@@ -371,7 +371,7 @@ test('spawn_agent: agent project belum trust ditolak; sesudah trust jalan; agent
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'gas' }];
     await runTurn(cfg, messages, { cwd: proj, home, gate: gateYolo(), out: outSink() });
     assert.strictEqual(childCalls, 0, 'agent belum trust tidak jalan');
-    assert.match(messages.find(m => m.role === 'tool').content, /belum dipercaya.*\/trust agents\/lokal/s);
+    assert.match(messages.find(m => m.role === 'tool').content, /untrusted.*\/trust agents\/lokal/s);
     // Agent tidak ditemukan + tools tidak dikenal: error jujur dari spawnSubagent.
     await assert.rejects(
       spawnSubagent({ cfg, cwd: proj, home, gate: gateYolo(), agentName: 'tidak-ada', task: 'x' }),
@@ -444,19 +444,19 @@ test('hooks runTurn: SessionStart sekali, PreToolUse blokir, PostToolUse, Stop a
     const hookState = {};
     const cfg = { baseURL: base, apiKey: '', model: 'm', provider: 'satu' };
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'tulis file' }];
-    await runTurn(cfg, messages, { cwd: proj, home, gate: gateYolo(), out: outSink(), hookState, sessionId: 'sesi-hook' });
+    await runTurn(cfg, messages, { cwd: proj, home, gate: gateYolo(), out: outSink(), hookState, sessionId: 'session-hook' });
     assert.ok(!fs.existsSync(path.join(proj, 'blokir.txt')), 'PreToolUse blokir: file tidak ditulis');
     assert.match(messages.find(m => m.role === 'tool').content, /diblokir hook PreToolUse.*tulis diblokir kebijakan/s,
       'alasan blokir sampai ke model');
     messages.push({ role: 'user', content: 'lagi' });
-    await runTurn(cfg, messages, { cwd: proj, home, gate: gateYolo(), out: outSink(), hookState, sessionId: 'sesi-hook' });
+    await runTurn(cfg, messages, { cwd: proj, home, gate: gateYolo(), out: outSink(), hookState, sessionId: 'session-hook' });
     const lines = fs.readFileSync(log, 'utf8').trim().split('\n');
     assert.deepStrictEqual(lines, ['SessionStart', 'Stop', 'Stop'],
-      'SessionStart sekali per sesi, Stop tiap akhir giliran, PostToolUse tidak untuk tool terblokir');
+      'SessionStart sekali per session, Stop tiap akhir giliran, PostToolUse tidak untuk tool terblokir');
   } finally { srv.close(); }
 });
 
-test('hooks runTurn: hook error/timeout tidak menjatuhkan sesi; PostToolUse sesudah tool jalan', async () => {
+test('hooks runTurn: hook error/timeout tidak menjatuhkan session; PostToolUse sesudah tool jalan', async () => {
   const { runTurn } = require('../lib/agent');
   const home = tmp('keya-v027-home-');
   const proj = tmp('keya-v027-proj-');
@@ -464,7 +464,7 @@ test('hooks runTurn: hook error/timeout tidak menjatuhkan sesi; PostToolUse sesu
   const log = path.join(proj, 'post.log');
   writeFile(home, '.keya/hooks.json', JSON.stringify({
     hooks: {
-      SessionStart: [{ command: 'echo gagal >&2; exit 3' }],
+      SessionStart: [{ command: 'echo failed >&2; exit 3' }],
       PreToolUse: [{ matcher: 'read_file', command: 'sleep 2', timeout: 1 }],
       PostToolUse: [{ matcher: 'read_file', command: `cat > ${log}` }],
       Stop: [{ command: 'exit 5' }],
@@ -481,7 +481,7 @@ test('hooks runTurn: hook error/timeout tidak menjatuhkan sesi; PostToolUse sesu
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'baca' }];
     await runTurn({ baseURL: base, apiKey: '', model: 'm', provider: 'satu' }, messages,
       { cwd: proj, home, gate: gateYolo(), out: { write: (s) => notes.push(s), isTTY: false, columns: 80 } });
-    assert.match(JSON.stringify(messages), /tetap beres/, 'sesi tidak jatuh oleh hook error/timeout');
+    assert.match(JSON.stringify(messages), /tetap beres/, 'session tidak jatuh oleh hook error/timeout');
     const post = JSON.parse(fs.readFileSync(log, 'utf8'));
     assert.strictEqual(post.event, 'PostToolUse');
     assert.strictEqual(post.tool, 'read_file');
@@ -512,13 +512,13 @@ test('hooks project belum trust tidak jalan; sesudah /trust hooks jalan', async 
 });
 
 // ---------- cost label ----------
-test('cost: label subagent terpisah dari baris induk; mergeCost menggabung', () => {
+test('cost: label subagent terpisah dari lines induk; mergeCost menggabung', () => {
   const cost = require('../lib/cost');
   const stats = cost.newCostStats();
   cost.recordCost(stats, { provider: 'satu', model: 'model-utama' }, usageEv);
   cost.recordCost(stats, { provider: 'satu', model: 'model-utama' }, usageEv, null, 'subagent:reviewer');
   const rows = Object.values(stats.byKey);
-  assert.strictEqual(rows.length, 2, 'label membedakan baris model yang sama');
+  assert.strictEqual(rows.length, 2, 'label membedakan lines model yang sama');
   assert.match(cost.formatCost(stats), /subagent:reviewer/);
   const child = cost.newCostStats();
   cost.recordCost(child, { provider: 'dua', model: 'model-dua' }, usageEv, null, 'subagent:cepat');
@@ -542,9 +542,9 @@ test('pipa: /agents, /hooks, /help, /trust agents+hooks', () => {
   assert.match(out, /\/agents/, '/help memuat /agents');
   assert.match(out, /\/hooks/, '/help memuat /hooks');
   assert.match(out, /reviewer \[global\]/);
-  assert.match(out, /lokal \[project\].*belum dipercaya/s);
+  assert.match(out, /lokal \[project\].*untrusted/s);
   assert.match(out, /PreToolUse.*bash.*cek-bash\.sh/s);
-  assert.match(out, /belum dipercaya/, 'hook project belum dipercaya tampil');
+  assert.match(out, /untrusted/, 'hook project untrusted tampil');
   assert.match(out, /agents\/lokal dipercaya/);
   assert.match(out, /hooks\/hooks dipercaya|hooks dipercaya/);
 });
@@ -575,7 +575,7 @@ test('pipa: custom command agent: mendelegasikan ke subagent; /cost label subage
   } finally { srv.close(); }
 });
 
-test('pipa: command agent: tidak ditemukan / agent project belum trust ditolak jujur', async () => {
+test('pipa: command agent: tidak ditemukan / agent project belum trust denied jujur', async () => {
   const home = tmp('keya-v027-home-');
   const proj = tmp('keya-v027-proj-');
   let calls = 0;
@@ -587,7 +587,7 @@ test('pipa: command agent: tidak ditemukan / agent project belum trust ditolak j
     writeFile(home, '.keya/commands/lokal.md', '---\nagent: lokal\n---\nKerjakan $ARGUMENTS\n');
     const { out } = await runPipeAsync(home, proj, '/hantu x\n/lokal y\n/exit\n');
     assert.match(out, /agent "tidak-ada" tidak ditemukan/);
-    assert.match(out, /belum dipercaya.*\/trust agents\/lokal/s);
+    assert.match(out, /untrusted.*\/trust agents\/lokal/s);
     assert.strictEqual(calls, 0, 'tidak ada request model');
   } finally { srv.close(); }
 });
@@ -604,7 +604,7 @@ test('doctor: agent + hook terpasang dan status trust tampil', async () => {
     writeFile(home, '.keya/agents/reviewer.md', 'Kamu reviewer.\n');
     writeFile(proj, '.keya/agents/lokal.md', 'Kamu lokal.\n');
     writeFile(proj, '.keya/hooks.json', JSON.stringify({
-      hooks: { Stop: [{ command: 'echo selesai' }] },
+      hooks: { Stop: [{ command: 'echo done' }] },
     }));
     const r = await runDoctor({
       cfg: { provider: 'satu', baseURL: 'https://api.example.com/v1', apiKey: 'x', model: 'model-utama' },
@@ -613,14 +613,14 @@ test('doctor: agent + hook terpasang dan status trust tampil', async () => {
     assert.match(r.text, /agent/i);
     assert.match(r.text, /reviewer|global 1/);
     assert.match(r.text, /hook/i);
-    assert.match(r.text, /belum dipercaya/, 'status trust agent/hook project tampil di doctor');
+    assert.match(r.text, /untrusted/, 'status trust agent/hook project tampil di doctor');
     assert.ok(!r.text.includes('kunci-uji'), 'apiKey tidak bocor');
   } finally {
     if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
   }
 });
 
-test('spawn_agent: trust interaktif ditanya sekali lalu dicatat; agent tools kosong tanpa tool', async () => {
+test('spawn_agent: trust interactive ditanya sekali lalu dicatat; agent tools kosong tanpa tool', async () => {
   const { spawnSubagent } = require('../lib/agent');
   const trust = require('../lib/trust');
   const home = tmp('keya-v027-home-');
@@ -636,10 +636,10 @@ test('spawn_agent: trust interaktif ditanya sekali lalu dicatat; agent tools kos
     let asked = '';
     const gate = { mode: 'ask', interactive: true, auto: false, ask: async (summary) => { asked = summary; return 'y'; } };
     const r = await spawnSubagent({ cfg, cwd: proj, home, gate, agentName: 'lokal', task: 'halo' });
-    assert.match(asked, /trust: agent project "lokal"/, 'prompt trust interaktif tampil');
+    assert.match(asked, /trust: agent project "lokal"/, 'prompt trust interactive tampil');
     assert.match(r.text, /Lokal tanpa tool beres/);
     assert.strictEqual(requests[0].tools, undefined, 'allowlist kosong: field tools tidak dikirim');
     assert.ok(trust.isTrusted(agentFile, trust.hashContent(fs.readFileSync(agentFile)), { home }),
-      'kepercayaan tercatat sesudah izin interaktif');
+      'kepercayaan tercatat sesudah izin interactive');
   } finally { srv.close(); }
 });

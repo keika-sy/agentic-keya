@@ -3,13 +3,13 @@
 // 55 TOCTOU symlink (validasi fd sesudah buka, sebelum baca/potong),
 // 56 file rahasia project (.env/kunci) gate kategori rahasia di
 //    read/grep/@file, .env.example bebas,
-// 57 arsip /compact + file sesi bebas base64 gambar,
+// 57 arsip /compact + file session bebas base64 gambar,
 // 58 /context menghitung skema tool / melabeli perkiraan bawah,
-// 59 batas langkah: efek tool terakhir dilaporkan + langkah penutup
+// 59 batas steps: efek tool terakhir dilaporkan + steps penutup
 //    tanpa tool,
-// 60 streaming: cap baris SSE/argumen + timeout absolut,
+// 60 streaming: cap lines SSE/argumen + timeout absolut,
 // 61 env override diterapkan ulang sesudah ganti provider.
-// HOME temp diset SEBELUM require lib yang membaca path saat load.
+// HOME temp diset SEBELUM require lib yang reading path saat load.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -65,21 +65,21 @@ test('55: symlink ditukar sesudah guardPath — buka fd tetap menolak target lua
   fs.writeFileSync(path.join(outside, 'rahasia.txt'), 'luar\n');
   fs.writeFileSync(path.join(proj, 'a.txt'), 'dalam\n');
   guardPath(proj, 'a.txt'); // validasi awal lolos (file sah)
-  // Tukar jadi symlink keluar SEBELUM dibuka (jendela TOCTOU).
+  // Tukar jadi symlink quit SEBELUM dibuka (jendela TOCTOU).
   fs.unlinkSync(path.join(proj, 'a.txt'));
   fs.symlinkSync(path.join(outside, 'rahasia.txt'), path.join(proj, 'a.txt'));
-  assert.throws(() => readGuardedFile(proj, 'a.txt', 'utf8'), /symlink ditolak/);
-  assert.throws(() => openGuarded(proj, 'a.txt', 'r'), /symlink ditolak/);
+  assert.throws(() => readGuardedFile(proj, 'a.txt', 'utf8'), /symlink denied/);
+  assert.throws(() => openGuarded(proj, 'a.txt', 'r'), /symlink denied/);
 });
 
-test('55: tulis lewat folder symlink keluar ditolak, file luar tidak disentuh; symlink dalam tetap boleh', async () => {
+test('55: tulis lewat folder symlink quit denied, file luar tidak disentuh; symlink dalam tetap boleh', async () => {
   const proj = tmp('keya-55b-');
   const outside = tmp('keya-55b-out-');
   fs.writeFileSync(path.join(outside, 'target.txt'), 'asli\n');
-  fs.symlinkSync(outside, path.join(proj, 'keluar'));
-  assert.throws(() => writeGuardedFile(proj, 'keluar/target.txt', 'timpa\n'), /symlink ditolak/);
+  fs.symlinkSync(outside, path.join(proj, 'quit'));
+  assert.throws(() => writeGuardedFile(proj, 'quit/target.txt', 'timpa\n'), /symlink denied/);
   assert.strictEqual(fs.readFileSync(path.join(outside, 'target.txt'), 'utf8'), 'asli\n', 'isi luar tidak dipotong/ditimpa');
-  assert.throws(() => writeGuardedFile(proj, 'keluar/baru.txt', 'x'), /symlink ditolak/);
+  assert.throws(() => writeGuardedFile(proj, 'quit/baru.txt', 'x'), /symlink denied/);
   assert.ok(!fs.existsSync(path.join(outside, 'baru.txt')), 'file baru tidak tercipta di luar');
   // Symlink yang targetnya tetap di dalam project tetap diizinkan.
   fs.mkdirSync(path.join(proj, 'nyata'));
@@ -104,7 +104,7 @@ test('56: klasifikasi rahasia — .env/kunci ya, .env.example/.pub tidak', () =>
   }
 });
 
-test('56: read_file .env ditolak tanpa izin rahasia, .env.example bebas, izin eksplisit membuka', async () => {
+test('56: read_file .env denied tanpa izin rahasia, .env.example bebas, izin eksplisit opening', async () => {
   const proj = tmp('keya-56-');
   fs.writeFileSync(path.join(proj, '.env'), 'KUNCI=abc123\n');
   fs.writeFileSync(path.join(proj, '.env.example'), 'KUNCI=\n');
@@ -130,7 +130,7 @@ test('56: grep umum melewati file rahasia + catatan; grep eksplisit butuh izin',
   assert.match(eksplisit, /abc123/);
 });
 
-test('56: gate kategori rahasia — ask/plan minta izin, non-interaktif menolak, auto kategori lain tidak membuka', async () => {
+test('56: gate kategori rahasia — ask/plan minta izin, non-interactive menolak, auto kategori lain tidak opening', async () => {
   const proj = tmp('keya-56c-');
   assert.strictEqual(toolCategory('read_file', { path: '.env' }), 'rahasia');
   assert.strictEqual(toolCategory('read_file', { path: 'a.txt' }), null);
@@ -139,18 +139,18 @@ test('56: gate kategori rahasia — ask/plan minta izin, non-interaktif menolak,
   const gateAsk = { mode: 'ask', interactive: true, ask: async (s) => { asked = s; return 'y'; } };
   assert.strictEqual(await checkPermission(gateAsk, 'read_file', { path: '.env' }, proj), true);
   assert.match(asked, /RAHASIA/);
-  assert.match(asked, /kategori rahasia saja/);
+  assert.match(asked, /rahasia only/);
   const gatePlan = { mode: 'plan', interactive: true, ask: async () => 'n' };
-  assert.strictEqual(await checkPermission(gatePlan, 'read_file', { path: '.env' }, proj), 'Ditolak oleh user.');
+  assert.strictEqual(await checkPermission(gatePlan, 'read_file', { path: '.env' }, proj), 'Denied oleh user.');
   const gatePlanNo = { mode: 'plan', interactive: false, ask: async () => 'y' };
   assert.match(await checkPermission(gatePlanNo, 'read_file', { path: '.env' }, proj), /kategori rahasia/);
   const gateAutoLain = { mode: 'ask', interactive: true, autoCats: new Set(['tulis', 'bash', 'web']), ask: async () => 'n' };
-  assert.strictEqual(await checkPermission(gateAutoLain, 'read_file', { path: '.env' }, proj), 'Ditolak oleh user.');
+  assert.strictEqual(await checkPermission(gateAutoLain, 'read_file', { path: '.env' }, proj), 'Denied oleh user.');
   const gateYolo = { mode: 'yolo', interactive: false, ask: async () => 'n' };
   assert.strictEqual(await checkPermission(gateYolo, 'read_file', { path: '.env' }, proj), true);
 });
 
-test('56: @file rahasia ditolak dengan catatan, @.env.example tetap dilampirkan', () => {
+test('56: @file rahasia denied dengan catatan, @.env.example tetap dilampirkan', () => {
   const proj = tmp('keya-56d-');
   fs.writeFileSync(path.join(proj, '.env'), 'KUNCI=abc123\n');
   fs.writeFileSync(path.join(proj, '.env.example'), 'KUNCI=\n');
@@ -174,7 +174,7 @@ test('57: stripImageData + serializeSession tidak menyimpan base64, riwayat asli
   assert.match(clean[1].content, /gambar terlampir: 1 gambar/);
   assert.strictEqual(messages[1].content[1].type, 'image_url', 'riwayat hidup tidak diubah');
   const data = sessionsLib.serializeSession({ messages });
-  assert.ok(!JSON.stringify(data).includes('data:image'), 'file sesi + snapshot bebas data URI gambar');
+  assert.ok(!JSON.stringify(data).includes('data:image'), 'file session + snapshot bebas data URI gambar');
 });
 
 test('57: transkrip ringkasan /compact tidak mengirim base64 / [object Object]', async () => {
@@ -214,8 +214,8 @@ test('58: /context menghitung skema tool; tanpa daftar dilabeli perkiraan bawah'
   assert.match(contextLib.formatContext(b, {}), /perkiraan bawah/);
 });
 
-// ---------- 59: batas langkah + penutup ----------
-test('59: mentok batas — efek tool terakhir dilaporkan + langkah penutup tanpa tool merangkum', async () => {
+// ---------- 59: batas steps + penutup ----------
+test('59: mentok batas — efek tool terakhir dilaporkan + steps penutup tanpa tool merangkum', async () => {
   const proj = tmp('keya-59-');
   fs.writeFileSync(path.join(proj, 't.txt'), 'isi penting\n');
   const bodies = [];
@@ -227,25 +227,25 @@ test('59: mentok batas — efek tool terakhir dilaporkan + langkah penutup tanpa
       n++;
       bodies.push(JSON.parse(body));
       if (n <= 2) sse(res, [toolEv('c' + n, 'read_file', { path: 't.txt' })]);
-      else sse(res, [textEv('Ringkasan penutup: t.txt sudah dibaca, tugas belum selesai.')]);
+      else sse(res, [textEv('Overview penutup: t.txt sudah dibaca, tugas belum done.')]);
     });
   });
   try {
     const r = new StubRenderer();
     const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'baca terus' }];
     await runTurn(mockCfg(base), messages, { cwd: proj, gate: GATE_YOLO, renderer: r, maxSteps: 2 });
-    assert.strictEqual(n, 3, '2 langkah tool + 1 penutup');
-    assert.ok(bodies[0].tools && bodies[0].tools.length, 'langkah tool membawa skema tool');
-    assert.ok(!bodies[2].tools, 'langkah penutup TANPA tool');
-    assert.match(r.notes.join('\n'), /Batas 2 langkah tercapai/);
+    assert.strictEqual(n, 3, '2 steps tool + 1 penutup');
+    assert.ok(bodies[0].tools && bodies[0].tools.length, 'steps tool membawa skema tool');
+    assert.ok(!bodies[2].tools, 'steps penutup TANPA tool');
+    assert.match(r.notes.join('\n'), /Limits 2 steps tercapai/);
     assert.match(r.notes.join('\n'), /Tool terakhir: read_file ✓/);
-    assert.match(r.texts.join(''), /Ringkasan penutup/);
+    assert.match(r.texts.join(''), /Overview penutup/);
     assert.strictEqual(messages[messages.length - 1].role, 'assistant');
-    assert.match(messages[messages.length - 1].content, /Ringkasan penutup/);
+    assert.match(messages[messages.length - 1].content, /Overview penutup/);
   } finally { server.close(); }
 });
 
-test('59: penutup gagal/kosong dicatat jujur, giliran tidak jatuh', async () => {
+test('59: penutup failed/kosong dicatat jujur, giliran tidak jatuh', async () => {
   const proj = tmp('keya-59b-');
   fs.writeFileSync(path.join(proj, 't.txt'), 'isi\n');
   let n = 0;
@@ -261,14 +261,14 @@ test('59: penutup gagal/kosong dicatat jujur, giliran tidak jatuh', async () => 
     const r = new StubRenderer();
     const messages = [{ role: 'user', content: 'baca' }];
     await runTurn(mockCfg(base), messages, { cwd: proj, gate: GATE_YOLO, renderer: r, maxSteps: 1 });
-    assert.strictEqual(n, 2, '1 langkah tool + 1 penutup yang gagal');
+    assert.strictEqual(n, 2, '1 steps tool + 1 penutup yang failed');
     assert.match(r.notes.join('\n'), /Tool terakhir: read_file ✓/);
-    assert.match(r.notes.join('\n'), /langkah penutup gagal/);
+    assert.match(r.notes.join('\n'), /steps penutup failed/);
   } finally { server.close(); }
 });
 
 // ---------- 60: cap streaming + timeout absolut ----------
-test('60: baris SSE raksasa tanpa newline dihentikan cap, bukan buffer tanpa batas', async () => {
+test('60: lines SSE raksasa tanpa newline dihentikan cap, bukan buffer tanpa batas', async () => {
   const proj = tmp('keya-60-');
   const { server, base } = await startMock((req, res) => {
     req.resume();
@@ -327,7 +327,7 @@ test('60: timeout absolut menghentikan tetesan berkala yang menahan timeout diam
     await assert.rejects(
       runTurn(mockCfg(base), [{ role: 'user', content: 'x' }], { cwd: proj, gate: GATE_YOLO, renderer: new StubRenderer() }),
       /batas waktu absolut/);
-    assert.ok(Date.now() - t0 < 3000, 'berhenti karena timeout absolut, bukan menunggu tetesan selesai');
+    assert.ok(Date.now() - t0 < 3000, 'stopped karena timeout absolut, bukan waiting tetesan done');
   } finally {
     server.close();
     if (prevAbs === undefined) delete process.env.KEYA_STREAM_TIMEOUT_MS; else process.env.KEYA_STREAM_TIMEOUT_MS = prevAbs;
@@ -384,17 +384,17 @@ test('61: /provider di REPL menerapkan ulang env + menyebutnya jujur', async () 
   child.stdin.write('/exit\n');
   await Promise.race([new Promise(r => child.on('close', r)), sleep(5000).then(() => child.kill())]);
   const flat = out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
-  assert.match(flat, /provider aktif: dua · model model-env/, flat);
-  assert.match(flat, /env KEYA_BASE_URL\/KEYA_API_KEY\/KEYA_MODEL tetap menang sesi ini/, flat);
+  assert.match(flat, /provider active: dua · model model-env/, flat);
+  assert.match(flat, /env KEYA_BASE_URL\/KEYA_API_KEY\/KEYA_MODEL tetap menang session ini/, flat);
 });
 
 // ---------- koreksi 53: tokens ----------
-test('53: tampilan pengguna memakai "tokens" (kotak selesai, /cost)', () => {
+test('53: tampilan pengguna memakai "tokens" (kotak done, /cost)', () => {
   const box = ui.turnDoneBox({ model: 'm', provider: 'p', messages: 2, total: 12345, steps: 1, dur: '1.0' }, 68);
   assert.match(box, /total 12\.345 tokens/);
   const stats = costLib.newCostStats();
   costLib.recordCost(stats, { provider: 'p', model: 'm' }, { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 });
   const txt = costLib.formatCost(stats);
-  assert.match(txt, /Tokens sesi ini per model/);
-  assert.match(txt, /TOTAL sesi: 15 tokens/);
+  assert.match(txt, /Tokens session ini per model/);
+  assert.match(txt, /TOTAL session: 15 tokens/);
 });

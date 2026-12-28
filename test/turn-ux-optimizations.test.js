@@ -1,6 +1,6 @@
 'use strict';
-// Test v0.15.0 — 6 optimasi/rapihan dari screenshot sesi nyata HP:
-// batas langkah + tanya lanjut, diff berdampingan, tree satu pohon,
+// Test v0.15.0 — 6 optimasi/rapihan dari screenshot session nyata HP:
+// batas steps + tanya lanjut, diff berdampingan, tree satu pohon,
 // prompt nyangkut (PTY), hemat token read_file, saring blok think.
 const fs = require('fs');
 const os = require('os');
@@ -48,7 +48,7 @@ class StubRenderer {
 }
 const stripAnsi = (s) => String(s).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\x1b[78]/g, '');
 
-// ---------- 1. Batas langkah ----------
+// ---------- 1. Limits steps ----------
 test('steps: normalizeMaxSteps clamp 1-500, invalid -> null; default config tak terbatas', () => {
   assert.strictEqual(cfgLib.normalizeMaxSteps(50), 50);
   assert.strictEqual(cfgLib.normalizeMaxSteps(9999), 500);
@@ -59,7 +59,7 @@ test('steps: normalizeMaxSteps clamp 1-500, invalid -> null; default config tak 
   assert.strictEqual(cfg.stripReasoning, true);
 });
 
-test('steps: askContinue y menambah jatah, n berhenti dengan penutup', async () => {
+test('steps: askContinue y menambah jatah, n stopped dengan penutup', async () => {
   const cwd = proj();
   fs.writeFileSync(path.join(cwd, 't.txt'), 'isi\n');
   let n = 0;
@@ -72,13 +72,13 @@ test('steps: askContinue y menambah jatah, n berhenti dengan penutup', async () 
       cwd, gate: GATE_YOLO, renderer: r, maxSteps: 3,
       askContinue: async () => { asks++; return asks === 1; }, // y sekali, lalu n
     });
-    assert.strictEqual(n, 7, '3 + jatah tambahan 3 + 1 langkah penutup tanpa tool (temuan 59)');
+    assert.strictEqual(n, 7, '3 + jatah tambahan 3 + 1 steps penutup tanpa tool (temuan 59)');
     assert.strictEqual(asks, 2);
-    assert.match(r.notes.join('\n'), /Batas 3 langkah tercapai/);
+    assert.match(r.notes.join('\n'), /Limits 3 steps tercapai/);
   } finally { server.close(); }
 });
 
-test('steps: tanpa askContinue (run/non-interaktif) berhenti di batas', async () => {
+test('steps: tanpa askContinue (run/non-interactive) stopped di batas', async () => {
   const cwd = proj();
   fs.writeFileSync(path.join(cwd, 't.txt'), 'isi\n');
   let n = 0;
@@ -86,21 +86,21 @@ test('steps: tanpa askContinue (run/non-interaktif) berhenti di batas', async ()
   try {
     const r = new StubRenderer();
     await runTurn(mockCfg(base), [{ role: 'user', content: 'x' }], { cwd, gate: GATE_YOLO, renderer: r, maxSteps: 2 });
-    assert.strictEqual(n, 3, '2 langkah tool + 1 penutup (temuan 59)');
-    assert.match(r.notes.join('\n'), /Batas 2 langkah tercapai/);
+    assert.strictEqual(n, 3, '2 steps tool + 1 penutup (temuan 59)');
+    assert.match(r.notes.join('\n'), /Limits 2 steps tercapai/);
   } finally { server.close(); }
 });
 
 // ---------- 2. Diff berdampingan ----------
 test('diff side: lebar 120 -> kiri − merah, kanan + hijau, pasangan sejajar', () => {
-  const summary = 'edit_file: a.js\n  konteks tetap\n- baris lama satu\n- baris lama dua\n+ baris baru satu\n  konteks akhir';
+  const summary = 'edit_file: a.js\n  konteks tetap\n- lines lama satu\n- lines lama dua\n+ lines baru satu\n  konteks akhir';
   const box = stripAnsi(ui.permissionBox(summary, 100, { termWidth: 120 }));
   const lines = box.split('\n');
-  const pair = lines.find(l => l.includes('baris lama satu'));
-  assert.ok(pair.includes('− baris lama satu'), pair);
-  assert.ok(pair.includes('+ baris baru satu'), pair);
+  const pair = lines.find(l => l.includes('lines lama satu'));
+  assert.ok(pair.includes('− lines lama satu'), pair);
+  assert.ok(pair.includes('+ lines baru satu'), pair);
   assert.ok(pair.indexOf('−') < pair.indexOf('+'), 'kiri lama, kanan baru');
-  const lone = lines.find(l => l.includes('baris lama dua'));
+  const lone = lines.find(l => l.includes('lines lama dua'));
   assert.ok(lone && !lone.includes('+'), 'sisa blok tanpa pasangan: kanan kosong');
   const ctx = lines.find(l => l.includes('konteks tetap'));
   assert.strictEqual((ctx.match(/konteks tetap/g) || []).length, 2, 'konteks di kedua kolom');
@@ -113,7 +113,7 @@ test('diff stack: lebar 70 bertumpuk, wrap lanjutan sejajar sesudah awalan', () 
   const box = stripAnsi(ui.permissionBox(summary, 70, { termWidth: 70 }));
   assert.ok(!box.includes('− '), 'mode stack pakai awalan - lama');
   const lines = box.split('\n').filter(l => l.includes('kata'));
-  assert.ok(lines.length >= 2, 'baris panjang terwrap');
+  assert.ok(lines.length >= 2, 'lines panjang terwrap');
   // Baris lanjutan isi kotak diawali "│   kata" (sejajar sesudah "- ")
   assert.match(lines[1], /^│ {3}kata/);
 });
@@ -134,10 +134,10 @@ test('tree: formatTree lastFinal=false -> semua ├─', () => {
   assert.deepStrictEqual(lines, ['├─ ⚙ a', '├─ ⚙ b']);
 });
 
-test('tree: renderer segiliran 3 langkah -> ├─ ├─ ╰─, teks sesudah cabang', async () => {
+test('tree: renderer segiliran 3 steps -> ├─ ├─ ╰─, teks sesudah cabang', async () => {
   const out = { buf: '', isTTY: false, columns: 80, write(s) { this.buf += String(s); } };
   const r = new LinearRenderer(out, null, { box: false });
-  r.setStatus('berpikir');
+  r.setStatus('thinking');
   for (const name of ['read_file', 'grep_search', 'bash']) {
     r.beginResponse();
     r.toolStart(name, { path: 'x' }, {});
@@ -180,16 +180,16 @@ test('tree: teks di tengah menutup segmen ╰─, tool sesudahnya pohon baru', a
 });
 
 // ---------- 5. Hemat token ----------
-test('read_file: default 500 baris + header rentang/total/offset lanjutan', async () => {
+test('read_file: default 500 lines + header rentang/total/offset lanjutan', async () => {
   const cwd = proj();
-  fs.writeFileSync(path.join(cwd, 'big.txt'), Array.from({ length: 900 }, (_, i) => 'baris ' + (i + 1)).join('\n'));
+  fs.writeFileSync(path.join(cwd, 'big.txt'), Array.from({ length: 900 }, (_, i) => 'lines ' + (i + 1)).join('\n'));
   const out = await execTool('read_file', { path: 'big.txt' }, { cwd });
-  assert.match(out, /\[read_file: big\.txt baris 1–500 dari total 900 — lanjutkan offset=501\]/);
-  assert.ok(out.includes('500\tbaris 500'));
-  assert.ok(!out.includes('501\tbaris 501'));
+  assert.match(out, /\[read_file: big\.txt lines 1–500 dari total 900 — lanjutkan offset=501\]/);
+  assert.ok(out.includes('500\tlines 500'));
+  assert.ok(!out.includes('501\tlines 501'));
 });
 
-test('read_file: baca ulang rentang sama ditahan, force membaca lagi, file berubah terbaca', async () => {
+test('read_file: baca ulang rentang sama ditahan, force reading lagi, file berubah terbaca', async () => {
   const cwd = proj();
   const f = path.join(cwd, 'a.txt');
   fs.writeFileSync(f, 'satu\ndua\ntiga\n');
@@ -197,7 +197,7 @@ test('read_file: baca ulang rentang sama ditahan, force membaca lagi, file berub
   const first = await execTool('read_file', { path: 'a.txt' }, { cwd, readCache: cache });
   assert.ok(first.includes('satu'));
   const again = await execTool('read_file', { path: 'a.txt' }, { cwd, readCache: cache });
-  assert.match(again, /sudah dibaca di langkah sebelumnya/);
+  assert.match(again, /sudah dibaca di steps sebelumnya/);
   assert.ok(!again.includes('dua'), 'isi tidak diulang');
   const forced = await execTool('read_file', { path: 'a.txt', force: true }, { cwd, readCache: cache });
   assert.ok(forced.includes('dua'));
@@ -214,10 +214,10 @@ test('truncateMiddle: kepala+ekor + penanda jujur; bash panjang ikut terpotong t
   const out = truncateMiddle(s);
   assert.ok(out.startsWith('L1\n'));
   assert.ok(out.endsWith('L300'));
-  assert.match(out, /… 100 baris dipotong …/);
+  assert.match(out, /… 100 lines dipotong …/);
   const cwd = proj();
   const bash = await execTool('bash', { command: 'seq 1 300' }, { cwd });
-  assert.match(bash, /baris dipotong/);
+  assert.match(bash, /lines dipotong/);
   assert.ok(bash.includes('\n300') || bash.endsWith('300'));
 });
 
@@ -315,9 +315,9 @@ print(clean)
   child.stdout.on('data', d => { out += d; });
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
-  const iSep = out.indexOf('selesai');
+  const iSep = out.indexOf('done');
   const iAnt = out.indexOf('antrean');
   assert.ok(iSep > 0, out);
   assert.ok(iAnt > iSep, 'antrean tidak boleh muncul sebelum separator giliran 1:\n' + out);
-  assert.ok(out.includes('JAWAB_DUA'), 'baris antrean tetap diproses sesudah giliran (T3)');
+  assert.ok(out.includes('JAWAB_DUA'), 'lines antrean tetap diproses sesudah giliran (T3)');
 });

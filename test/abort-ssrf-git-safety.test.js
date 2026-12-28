@@ -6,7 +6,7 @@
 //  3. git_status/git_diff tidak mengeksekusi config repo asing
 //     (core.fsmonitor / diff.external / textconv).
 //  7. [a] auto hanya untuk kategori tool itu (web/tulis/bash/install).
-// HOME temp diset SEBELUM require modul yang membaca os.homedir().
+// HOME temp diset SEBELUM require modul yang reading os.homedir().
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -33,7 +33,7 @@ function mockResponse(body, { status = 200, url = '', headers = {} } = {}) {
     body: null,
   };
 }
-const HTML = '<html><head><title>Halaman</title></head><body><p>Isi halaman publik.</p></body></html>';
+const HTML = '<html><head><title>Halaman</title></head><body><p>Isi page publik.</p></body></html>';
 
 // ---------- 1. abort saat prompt izin ----------
 function sse(res, events) {
@@ -42,7 +42,7 @@ function sse(res, events) {
   res.end('data: [DONE]\n\n');
 }
 
-test('audit1: abort di dalam gate.ask lalu jawab y — write_file TIDAK menulis, sisa call dibatalkan', async () => {
+test('audit1: abort di dalam gate.ask lalu jawab y — write_file TIDAK writing, sisa call dibatalkan', async () => {
   const server = http.createServer((req, res) => {
     sse(res, [
       { choices: [{ delta: { tool_calls: [
@@ -83,8 +83,8 @@ test('audit1: abort di dalam gate.ask lalu jawab y — write_file TIDAK menulis,
   assert.ok(!fs.existsSync(path.join(cwd, 'a.txt')), 'a.txt tidak ditulis sesudah abort');
   assert.ok(!fs.existsSync(path.join(cwd, 'b.txt')), 'b.txt tidak ditulis sesudah abort');
   const toolMsgs = messages.filter(m => m.role === 'tool');
-  assert.strictEqual(toolMsgs.length, 2, 'pesan tool dibatalkan untuk call ini + sisa');
-  assert.ok(toolMsgs.every(m => /Dibatalkan/.test(m.content)), 'isi pesan tool = dibatalkan');
+  assert.strictEqual(toolMsgs.length, 2, 'msgs tool dibatalkan untuk call ini + sisa');
+  assert.ok(toolMsgs.every(m => /Dibatalkan/.test(m.content)), 'isi msgs tool = dibatalkan');
   assert.deepStrictEqual(toolMsgs.map(m => m.tool_call_id), ['call_a', 'call_b']);
 });
 
@@ -113,20 +113,20 @@ test('audit2: web_fetch menolak IP privat/lokal/reserved + localhost/*.local seb
 });
 
 test('audit2: web_fetch IP publik + hostname publik (DNS publik) tetap jalan', async () => {
-  const page = await web.webFetch('http://93.184.216.34/halaman', {
+  const page = await web.webFetch('http://93.184.216.34/page', {
     fetchImpl: async () => mockResponse(HTML),
   });
-  assert.match(page.text, /Isi halaman publik/);
+  assert.match(page.text, /Isi page publik/);
   let lookedUp = null;
-  const page2 = await web.webFetch('https://contoh.example.org/halaman', {
+  const page2 = await web.webFetch('https://contoh.example.org/page', {
     fetchImpl: async () => mockResponse(HTML),
     lookupImpl: async (host) => { lookedUp = host; return [{ address: '93.184.216.34', family: 4 }]; },
   });
   assert.strictEqual(lookedUp, 'contoh.example.org');
-  assert.match(page2.text, /Isi halaman publik/);
+  assert.match(page2.text, /Isi page publik/);
 });
 
-test('audit2: hostname yang resolve ke IP privat ditolak; DNS gagal = tolak jujur (fail-closed)', async () => {
+test('audit2: hostname yang resolve ke IP privat denied; DNS failed = tolak jujur (fail-closed)', async () => {
   let called = 0;
   const fetchImpl = async () => { called++; return mockResponse(HTML); };
   await assert.rejects(
@@ -144,7 +144,7 @@ test('audit2: hostname yang resolve ke IP privat ditolak; DNS gagal = tolak juju
   assert.strictEqual(called, 0, 'fetch tidak dipanggil');
 });
 
-test('audit2: redirect manual per hop — ke privat/file ditolak, publik diikuti, maks 5 hop', async () => {
+test('audit2: redirect manual per hop — ke privat/file denied, publik diikuti, maks 5 hop', async () => {
   // Redirect ke alamat privat: hop kedua tidak pernah di-fetch.
   let calls = [];
   await assert.rejects(
@@ -157,7 +157,7 @@ test('audit2: redirect manual per hop — ke privat/file ditolak, publik diikuti
     /privat|lokal|SSRF/i);
   assert.strictEqual(calls.length, 1, 'hanya hop pertama yang di-fetch');
 
-  // Redirect ke skema file ditolak.
+  // Redirect ke skema file denied.
   await assert.rejects(
     () => web.webFetch('https://publik.example.org/mulai', {
       fetchImpl: async () => mockResponse('', { status: 302, headers: { location: 'file:///etc/passwd' } }),
@@ -171,19 +171,19 @@ test('audit2: redirect manual per hop — ke privat/file ditolak, publik diikuti
       : mockResponse(HTML)),
   });
   assert.strictEqual(page.url, 'https://publik.example.org/baru');
-  assert.match(page.text, /Isi halaman publik/);
+  assert.match(page.text, /Isi page publik/);
 
-  // Rantai redirect tanpa akhir berhenti di batas hop.
+  // Rantai redirect tanpa akhir stopped di batas hop.
   let hops = 0;
   await assert.rejects(
     () => web.webFetch('https://publik.example.org/r0', {
       fetchImpl: async () => { hops++; return mockResponse('', { status: 302, headers: { location: '/r' + hops } }); },
     }),
     /redirect/i);
-  assert.ok(hops <= 6, 'fetch berhenti sesudah maks 5 redirect, dapat ' + hops);
+  assert.ok(hops <= 6, 'fetch stopped sesudah maks 5 redirect, dapat ' + hops);
 });
 
-test('audit2: endpoint web_search custom ke localhost ditolak; allowPrivate internal tidak diekspos ke tool', async () => {
+test('audit2: endpoint web_search custom ke localhost denied; allowPrivate internal tidak diekspos ke tool', async () => {
   let called = 0;
   await assert.rejects(
     () => web.webSearch('apa saja', {
@@ -201,18 +201,18 @@ test('audit2: endpoint web_search custom ke localhost ditolak; allowPrivate inte
     /privat|lokal|SSRF/i);
 });
 
-test('audit2: mode plan web minta izin seperti ask; plan non-interaktif ditolak jujur', async () => {
+test('audit2: mode plan web minta izin seperti ask; plan non-interactive denied jujur', async () => {
   const cwd = tmp('keya-audit-plan-');
   const asked = [];
   const gatePlan = { mode: 'plan', interactive: true, auto: false, ask: async (s) => { asked.push(s); return 'y'; } };
   assert.strictEqual(await checkPermission(gatePlan, 'web_search', { query: 'x' }, cwd), true);
   assert.match(asked[0], /web_search/);
   const gatePlanNo = { mode: 'plan', interactive: true, auto: false, ask: async () => 'n' };
-  assert.strictEqual(await checkPermission(gatePlanNo, 'web_fetch', { url: 'https://e.example.org' }, cwd), 'Ditolak oleh user.');
+  assert.strictEqual(await checkPermission(gatePlanNo, 'web_fetch', { url: 'https://e.example.org' }, cwd), 'Denied oleh user.');
   assert.match(
     await checkPermission({ mode: 'plan', interactive: false, auto: false, ask: async () => 'y' }, 'web_search', { query: 'x' }, cwd),
     /butuh izin|mode plan/);
-  // Tool tulis di plan tetap ditolak tanpa prompt.
+  // Tool tulis di plan tetap denied tanpa prompt.
   let writeAsked = 0;
   assert.match(
     await checkPermission({ mode: 'plan', interactive: true, ask: async () => { writeAsked++; return 'y'; } },
@@ -222,7 +222,7 @@ test('audit2: mode plan web minta izin seperti ask; plan non-interaktif ditolak 
 });
 
 // ---------- 3. git tidak mengeksekusi config repo asing ----------
-test('audit3: git_status/git_diff tidak menjalankan core.fsmonitor/diff.external/textconv repo', async () => {
+test('audit3: git_status/git_diff tidak running core.fsmonitor/diff.external/textconv repo', async () => {
   const cwd = tmp('keya-audit-git-');
   const git = (args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
   git(['init', '-q']);
@@ -248,11 +248,11 @@ test('audit3: git_status/git_diff tidak menjalankan core.fsmonitor/diff.external
   assert.match(status, /M a\.txt/, 'status tetap berfungsi: ' + status);
   const diff = await execTool('git_diff', {}, { cwd });
   assert.match(diff, /halo berubah/, 'diff tetap berfungsi: ' + diff);
-  git(['-c', 'core.fsmonitor=', 'add', 'a.txt']); // git tes sendiri jangan menjalankan fsmonitor config jahat
+  git(['-c', 'core.fsmonitor=', 'add', 'a.txt']); // git tes sendiri jangan running fsmonitor config jahat
   const staged = await execTool('git_diff', { staged: true }, { cwd });
   assert.match(staged, /halo berubah/, 'diff staged tetap berfungsi: ' + staged);
   for (const name of ['fsmon', 'ext', 'tc']) {
-    assert.ok(!fs.existsSync(path.join(cwd, name + '.marker')), name + ' tidak dijalankan');
+    assert.ok(!fs.existsSync(path.join(cwd, name + '.marker')), name + ' not run');
   }
 });
 
@@ -267,7 +267,7 @@ test('audit7: jawab a hanya menyalakan kategori tool itu; ringkasan menyebut cak
   };
   // web_search -> 'a': hanya kategori web yang auto.
   assert.strictEqual(await checkPermission(gate, 'web_search', { query: 'x' }, cwd), true);
-  assert.match(asked[0], /\[a\] auto sesi ini: kategori web saja/);
+  assert.match(asked[0], /\[a\] auto this session: web only/);
   assert.ok(!gate.auto, 'gate.auto global tidak menyala');
   // web_fetch berikutnya tanpa prompt.
   assert.strictEqual(await checkPermission(gate, 'web_fetch', { url: 'https://e.example.org' }, cwd), true);
@@ -275,10 +275,10 @@ test('audit7: jawab a hanya menyalakan kategori tool itu; ringkasan menyebut cak
   // write_file tetap ditanya -> 'y' (sekali saja).
   assert.strictEqual(await checkPermission(gate, 'write_file', { path: 'a.txt', content: 'x' }, cwd), true);
   assert.strictEqual(asked.length, 2);
-  assert.match(asked[1], /\[a\] auto sesi ini: kategori tulis saja/);
+  assert.match(asked[1], /\[a\] auto this session: tulis only/);
   // bash ditanya -> 'a': label jujur shell penuh (temuan 25).
   assert.strictEqual(await checkPermission(gate, 'bash', { command: 'ls' }, cwd), true);
-  assert.match(asked[2], /\[a\] auto sesi ini: kategori bash \(shell penuh.*shell penuh bisa menembusnya/);
+  assert.match(asked[2], /\[a\] auto this session: bash \(full shell.*shell can bypass/);
   assert.strictEqual(await checkPermission(gate, 'bash', { command: 'pwd' }, cwd), true);
   assert.strictEqual(asked.length, 3, 'bash kedua tidak ditanya');
   // write + install tetap ditanya masing-masing.
@@ -286,7 +286,7 @@ test('audit7: jawab a hanya menyalakan kategori tool itu; ringkasan menyebut cak
   assert.strictEqual(asked.length, 4, 'edit_file (tulis) tetap ditanya');
   assert.strictEqual(await checkPermission(gate, 'install_skill', { source: './skill' }, cwd), true);
   assert.strictEqual(asked.length, 5, 'install_skill tetap ditanya');
-  assert.match(asked[4], /\[a\] auto sesi ini: kategori install saja/);
+  assert.match(asked[4], /\[a\] auto this session: install only/);
 });
 
 test('audit7: gate.auto boolean lama = semua kategori; autoCats objek dihormati', async () => {
@@ -301,7 +301,7 @@ test('audit7: gate.auto boolean lama = semua kategori; autoCats objek dihormati'
   ]) {
     assert.strictEqual(await checkPermission(gateLegacy, name, args, cwd), true, name);
   }
-  assert.strictEqual(asked, 0, 'auto lama tidak pernah bertanya');
+  assert.strictEqual(asked, 0, 'auto lama tidak pernah asking');
 
   const gateObj = {
     mode: 'ask', interactive: true, auto: false, autoCats: { web: true },
@@ -320,5 +320,5 @@ test('audit7: gate.auto boolean lama = semua kategori; autoCats objek dihormati'
     ask: async () => 'n',
   };
   assert.strictEqual(await checkPermission(gateSet, 'bash', { command: 'ls' }, cwd), true);
-  assert.strictEqual(await checkPermission(gateSet, 'web_search', { query: 'x' }, cwd), 'Ditolak oleh user.');
+  assert.strictEqual(await checkPermission(gateSet, 'web_search', { query: 'x' }, cwd), 'Denied oleh user.');
 });

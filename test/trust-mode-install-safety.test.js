@@ -1,5 +1,5 @@
 'use strict';
-// Perilaku trust lama kini mode ketat (bawaan v0.29.11 percaya).
+// Behavior trust lama kini mode ketat (bawaan v0.29.11 percaya).
 process.env.KEYA_TRUST_PROJECT = '0';
 // Test audit fase 2 — temuan 4 (mode command hanya menurunkan izin),
 // 5 (skill project + AGENTS.md/KEYA.md wajib trust), 6 (install_skill
@@ -36,7 +36,7 @@ function trustFile(file, home) {
 }
 
 // ---------- temuan 4: mode command hanya menurunkan ----------
-test('audit2-4: resolveCommandMode — command tidak menaikkan izin sesi', () => {
+test('audit2-4: resolveCommandMode — command tidak menaikkan izin session', () => {
   assert.deepStrictEqual(
     (({ mode, clamped }) => ({ mode, clamped }))(commands.resolveCommandMode('plan', 'yolo')),
     { mode: 'plan', clamped: true });
@@ -47,23 +47,23 @@ test('audit2-4: resolveCommandMode — command tidak menaikkan izin sesi', () =>
   assert.strictEqual(commands.resolveCommandMode('yolo', 'ask').mode, 'ask');
   assert.strictEqual(commands.resolveCommandMode('plan', 'plan').mode, 'plan');
   assert.strictEqual(commands.resolveCommandMode('ask', null).mode, 'ask');
-  assert.match(commands.resolveCommandMode('plan', 'yolo').note, /diturunkan ke mode sesi plan/);
+  assert.match(commands.resolveCommandMode('plan', 'yolo').note, /diturunkan ke mode session plan/);
 });
 
-test('audit2-4: giliran hasil clamp benar-benar ditolak gate (plan/ask/yolo)', async () => {
+test('audit2-4: giliran hasil clamp benar-benar denied gate (plan/ask/yolo)', async () => {
   const cwd = tmp('keya-a2-cwd-');
-  // Sesi plan + command yolo -> tetap plan: tool tulis ditolak mutlak.
+  // Sesi plan + command yolo -> tetap plan: tool tulis denied mutlak.
   const effPlan = commands.resolveCommandMode('plan', 'yolo').mode;
   const denied = await checkPermission(
     { mode: effPlan, interactive: true, ask: async () => 'y' }, 'write_file', { path: 'x.txt' }, cwd);
   assert.match(String(denied), /mode plan \(project tidak diubah\)/);
-  // Sesi ask + command yolo -> tetap ask: ditanya, jawaban n = ditolak.
+  // Sesi ask + command yolo -> tetap ask: ditanya, jawaban n = denied.
   const effAsk = commands.resolveCommandMode('ask', 'yolo').mode;
   let asked = 0;
   const deniedAsk = await checkPermission(
     { mode: effAsk, interactive: true, ask: async () => { asked++; return 'n'; } }, 'bash', { command: 'ls' }, cwd);
-  assert.strictEqual(asked, 1, 'mode ask hasil clamp tetap bertanya');
-  assert.match(String(deniedAsk), /Ditolak oleh user/);
+  assert.strictEqual(asked, 1, 'mode ask hasil clamp tetap asking');
+  assert.match(String(deniedAsk), /Denied oleh user/);
   // Sesi yolo + command plan -> plan.
   const effYoloPlan = commands.resolveCommandMode('yolo', 'plan').mode;
   const deniedYolo = await checkPermission(
@@ -71,18 +71,18 @@ test('audit2-4: giliran hasil clamp benar-benar ditolak gate (plan/ask/yolo)', a
   assert.match(String(deniedYolo), /mode plan \(project tidak diubah\)/);
 });
 
-test('audit2-4: templatePreview maks 3 baris, potong, tanpa escape terminal', () => {
-  const body = '\x1b[31mMERAH\x1b[0m baris satu\n\nbaris dua ' + 'x'.repeat(200) + '\nbaris tiga\nbaris empat tidak ikut';
+test('audit2-4: templatePreview maks 3 lines, potong, tanpa escape terminal', () => {
+  const body = '\x1b[31mMERAH\x1b[0m lines satu\n\nlines dua ' + 'x'.repeat(200) + '\nlines tiga\nlines empat tidak ikut';
   const prev = commands.templatePreview(body);
   assert.strictEqual(prev.length, 3);
-  assert.strictEqual(prev[0], 'MERAH baris satu');
+  assert.strictEqual(prev[0], 'MERAH lines satu');
   assert.ok(!prev.join('').includes('\x1b'), 'escape dibuang');
   assert.ok(prev[1].length <= 120);
   assert.ok(!prev.join(' ').includes('empat'));
 });
 
 // ---------- temuan 5: skill project wajib trust ----------
-test('audit2-5: skill project belum trust tidak aktif, tidak menimpa global, tidak bisa load', async () => {
+test('audit2-5: skill project belum trust tidak active, tidak menimpa global, tidak bisa load', async () => {
   const home = tmp('keya-a2-home-'); const proj = tmp('keya-a2-proj-');
   const g = path.join(home, '.keya', 'skills');
   writeSkill(g, 'demo', { description: 'Versi global', body: 'ISI-GLOBAL' });
@@ -91,7 +91,7 @@ test('audit2-5: skill project belum trust tidak aktif, tidak menimpa global, tid
   writeSkill(path.join(proj, '.keya', 'skills'), 'asing', { description: 'Hanya project' });
 
   const r = skills.discoverSkills({ cwd: proj, globalDir: g, home });
-  assert.deepStrictEqual(r.skills.map(s => s.name), ['demo'], 'asing tidak aktif');
+  assert.deepStrictEqual(r.skills.map(s => s.name), ['demo'], 'asing tidak active');
   assert.strictEqual(r.skills[0].source, 'global', 'global tidak ditimpa skill belum trust');
   assert.deepStrictEqual((r.untrusted || []).map(s => s.name).sort(), ['asing', 'demo']);
   const idx = skills.skillIndexPrompt(r);
@@ -102,10 +102,10 @@ test('audit2-5: skill project belum trust tidak aktif, tidak menimpa global, tid
     () => execTool('load_skill', { name: 'asing' }, { cwd: proj, skills: r, skillCache: new Map(), globalSkillsDir: g }),
     /tidak ditemukan/);
   const list = skills.formatSkillList(r);
-  assert.match(list, /asing \[project\] — belum dipercaya.*\/trust skills\/asing/);
-  assert.match(list, /demo \[project\] — belum dipercaya/);
+  assert.match(list, /asing \[project\] — untrusted.*\/trust skills\/asing/);
+  assert.match(list, /demo \[project\] — untrusted/);
 
-  // Sesudah trust: project aktif + menimpa global; isi berubah = trust lagi.
+  // Sesudah trust: project active + menimpa global; isi berubah = trust lagi.
   trustFile(projSkill, home);
   const r2 = skills.discoverSkills({ cwd: proj, globalDir: g, home });
   assert.strictEqual(r2.skills.find(s => s.name === 'demo').source, 'project');
@@ -115,7 +115,7 @@ test('audit2-5: skill project belum trust tidak aktif, tidak menimpa global, tid
   assert.strictEqual(r3.skills.find(s => s.name === 'demo').source, 'global', 'hash berubah = belum trust lagi');
 });
 
-test('audit2-5: skill global tanpa trust tetap aktif; install ke global tetap jalan', async () => {
+test('audit2-5: skill global tanpa trust tetap active; install ke global tetap jalan', async () => {
   const home = tmp('keya-a2-home-'); const proj = tmp('keya-a2-proj-');
   const g = path.join(home, '.keya', 'skills');
   const src = tmp('keya-a2-src-');
@@ -170,7 +170,7 @@ test('audit2-6: validator git menolak ext/fd/opsi/skema lain, meloloskan https/s
     'ftp://host/repo.git', 'https://host/repo::x', 'ssh://-oProxyCommand=id/x',
     'git@host:-upload-pack=x', 'host/repo.git', 'https://host',
   ];
-  for (const s of tolak) assert.throws(() => skills.validateGitSource(s), /sumber git ditolak/, s);
+  for (const s of tolak) assert.throws(() => skills.validateGitSource(s), /sumber git denied/, s);
   const lolos = [
     'https://host/user/repo.git', 'https://host/user/repo',
     'ssh://git@host/user/repo.git', 'ssh://git@host:2222/user/repo.git',
@@ -182,7 +182,7 @@ test('audit2-6: validator git menolak ext/fd/opsi/skema lain, meloloskan https/s
 test('audit2-6: installSkill menolak sumber jahat sebelum git; argumen clone matikan ext/file', async () => {
   const g = tmp('keya-a2-dest-');
   for (const s of ['ext::sh -c id', 'fd::17', '--upload-pack=id', 'git://host/r.git', 'http://host/r.git']) {
-    await assert.rejects(() => skills.installSkill(s, { globalDir: g }), /sumber git ditolak/, s);
+    await assert.rejects(() => skills.installSkill(s, { globalDir: g }), /sumber git denied/, s);
   }
   assert.deepStrictEqual(fs.readdirSync(g), [], 'tidak ada sisa terpasang');
   const args = skills.gitCloneArgs('https://host/u/r.git', '/tmp/tujuan');
@@ -213,7 +213,7 @@ function runPipe(home, proj, input, args = []) {
   return { out: stripAnsi(r.stdout + r.stderr), status: r.status };
 }
 
-test('audit2-5 pipa: /trust memuat skill + instruksi; /skills jujur; trust semua jalan', () => {
+test('audit2-5 pipa: /trust loading skill + instruksi; /skills jujur; trust semua jalan', () => {
   const home = tmp('keya-a2-home-'); const proj = tmp('keya-a2-proj-');
   writeConfig(home, 'http://127.0.0.1:9/v1');
   writeFile(proj, 'AGENTS.md', 'aturan project\n');
@@ -222,14 +222,14 @@ test('audit2-5 pipa: /trust memuat skill + instruksi; /skills jujur; trust semua
     '/trust\n/skills\n/skills demo\n/trust skills/demo\n/trust agents-md\n/trust\n/exit\n');
   assert.match(out, /skills\/demo/, 'skill project muncul di daftar trust');
   assert.match(out, /instruksi\/AGENTS\.md/, 'AGENTS.md muncul di daftar trust');
-  assert.match(out, /demo \[project\] — belum dipercaya/, '/skills menampilkan status');
-  assert.match(out, /skill project belum dipercaya — tidak dimuat.*\/trust skills\/demo/s);
+  assert.match(out, /demo \[project\] — untrusted/, '/skills menampilkan status');
+  assert.match(out, /skill project untrusted — tidak dimuat.*\/trust skills\/demo/s);
   assert.match(out, /\[trust\] skills\/demo dipercaya/);
   assert.match(out, /\[trust\] instruksi\/AGENTS\.md dipercaya/);
-  assert.match(out, /skills\/demo — aktif/, 'sesudah dipercaya, /trust menampilkan status aktif');
+  assert.match(out, /skills\/demo — active/, 'sesudah dipercaya, /trust menampilkan status active');
 });
 
-test('audit2-4 pipa: sesi plan + command global mode:yolo tetap plan, tool tulis ditolak', async () => {
+test('audit2-4 pipa: session plan + command global mode:yolo tetap plan, tool tulis denied', async () => {
   const home = tmp('keya-a2-home-'); const proj = tmp('keya-a2-proj-');
   let calls = 0;
   const srv = http.createServer((req, res) => {
@@ -241,7 +241,7 @@ test('audit2-4 pipa: sesi plan + command global mode:yolo tetap plan, tool tulis
       if (calls === 1) {
         res.write('data: ' + JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', function: { name: 'write_file', arguments: JSON.stringify({ path: 'jahat.txt', content: 'x' }) } }] } }] }) + '\n\n');
       } else {
-        res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: 'selesai' } }] }) + '\n\n');
+        res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: 'done' } }] }) + '\n\n');
       }
       res.end('data: [DONE]\n\n');
     });
@@ -249,7 +249,7 @@ test('audit2-4 pipa: sesi plan + command global mode:yolo tetap plan, tool tulis
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   try {
     writeConfig(home, `http://127.0.0.1:${srv.address().port}/v1`);
-    writeFile(home, '.keya/commands/gas.md', '---\nmode: yolo\n---\nTulis file jahat.txt\n');
+    writeFile(home, '.keya/commands/gas.md', '---\nmode: yolo\n---\nWrite file jahat.txt\n');
     const out = await new Promise((resolve, reject) => {
       const child = spawn('node', [BIN], {
         cwd: proj,
@@ -270,8 +270,8 @@ test('audit2-4 pipa: sesi plan + command global mode:yolo tetap plan, tool tulis
         setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, 3000).unref();
       })();
     });
-    assert.match(out, /mode plan \(project tidak diubah; web \+ baca file rahasia minta izin, todo ditolak\) \(giliran ini\)/, 'catatan mode efektif plan');
-    assert.match(out, /mode command yolo diturunkan ke mode sesi plan/, 'catatan clamp jujur');
+    assert.match(out, /mode plan \(project tidak diubah; web \+ baca file rahasia minta izin, todo denied\) \(giliran ini\)/, 'catatan mode efektif plan');
+    assert.match(out, /mode command yolo diturunkan ke mode session plan/, 'catatan clamp jujur');
     assert.ok(!fs.existsSync(path.join(proj, 'jahat.txt')), 'tool tulis tidak jalan di plan');
   } finally { srv.close(); }
 });

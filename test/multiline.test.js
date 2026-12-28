@@ -1,10 +1,10 @@
 'use strict';
-// Test input multi-baris v0.24.0: transformer bracketed paste +
+// Test input multi-lines v0.24.0: transformer bracketed paste +
 // Alt+Enter/Ctrl+J (unit), dashboard paste native, dan PTY asli REPL
-// (tempelan 3 baris utuh ke model, newline manual, riwayat ↑, tempelan
-// 50 baris jadi token ringkasan, slash satu baris tetap jalan, tempelan
-// diawali / jadi pesan, antrean tengah giliran satu pesan, bracketed
-// paste dimatikan bersih saat keluar).
+// (tempelan 3 lines utuh ke model, newline manual, riwayat ↑, tempelan
+// 50 lines jadi token ringkasan, slash satu lines tetap jalan, tempelan
+// diawali / jadi msgs, antrean tengah giliran satu msgs, bracketed
+// paste dimatikan bersih saat quit).
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
@@ -30,20 +30,20 @@ test('paste terpotong antar chunk: penanda + isi tetap utuh', () => {
   const tr = new InputTransformer();
   let out = '';
   out += tr.feed('\x1b[20');
-  out += tr.feed('0~baris satu\nbaris ');
+  out += tr.feed('0~lines satu\nlines ');
   out += tr.feed('dua\x1b[20');
   out += tr.feed('1~');
-  assert.strictEqual(tr.restore(out), 'baris satu\nbaris dua');
+  assert.strictEqual(tr.restore(out), 'lines satu\nlines dua');
 });
 
-test('paste besar: token ringkasan di baris input, isi utuh saat restore', () => {
+test('paste besar: token ringkasan di lines input, isi utuh saat restore', () => {
   const tr = new InputTransformer();
-  const isi = Array.from({ length: 50 }, (_, i) => 'baris ' + (i + 1)).join('\n');
+  const isi = Array.from({ length: 50 }, (_, i) => 'lines ' + (i + 1)).join('\n');
   const out = tr.feed(PS + isi + PE);
-  assert.strictEqual(out, '[tempelan 50 baris #1]');
+  assert.strictEqual(out, '[tempelan 50 lines #1]');
   assert.strictEqual(tr.restore('cek ini: ' + out), 'cek ini: ' + isi);
   // Token yang diubah user tidak diekspansi (terkirim apa adanya).
-  assert.strictEqual(tr.restore('[tempelan 50 baris]'), '[tempelan 50 baris]');
+  assert.strictEqual(tr.restore('[tempelan 50 lines]'), '[tempelan 50 lines]');
 });
 
 test('paste dibersihkan: ANSI + kontrol dibuang, tab jadi placeholder', () => {
@@ -55,7 +55,7 @@ test('paste dibersihkan: ANSI + kontrol dibuang, tab jadi placeholder', () => {
 });
 
 // ---------- transformer: newline manual + tombol lain ----------
-test('Alt+Enter dan Ctrl+J = baris baru; Enter = kirim; pasangan \\r\\n ditelan', () => {
+test('Alt+Enter dan Ctrl+J = lines baru; Enter = kirim; pasangan \\r\\n ditelan', () => {
   const tr = new InputTransformer();
   assert.strictEqual(tr.feed('satu\x1b\rdua\ntiga'), `satu${NL}dua${NL}tiga`);
   assert.strictEqual(tr.restore(`satu${NL}dua${NL}tiga`), 'satu\ndua\ntiga');
@@ -73,14 +73,14 @@ test('panah/Home/Alt+key diteruskan apa adanya; Esc sendirian di-flush', async (
   assert.deepStrictEqual(flushed, ['\x1b']);
 });
 
-test('mode izin (multiline=false): Ctrl+J/Alt+Enter menjawab, bukan baris baru', () => {
+test('mode izin (multiline=false): Ctrl+J/Alt+Enter answering, bukan lines baru', () => {
   const tr = new InputTransformer();
   tr.multiline = false;
   assert.strictEqual(tr.feed('y\n'), 'y\n');
   assert.strictEqual(tr.feed('y\x1b\r'), 'y\r');
 });
 
-test('menu lain aktif (enabled=false): tidak ada yang diteruskan ke readline', () => {
+test('menu lain active (enabled=false): tidak ada yang diteruskan ke readline', () => {
   const tr = new InputTransformer();
   tr.enabled = false;
   assert.strictEqual(tr.feed('halo\r'), '');
@@ -92,21 +92,21 @@ test('menu lain aktif (enabled=false): tidak ada yang diteruskan ke readline', (
 
 // ---------- tempelan tanpa bracketed paste (v0.45.0) ----------
 // Bug HP 26 Des: terminal tanpa DECSET 2004 mengirim newline tempelan
-// sebagai '\r' — kata/baris pertama terkirim, sisanya menyusul chat.
+// sebagai '\r' — kata/lines pertama terkirim, sisanya menyusul chat.
 test('paste tanpa penanda, newline \\r: satu input utuh, tidak terkirim', () => {
   const tr = new InputTransformer({ onFlush: () => {} });
-  const out = tr.feed('halo\rbaris kedua\rbaris ketiga');
+  const out = tr.feed('halo\rlines kedua\rlines ketiga');
   assert.ok(!out.includes('\r'), 'tidak ada Enter yang lolos: ' + JSON.stringify(out));
-  assert.strictEqual(tr.restore(out), 'halo\nbaris kedua\nbaris ketiga');
+  assert.strictEqual(tr.restore(out), 'halo\nlines kedua\nlines ketiga');
 });
 
 test('paste tanpa penanda CRLF + emoji/unicode utuh', () => {
   const tr = new InputTransformer({ onFlush: () => {} });
-  const out = tr.feed('héllo 🌍\r\nbaris kedua é\r\nketiga');
-  assert.strictEqual(tr.restore(out), 'héllo 🌍\nbaris kedua é\nketiga');
+  const out = tr.feed('héllo 🌍\r\nlines kedua é\r\nketiga');
+  assert.strictEqual(tr.restore(out), 'héllo 🌍\nlines kedua é\nketiga');
 });
 
-test('paste kata-per-kata cepat: Enter antar kata jadi baris baru', async () => {
+test('paste kata-per-kata cepat: Enter antar kata jadi lines baru', async () => {
   const flushed = [];
   const tr = new InputTransformer({ onFlush: (s) => flushed.push(s) });
   let out = tr.feed('kata\r');            // kata pertama TIDAK terkirim
@@ -122,17 +122,17 @@ test('paste kata-per-kata cepat: Enter antar kata jadi baris baru', async () => 
 test('satu chunk kalimat + Enter: terkirim utuh sekali, tidak terpecah', async () => {
   const flushed = [];
   const tr = new InputTransformer({ onFlush: (s) => flushed.push(s) });
-  const out = tr.feed('ini pesan tempelan yang cukup panjang sekali\r');
-  assert.strictEqual(out, 'ini pesan tempelan yang cukup panjang sekali');
+  const out = tr.feed('ini msgs tempelan yang cukup panjang sekali\r');
+  assert.strictEqual(out, 'ini msgs tempelan yang cukup panjang sekali');
   await new Promise(r => setTimeout(r, 180));
   assert.deepStrictEqual(flushed, ['\r'], 'Enter diteruskan utuh sesudah hold');
 });
 
 test('paste besar tanpa penanda: token ringkasan, isi utuh', () => {
   const tr = new InputTransformer({ onFlush: () => {} });
-  const isi = Array.from({ length: 20 }, (_, i) => 'baris ' + (i + 1)).join('\r');
+  const isi = Array.from({ length: 20 }, (_, i) => 'lines ' + (i + 1)).join('\r');
   const out = tr.feed(isi);
-  assert.strictEqual(out, '[tempelan 20 baris #1]');
+  assert.strictEqual(out, '[tempelan 20 lines #1]');
   assert.strictEqual(tr.restore(out), isi.replace(/\r/g, '\n'));
 });
 
@@ -144,7 +144,7 @@ test('ketikan manusia: Enter tetap kirim (ditahan 100 ms saja)', async () => {
   await new Promise(r => setTimeout(r, 180));
   assert.deepStrictEqual(flushed, ['\r'], 'sunyi = Enter diteruskan');
   // Jawaban izin pendek ditahan sebentar (v0.51.0 temuan 14:
-  // tempelan per-baris "y\r" tidak boleh menjawab sebelum baris
+  // tempelan per-lines "y\r" tidak boleh answering sebelum lines
   // lanjutan membuktikan tempelan), lalu terkirim utuh saat sunyi.
   const flushed2 = [];
   const tr2 = new InputTransformer({ onFlush: (x) => flushed2.push(x) });
@@ -154,19 +154,19 @@ test('ketikan manusia: Enter tetap kirim (ditahan 100 ms saja)', async () => {
   assert.deepStrictEqual(flushed2, ['\r']);
 });
 
-test('paste saat prompt izin: satu baris, tidak menjawab berkali-kali', () => {
+test('paste saat prompt izin: satu lines, tidak answering berkali-kali', () => {
   const tr = new InputTransformer({ onFlush: () => {} });
   tr.multiline = false;
-  const out = tr.feed('y\rbaris lain\ry');
+  const out = tr.feed('y\rlines lain\ry');
   assert.ok(!out.includes('\r'), JSON.stringify(out));
-  assert.strictEqual(out, 'y baris lain y');
+  assert.strictEqual(out, 'y lines lain y');
   const tr2 = new InputTransformer({ onFlush: () => {} });
   tr2.multiline = false;
   assert.strictEqual(tr2.feed(PS + 'y\nn' + PE), 'y n');
 });
 
 // ---------- dashboard ----------
-test('dashboard: paste multi-baris + Alt+Enter + Ctrl+J satu pesan, riwayat utuh', async () => {
+test('dashboard: paste multi-lines + Alt+Enter + Ctrl+J satu msgs, riwayat utuh', async () => {
   const got = [];
   const tui = new Tui({
     version: '0.0.0', cfg: { provider: 'p', model: 'm' }, cwd: process.cwd(),
@@ -175,37 +175,37 @@ test('dashboard: paste multi-baris + Alt+Enter + Ctrl+J satu pesan, riwayat utuh
   tui.draw = () => {};
   tui.handleData(Buffer.from(PS + 'python3 viewsource.py https://contoh.app\nerror: 401' + PE));
   assert.strictEqual(tui.input, 'python3 viewsource.py https://contoh.app\nerror: 401');
-  tui.handleData(Buffer.from('\r')); // Enter sesudah tempelan = kirim satu pesan
+  tui.handleData(Buffer.from('\r')); // Enter sesudah tempelan = kirim satu msgs
   await new Promise(r => setTimeout(r, 30));
   assert.deepStrictEqual(got, ['python3 viewsource.py https://contoh.app\nerror: 401']);
-  // Alt+Enter + Ctrl+J menyisipkan baris baru tanpa mengirim.
+  // Alt+Enter + Ctrl+J menyisipkan lines baru tanpa mengirim.
   tui.handleData(Buffer.from('satu\x1b\rdua\ntiga'));
   assert.strictEqual(tui.input, 'satu\ndua\ntiga');
   assert.strictEqual(got.length, 1, 'belum terkirim');
   tui.handleData(Buffer.from('\r'));
   await new Promise(r => setTimeout(r, 30));
   assert.strictEqual(got[1], 'satu\ndua\ntiga');
-  // Riwayat ↑ memanggil pesan multi-baris sebagai satu entri.
+  // Riwayat ↑ memanggil msgs multi-lines sebagai satu entri.
   tui.handleData(Buffer.from('\x1b[A'));
   assert.strictEqual(tui.input, 'satu\ndua\ntiga');
   tui.handleData(Buffer.from('\x1b[A'));
   assert.strictEqual(tui.input, 'python3 viewsource.py https://contoh.app\nerror: 401');
 });
 
-test('dashboard: paste tanpa penanda newline \\r satu pesan utuh', async () => {
+test('dashboard: paste tanpa penanda newline \\r satu msgs utuh', async () => {
   const got = [];
   const tui = new Tui({
     version: '0.0.0', cfg: { provider: 'p', model: 'm' }, cwd: process.cwd(),
     getMode: () => 'ask', onLine: async (l) => { got.push(l); },
   });
   tui.draw = () => {};
-  tui.handleData(Buffer.from('kata\rbaris kedua\rketiga'));
-  assert.strictEqual(tui.input, 'kata\nbaris kedua\nketiga');
+  tui.handleData(Buffer.from('kata\rlines kedua\rketiga'));
+  assert.strictEqual(tui.input, 'kata\nlines kedua\nketiga');
   assert.deepStrictEqual(got, [], 'belum terkirim');
   await new Promise(r => setTimeout(r, 250));
   tui.handleData(Buffer.from('\r'));
   await new Promise(r => setTimeout(r, 30));
-  assert.deepStrictEqual(got, ['kata\nbaris kedua\nketiga']);
+  assert.deepStrictEqual(got, ['kata\nlines kedua\nketiga']);
 });
 
 test('dashboard: paste terpotong chunk + penanda saat choice tidak memilih sendiri', async () => {
@@ -235,7 +235,7 @@ class H(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
         last = [m.get('content','') for m in body.get('messages',[]) if m.get('role')=='user'][-1]
         users.append(last)
-        if last == 'lambat':
+        if last == 'slow':
             time.sleep(3)
         self.send_response(200); self.send_header('Content-Type','text/event-stream'); self.end_headers()
         def ev(d): return ('data: ' + json.dumps(d) + '\\n\\n').encode()
@@ -270,22 +270,22 @@ def drain(sec):
             out += d
 PS = b'\\x1b[200~'; PE = b'\\x1b[201~'
 drain(1.5)
-# 1) tempelan 3 baris + Enter
+# 1) tempelan 3 lines + Enter
 os.write(master, PS + 'python3 viewsource.py https://contoh.example.com\\nerror: HTTPError: HTTP Error 401: Unauthorized\\nkenapa ya'.encode() + PE)
 drain(0.6); os.write(master, b'\\r'); drain(2.5)
 # 2) Alt+Enter + Ctrl+J
 os.write(master, b'satu\\x1b\\rdua\\ntiga'); drain(0.6); os.write(master, b'\\r'); drain(2.5)
-# 3) riwayat naik: panggil pesan multi-baris utuh, kirim lagi
+# 3) riwayat naik: panggil msgs multi-lines utuh, kirim lagi
 os.write(master, b'\\x1b[A'); drain(0.6); os.write(master, b'\\r'); drain(2.5)
-# 4) tempelan besar 50 baris -> token ringkasan, isi utuh
-big = '\\n'.join('baris %d' % i for i in range(1,51))
+# 4) tempelan besar 50 lines -> token ringkasan, isi utuh
+big = '\\n'.join('lines %d' % i for i in range(1,51))
 os.write(master, PS + big.encode() + PE); drain(0.6); os.write(master, b'\\r'); drain(2.5)
-# 5) slash satu baris tetap jalan
+# 5) slash satu lines tetap jalan
 os.write(master, b'/help\\r'); drain(1.2)
-# 6) tempelan diawali / multi-baris = pesan biasa
-os.write(master, PS + b'/bukan-slash\\nbaris kedua' + PE); drain(0.6); os.write(master, b'\\r'); drain(2.5)
-# 7) antrean tengah giliran: pesan lambat, lalu tempelan saat berjalan
-os.write(master, b'lambat\\r'); drain(1.0)
+# 6) tempelan diawali / multi-lines = msgs biasa
+os.write(master, PS + b'/bukan-slash\\nlines kedua' + PE); drain(0.6); os.write(master, b'\\r'); drain(2.5)
+# 7) antrean tengah giliran: msgs slow, lalu tempelan saat berjalan
+os.write(master, b'slow\\r'); drain(1.0)
 os.write(master, PS + b'antre satu\\nantre dua' + PE); drain(0.5); os.write(master, b'\\r'); drain(7)
 os.write(master, b'/exit\\r'); drain(1.2)
 try: os.kill(pid, signal.SIGKILL)
@@ -309,18 +309,18 @@ print(clean)
   const users = JSON.parse(m[1]);
   assert.strictEqual(users[0],
     'python3 viewsource.py https://contoh.example.com\nerror: HTTPError: HTTP Error 401: Unauthorized\nkenapa ya',
-    'tempelan 3 baris sampai model utuh persis: ' + JSON.stringify(users));
-  assert.strictEqual(users[1], 'satu\ndua\ntiga', 'Alt+Enter + Ctrl+J satu pesan');
+    'tempelan 3 lines sampai model utuh persis: ' + JSON.stringify(users));
+  assert.strictEqual(users[1], 'satu\ndua\ntiga', 'Alt+Enter + Ctrl+J satu msgs');
   assert.strictEqual(users[2], 'satu\ndua\ntiga', 'riwayat ↑ memanggil utuh');
-  assert.strictEqual(users[3].split('\n').length, 50, 'tempelan 50 baris utuh');
-  assert.ok(users[3].endsWith('baris 50'));
-  assert.strictEqual(users[4], '/bukan-slash\nbaris kedua', 'tempelan diawali / = pesan, bukan slash');
-  assert.strictEqual(users[5], 'lambat');
-  assert.strictEqual(users[6], 'antre satu\nantre dua', 'antrean tengah giliran satu pesan utuh');
+  assert.strictEqual(users[3].split('\n').length, 50, 'tempelan 50 lines utuh');
+  assert.ok(users[3].endsWith('lines 50'));
+  assert.strictEqual(users[4], '/bukan-slash\nlines kedua', 'tempelan diawali / = msgs, bukan slash');
+  assert.strictEqual(users[5], 'slow');
+  assert.strictEqual(users[6], 'antre satu\nantre dua', 'antrean tengah giliran satu msgs utuh');
   assert.ok(out.includes('PASTE_ON:True'), 'bracketed paste diaktifkan: ' + out.slice(0, 500));
-  assert.ok(out.includes('PASTE_OFF:True'), 'bracketed paste dimatikan bersih saat keluar');
+  assert.ok(out.includes('PASTE_OFF:True'), 'bracketed paste dimatikan bersih saat quit');
   const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
-  assert.ok(flat.includes('[tempelan 50 baris #1]'), 'token ringkasan tampil di prompt');
-  assert.ok(flat.includes('error: HTTPError'), 'kotak You memuat semua baris tempelan');
-  assert.ok(flat.includes('/expand'), 'slash /help satu baris tetap jalan');
+  assert.ok(flat.includes('[tempelan 50 lines #1]'), 'token ringkasan tampil di prompt');
+  assert.ok(flat.includes('error: HTTPError'), 'kotak You memuat semua lines tempelan');
+  assert.ok(flat.includes('/expand'), 'slash /help satu lines tetap jalan');
 });

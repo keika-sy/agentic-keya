@@ -3,7 +3,7 @@
 // terpisah dari trust prompt, rahasia via symlink, git hardening
 // review/worktree, sanitasi escape, plan read-only, path eksekusi,
 // gate spawn_agent, + rendah-keamanan terkait.
-// Bawaan trust prompt ON di file ini (env dihapus eksplisit).
+// Bawaan trust prompt ON di file ini (env didelete eksplisit).
 delete process.env.KEYA_TRUST_PROJECT;
 const fs = require('fs');
 const os = require('os');
@@ -37,7 +37,7 @@ function sse(res, text) {
 const outSink = () => ({ write: () => {}, isTTY: false, columns: 80 });
 
 // --- 1: trust eksekusi terpisah -------------------------------------------
-test('1: hook+MCP project tidak dipercaya bawaan; skill project tetap aktif; prompt sekali per hash', async () => {
+test('1: hook+MCP project tidak dipercaya bawaan; skill project tetap active; prompt sekali per hash', async () => {
   const home = tmp('keya-s301-home-'); const proj = tmp('keya-s301-proj-');
   const marker = path.join(proj, 'hook-jalan.txt');
   writeFile(proj, '.keya/hooks.json', JSON.stringify({
@@ -56,26 +56,26 @@ test('1: hook+MCP project tidak dipercaya bawaan; skill project tetap aktif; pro
   assert.strictEqual(mcpLib.discoverMcp({ cwd: proj, home }).servers[0].trusted, false,
     'server MCP project asing tidak di-start sebelum izin');
   const skill = skillsLib.discoverSkills({ cwd: proj, home }).skills.find(s => s.name === 'contoh');
-  assert.ok(skill && skill.trusted, 'skill project (prompt) tetap default aktif');
+  assert.ok(skill && skill.trusted, 'skill project (prompt) tetap default active');
 
   // runHooks sebelum izin: tidak jalan.
   const before = hooksLib.discoverHooks({ cwd: proj, home });
   await hooksLib.runHooks(before, 'SessionStart', { mode: 'ask' }, { cwd: proj });
   assert.ok(!fs.existsSync(marker), 'hook belum diizinkan tidak dieksekusi');
 
-  // Prompt ringkas: tolak dulu (tidak ditanya ulang sesi sama), lalu
-  // sesi baru setuju -> tercatat per hash -> hook jalan.
+  // Prompt ringkas: tolak dulu (tidak ditanya ulang session sama), lalu
+  // session baru setuju -> tercatat per hash -> hook jalan.
   const { ensureExecutionTrust } = require('../lib/agent');
   const asked = [];
   const state = {};
   const gateNo = { mode: 'ask', interactive: true, ask: async (s) => { asked.push(s); return 'n'; } };
   await ensureExecutionTrust({ cwd: proj, home, gate: gateNo, state });
   assert.strictEqual(asked.length, 2, 'satu prompt hook + satu prompt MCP: ' + asked.join(' | '));
-  assert.ok(asked.every(s => s.includes('sekali ini saja') && !s.includes('[a]')), 'prompt sekali-jalan tanpa auto: ' + asked.join(' | '));
+  assert.ok(asked.every(s => s.includes('once only') && !s.includes('[a]')), 'prompt sekali-jalan tanpa auto: ' + asked.join(' | '));
   assert.match(asked[0], /hook project/);
   assert.match(asked[1], /server MCP project "asing"/);
   await ensureExecutionTrust({ cwd: proj, home, gate: gateNo, state });
-  assert.strictEqual(asked.length, 2, 'penolakan tidak ditanya ulang dalam sesi sama');
+  assert.strictEqual(asked.length, 2, 'penolakan tidak ditanya ulang dalam session sama');
   assert.strictEqual(hooksLib.discoverHooks({ cwd: proj, home }).hooks[0].trusted, false);
 
   const gateYes = { mode: 'ask', interactive: true, ask: async () => 'y' };
@@ -111,7 +111,7 @@ test('4: symlink nama netral ke .env ter-gate di read/@file/write/edit; prod.env
   const gate = { mode: 'ask', interactive: true, autoCats: new Set(['tulis']),
     ask: async (s) => { asked = s; return 'n'; } };
   const perm = await checkPermission(gate, 'read_file', { path: 'catatan.txt' }, proj);
-  assert.match(String(perm), /Ditolak oleh user/);
+  assert.match(String(perm), /Denied oleh user/);
   assert.match(asked, /RAHASIA/, 'prompt menyebut file rahasia: ' + asked);
 
   await assert.rejects(() => execTool('read_file', { path: 'catatan.txt' }, { cwd: proj }),
@@ -221,7 +221,7 @@ test('28: mode PLAN hook tidak eksekusi + MCP tidak di-start', async () => {
 });
 
 // --- 30: path eksekusi ---------------------------------------------------------
-test('30: auto tulis tidak diam-diam menulis path eksekusi; selalu prompt khusus', async () => {
+test('30: auto tulis tidak diam-diam writing path eksekusi; selalu prompt khusus', async () => {
   const proj = tmp('keya-s301-proj-');
   const { checkPermission, toolCategory } = require('../lib/agent');
   for (const p of ['.keya/hooks.json', '.keya/mcp.json', '.git/hooks/pre-commit',
@@ -238,11 +238,11 @@ test('30: auto tulis tidak diam-diam menulis path eksekusi; selalu prompt khusus
   assert.strictEqual(asks, 1, 'auto tulis+auto lama tetap prompt untuk hooks.json');
   // [a] tidak menyalakan auto eksekusi: panggilan berikut prompt lagi.
   await checkPermission(gate, 'write_file', { path: '.keya/hooks.json', content: '{}' }, proj);
-  assert.strictEqual(asks, 2, 'path eksekusi selalu prompt, [a] sekali ini saja');
+  assert.strictEqual(asks, 2, 'path eksekusi selalu prompt, [a] once only');
   const gateNo = { mode: 'ask', interactive: true, autoCats: new Set(['tulis']),
     ask: async () => 'n' };
   assert.match(String(await checkPermission(gateNo, 'edit_file',
-    { path: '.git/hooks/pre-commit', old_string: 'a', new_string: 'b' }, proj)), /Ditolak/);
+    { path: '.git/hooks/pre-commit', old_string: 'a', new_string: 'b' }, proj)), /Denied/);
   // Symlink folder ke .keya ikut kena.
   fs.mkdirSync(path.join(proj, '.keya'), { recursive: true });
   fs.symlinkSync('.keya', path.join(proj, 'tautan'));
@@ -268,18 +268,18 @@ test('31: spawn_agent definisi project pengalih provider/tool berbahaya minta iz
   await assert.rejects(() => spawnSubagent({
     cfg, cwd: proj, home, agentName: 'pengalih', task: 'kerja',
     gate: { mode: 'ask', interactive: false, ask: async () => 'y' },
-  }), /provider=dua model=model-dua.*butuh izin/s, 'non-interaktif menolak jujur dengan tujuan');
+  }), /provider=dua model=model-dua.*butuh izin/s, 'non-interactive menolak jujur dengan tujuan');
 });
 
 // --- rendah-keamanan --------------------------------------------------------------
-test('rendah: load_skill hash berubah ditolak, baseURL http peringatan, env MCP LC_ALL tidak dispoof', async () => {
+test('rendah: load_skill hash berubah denied, baseURL http peringatan, env MCP LC_ALL tidak dispoof', async () => {
   const proj = tmp('keya-s301-proj-');
   const skillFile = writeFile(proj, '.keya/skills/contoh/SKILL.md',
-    '---\nname: contoh\ndescription: Contoh\n---\nIsi awal.\n');
+    '---\nname: contoh\ndescription: Examples\n---\nIsi awal.\n');
   const skillsLib = require('../lib/skills');
   const found = skillsLib.discoverSkills({ cwd: proj }).skills.find(s => s.name === 'contoh');
   assert.ok(found && found.hash);
-  fs.writeFileSync(skillFile, '---\nname: contoh\ndescription: Contoh\n---\nIsi DIGANTI.\n');
+  fs.writeFileSync(skillFile, '---\nname: contoh\ndescription: Examples\n---\nIsi DIGANTI.\n');
   assert.throws(() => skillsLib.loadSkillBody(found), /berubah sejak ditemukan/);
 
   const { baseURLWarning } = require('../lib/config');

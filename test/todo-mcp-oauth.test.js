@@ -1,5 +1,5 @@
 'use strict';
-// v0.34.0 — Todo persisten antar sesi + MCP OAuth 2.1 (discovery
+// v0.34.0 — Todo persisten antar session + MCP OAuth 2.1 (discovery
 // RFC 9728/8414, dynamic client registration, authorization code +
 // PKCE S256, refresh rotasi, revokasi) melawan mock server
 // OAuth+MCP lokal penuh. Trust eksekusi project tetap sebelum
@@ -20,7 +20,7 @@ function writeJson(file, obj) {
 }
 
 // ---------- Todo persisten ----------
-test('todo: persisten antar sesi, di ~/.keya/todos (repo bersih), 0600, ringkasan+prompt', async () => {
+test('todo: persisten antar session, di ~/.keya/todos (repo bersih), 0600, ringkasan+prompt', async () => {
   const home = tmp('keya-todo-home-');
   const proj = tmp('keya-todo-proj-');
   const todo = require('../lib/todo');
@@ -46,18 +46,18 @@ test('todo: persisten antar sesi, di ~/.keya/todos (repo bersih), 0600, ringkasa
     ['bedah masalah', 'done'], ['tulis kode', 'in_progress'], ['tes di HP', 'pending'],
   ]);
   assert.ok(again.items.every(t => t.id && t.createdAt), 'id+timestamp tersimpan');
-  assert.match(todo.todoSummary(again.items), /1\/3 selesai · 2 tersisa · berikutnya: tulis kode/);
+  assert.match(todo.todoSummary(again.items), /1\/3 done · 2 tersisa · berikutnya: tulis kode/);
   assert.match(todo.todoPromptText(again.items), /Todo persisten project ini[\s\S]*◐ tulis kode/);
   // Project lain = daftar lain.
   const other = todo.createTodosState({ cwd: tmp('keya-todo-lain-'), home });
   assert.deepStrictEqual(other.items, []);
-  // Semua selesai = tidak ada ringkasan/prompt yang mengotori.
+  // Semua done = tidak ada ringkasan/prompt yang mengotori.
   again.persist(again.items.map(t => ({ text: t.text, status: 'done' })));
   assert.strictEqual(todo.todoSummary(again.items), null);
   assert.strictEqual(todo.todoPromptText(again.items), '');
 });
 
-test('todo: tambah/mulai/selesai/buka/hapus/bersih + invarian satu in_progress', () => {
+test('todo: tambah/mulai/done/buka/delete/bersih + invarian satu in_progress', () => {
   const home = tmp('keya-todo-home-');
   const proj = tmp('keya-todo-proj-');
   const todo = require('../lib/todo');
@@ -86,7 +86,7 @@ test('todo: tambah/mulai/selesai/buka/hapus/bersih + invarian satu in_progress',
   ], opts), /tepat satu/);
 });
 
-test('todo: /todo slash tambah/selesai/hapus/daftar', async () => {
+test('todo: /todo slash tambah/done/delete/daftar', async () => {
   const home = tmp('keya-todo-home-');
   const proj = tmp('keya-todo-proj-');
   const { processSlash } = require('../lib/cli-slash');
@@ -99,19 +99,19 @@ test('todo: /todo slash tambah/selesai/hapus/daftar', async () => {
   r = await processSlash('/todo tambah tulis tes', ctx);
   r = await processSlash('/todo mulai 1', ctx);
   assert.match(r.output, /◐ perbaiki bug login/);
-  r = await processSlash('/todo selesai 1', ctx);
+  r = await processSlash('/todo done 1', ctx);
   assert.match(r.output, /● perbaiki bug login/);
   // Sesi baru: ctx baru, daftar tetap ada.
   const ctx2 = { ...ctx, todosState: undefined };
   r = await processSlash('/todo', ctx2);
-  assert.match(r.output, /1\/2 selesai/);
-  assert.match(r.output, /Tersimpan persisten/);
-  r = await processSlash('/todo hapus 2', ctx2);
-  assert.match(r.output, /dihapus: tulis tes/);
+  assert.match(r.output, /1\/2 done/);
+  assert.match(r.output, /Tersave persisten/);
+  r = await processSlash('/todo delete 2', ctx2);
+  assert.match(r.output, /didelete: tulis tes/);
   r = await processSlash('/todo bersih', ctx2);
-  assert.match(r.output, /1 tugas selesai dihapus/);
+  assert.match(r.output, /1 tugas done didelete/);
   r = await processSlash('/todo ngawur', ctx2);
-  assert.match(r.output, /Pakai: \/todo/);
+  assert.match(r.output, /Usage: \/todo/);
 });
 
 test('todo: file rusak dicadangkan, tidak ditimpa diam-diam', () => {
@@ -144,7 +144,7 @@ test('todo: konkurensi antar-proses — 8 tambah bersamaan semua tersimpan', asy
       let err = '';
       child.stderr.on('data', d => { err += d; });
       child.on('error', reject);
-      child.on('close', code => code === 0 ? resolve() : reject(new Error('anak gagal: ' + err)));
+      child.on('close', code => code === 0 ? resolve() : reject(new Error('anak failed: ' + err)));
     }));
   }
   await Promise.all(jobs);
@@ -318,7 +318,7 @@ async function simulateBrowser(authorizationUrl, { followLoopback = true } = {})
   return location;
 }
 
-test('mcp oauth: login interaktif loopback (discovery+DCR+PKCE), token 0600, tool jalan', async () => {
+test('mcp oauth: login interactive loopback (discovery+DCR+PKCE), token 0600, tool jalan', async () => {
   const mock = await startMock();
   const home = tmp('keya-oauth-home-');
   const proj = tmp('keya-oauth-proj-');
@@ -330,9 +330,9 @@ test('mcp oauth: login interaktif loopback (discovery+DCR+PKCE), token 0600, too
     const logs = [];
     const mgr = createMcpManager({
       cwd: proj, home, version: 'uji',
-      openUrlImpl: (url) => { simulateBrowser(url).catch(e => logs.push('browser gagal: ' + e.message)); },
+      openUrlImpl: (url) => { simulateBrowser(url).catch(e => logs.push('browser failed: ' + e.message)); },
     });
-    // Belum login: tool gagal dengan arahan login, bukan diam-diam.
+    // Belum login: tool failed dengan arahan login, bukan diam-diam.
     await assert.rejects(() => mgr.toolDefs(), /belum|login|401/i).catch(() => {});
     const r = await mgr.login('web', { interactive: true, log: (m) => logs.push(m) });
     assert.match(r.text, /berhasil/);
@@ -400,7 +400,7 @@ test('mcp oauth: token kedaluwarsa refresh otomatis + 401 refresh-retry + invali
   } finally { mock.srv.close(); }
 });
 
-test('mcp oauth: jalur manual tempel URL redirect + state salah ditolak', async () => {
+test('mcp oauth: jalur manual tempel URL redirect + state salah denied', async () => {
   const mock = await startMock();
   const home = tmp('keya-oauth-home-');
   const proj = tmp('keya-oauth-proj-');
@@ -412,7 +412,7 @@ test('mcp oauth: jalur manual tempel URL redirect + state salah ditolak', async 
     assert.strictEqual(begun.manual, true);
     assert.match(begun.text, /\/mcp login web <url-redirect-lengkap>/);
     const location = await simulateBrowser(begun.authorizationUrl, { followLoopback: false });
-    // State diubah = ditolak, pending tetap hidup untuk percobaan benar.
+    // State diubah = denied, pending tetap hidup untuk percobaan benar.
     const tampered = location.replace(/state=[^&]+/, 'state=penyerang');
     await assert.rejects(() => mgr.login('web', { input: tampered }), /state.*tidak cocok/);
     const done = await mgr.login('web', { input: location });
@@ -422,7 +422,7 @@ test('mcp oauth: jalur manual tempel URL redirect + state salah ditolak', async 
   } finally { mock.srv.close(); }
 });
 
-test('mcp oauth: project belum dipercaya = nol request; logout revokasi + tanpa trust hanya lokal', async () => {
+test('mcp oauth: project untrusted = nol request; logout revokasi + tanpa trust hanya lokal', async () => {
   const mock = await startMock();
   const home = tmp('keya-oauth-home-');
   const proj = tmp('keya-oauth-proj-');
@@ -431,7 +431,7 @@ test('mcp oauth: project belum dipercaya = nol request; logout revokasi + tanpa 
     const { createMcpManager, discoverMcp } = require('../lib/mcp');
     const mgr = createMcpManager({ cwd: proj, home, version: 'uji' });
     await mgr.ensure();
-    await assert.rejects(() => mgr.login('web', { interactive: false }), /belum dipercaya/);
+    await assert.rejects(() => mgr.login('web', { interactive: false }), /untrusted/);
     assert.deepStrictEqual(mock.state.hits, {}, 'nol request sebelum trust eksekusi');
     // Percaya per hash -> login manual jalan.
     const trust = require('../lib/trust');
@@ -449,7 +449,7 @@ test('mcp oauth: project belum dipercaya = nol request; logout revokasi + tanpa 
     const oauthLib = require('../lib/mcp-oauth');
     assert.strictEqual(oauthLib.oauthStatus({ url: mock.url }, home).state, 'none');
     // Login lagi, lalu config berubah (hash beda = trust gugur):
-    // logout tidak boleh mengirim request, hanya hapus lokal.
+    // logout tidak boleh mengirim request, hanya delete lokal.
     const begun2 = await mgr.login('web', { interactive: false });
     const location2 = await simulateBrowser(begun2.authorizationUrl, { followLoopback: false });
     await mgr.login('web', { input: location2 });
@@ -458,8 +458,8 @@ test('mcp oauth: project belum dipercaya = nol request; logout revokasi + tanpa 
     });
     const revokeHits = mock.state.hits.revoke;
     const out2 = await mgr.logout('web');
-    assert.match(out2.text, /belum dipercaya|hanya dihapus lokal/);
-    assert.strictEqual(mock.state.hits.revoke, revokeHits, 'tanpa request revokasi saat belum dipercaya');
+    assert.match(out2.text, /untrusted|hanya didelete lokal/);
+    assert.strictEqual(mock.state.hits.revoke, revokeHits, 'tanpa request revokasi saat untrusted');
     assert.strictEqual(oauthLib.oauthStatus({ url: mock.url }, home).state, 'none');
     await mgr.closeAll();
   } finally { mock.srv.close(); }
@@ -513,7 +513,7 @@ test('mcp oauth: validasi config (oauth+header auth, oauth di stdio, scopes stri
   assert.match(res.problems.map(p => p.reason).join(' '), /hanya untuk server streamable HTTP/);
 });
 
-test('mcp oauth: /mcp login ditolak di mode plan, nama tidak dikenal jujur', async () => {
+test('mcp oauth: /mcp login denied di mode plan, nama tidak dikenal jujur', async () => {
   const home = tmp('keya-oauth-home-');
   const proj = tmp('keya-oauth-proj-');
   const { processSlash } = require('../lib/cli-slash');
@@ -527,5 +527,5 @@ test('mcp oauth: /mcp login ditolak di mode plan, nama tidak dikenal jujur', asy
   r = await processSlash('/mcp login hantu', ctx);
   assert.match(r.output, /tidak ditemukan/);
   r = await processSlash('/mcp ngawur', ctx);
-  assert.match(r.output, /Pakai: \/mcp/);
+  assert.match(r.output, /Usage: \/mcp/);
 });

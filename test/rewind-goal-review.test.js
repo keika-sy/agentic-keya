@@ -1,5 +1,5 @@
 'use strict';
-// Test v0.28.0 — Fase 3: /rewind (snapshot sesi per giliran),
+// Test v0.28.0 — Fase 3: /rewind (snapshot session per giliran),
 // /goal (loop GOAL_DONE + check lewat gate bash), /review (read-only).
 const fs = require('fs');
 const os = require('os');
@@ -93,7 +93,7 @@ function gitRepo() {
   return { proj, git };
 }
 
-// ---------- sesi: format, snapshot, rewind (unit; field branch lama tetap dibaca) ----------
+// ---------- session: format, snapshot, rewind (unit; field branch lama tetap dibaca) ----------
 test('sessions: format lama array + format baru objek, snapshot per giliran', () => {
   const S = require('../lib/sessions');
   const legacy = [
@@ -139,9 +139,9 @@ test('sessions: rewind valid/invalid + checkpoint bersesuaian', () => {
   assert.deepStrictEqual(r2.messages.map(m => m.content), ['sys']);
   assert.strictEqual(r2.checkpointId, 'cp-manual', 'tanpa checkpoint tujuan: checkpoint terawal giliran yang dimundurkan');
   for (const bad of [0, -1, 3, 1.5, NaN]) {
-    assert.ok(S.planRewind(msgs, snaps, bad).error, `n=${bad} ditolak`);
+    assert.ok(S.planRewind(msgs, snaps, bad).error, `n=${bad} denied`);
   }
-  assert.ok(S.planRewind([{ role: 'system', content: 's' }], [], 1).error, 'belum ada giliran ditolak');
+  assert.ok(S.planRewind([{ role: 'system', content: 's' }], [], 1).error, 'belum ada giliran denied');
 });
 
 // ---------- goal: parsing + loop (unit) ----------
@@ -158,19 +158,19 @@ test('goal: parsing kondisi/check/max/clear/status + penanda GOAL_DONE', () => {
   assert.strictEqual(b.check, 'node -e "process.exit(0)"');
   assert.strictEqual(G.parseGoalArgs('beres').max, 10, 'default maks 10');
   assert.strictEqual(G.parseGoalArgs('beres').check, null);
-  assert.ok(G.parseGoalArgs('--max 3').error, 'tanpa kondisi ditolak');
+  assert.ok(G.parseGoalArgs('--max 3').error, 'tanpa kondisi denied');
   assert.ok(G.parseGoalArgs('beres --max 0').error);
   assert.ok(G.parseGoalArgs('beres --max abc').error);
-  assert.ok(G.parseGoalArgs('beres --max 999').error, 'max di atas batas ditolak jujur');
-  assert.ok(G.parseGoalArgs('beres --check').error, 'check tanpa perintah ditolak');
-  assert.ok(G.parseGoalArgs('beres --aneh x').error, 'flag asing ditolak');
-  assert.strictEqual(G.hasGoalDone('selesai semua\nGOAL_DONE'), true);
+  assert.ok(G.parseGoalArgs('beres --max 999').error, 'max di atas batas denied jujur');
+  assert.ok(G.parseGoalArgs('beres --check').error, 'check tanpa perintah denied');
+  assert.ok(G.parseGoalArgs('beres --aneh x').error, 'flag asing denied');
+  assert.strictEqual(G.hasGoalDone('done semua\nGOAL_DONE'), true);
   assert.strictEqual(G.hasGoalDone('GOAL_DONE\n'), true);
-  assert.strictEqual(G.hasGoalDone('belum GOAL_DONE ya'), false, 'penanda harus baris tersendiri');
+  assert.strictEqual(G.hasGoalDone('belum GOAL_DONE ya'), false, 'penanda harus lines tersendiri');
   assert.strictEqual(G.hasGoalDone(''), false);
 });
 
-test('goal: loop tercapai/mentok/check gagal/budget/batal', async () => {
+test('goal: loop tercapai/mentok/check failed/budget/cancel', async () => {
   const G = require('../lib/goal');
   // tercapai iterasi 2 (check lulus)
   let n = 0;
@@ -189,15 +189,15 @@ test('goal: loop tercapai/mentok/check gagal/budget/batal', async () => {
   });
   assert.strictEqual(r.outcome, 'mentok');
   assert.strictEqual(r.iterations, 2);
-  // check gagal terus walau GOAL_DONE -> hasil jujur check-gagal, output check diteruskan ke iterasi berikut
+  // check failed terus walau GOAL_DONE -> hasil jujur check-failed, output check diteruskan ke iterasi berikut
   const prompts = [];
   r = await G.runGoalLoop({
     condition: 'x', max: 2, check: 'cek',
     runIteration: async (prompt) => { prompts.push(prompt); return 'klaim beres\nGOAL_DONE'; },
     runCheck: async () => ({ code: 1, output: 'tes merah' }),
   });
-  assert.strictEqual(r.outcome, 'check-gagal');
-  assert.match(prompts[1], /tes merah/, 'output check gagal masuk prompt iterasi berikut');
+  assert.strictEqual(r.outcome, 'check-failed');
+  assert.match(prompts[1], /tes merah/, 'output check failed masuk prompt iterasi berikut');
   // budget token
   let tokens = 0;
   r = await G.runGoalLoop({
@@ -207,11 +207,11 @@ test('goal: loop tercapai/mentok/check gagal/budget/batal', async () => {
   });
   assert.strictEqual(r.outcome, 'budget');
   assert.strictEqual(r.iterations, 2);
-  // batal (abort di tengah iterasi)
+  // cancel (abort di tengah iterasi)
   const ctrl = new AbortController();
   r = await G.runGoalLoop({
     condition: 'x', max: 10, check: null, signal: ctrl.signal,
-    runIteration: async () => { ctrl.abort(); const e = new Error('batal'); e.name = 'AbortError'; throw e; },
+    runIteration: async () => { ctrl.abort(); const e = new Error('cancel'); e.name = 'AbortError'; throw e; },
   });
   assert.strictEqual(r.outcome, 'dibatalkan');
   // check lulus tapi tanpa GOAL_DONE tidak cukup
@@ -291,9 +291,9 @@ test('pipa: snapshot per giliran, /rewind, n invalid', async () => {
     const out = await runPipeAsync(home, proj,
       'halo satu\nhalo dua\n/rewind 99\n/rewind abc\n/rewind 0\n/rewind 1\nhalo tiga\n/exit\n');
     assert.match(out, /rewind/i);
-    assert.match(out, /tidak valid|melewati|di luar/i, 'n invalid ditolak jujur');
+    assert.match(out, /tidak valid|melewati|di luar/i, 'n invalid denied jujur');
     const files = sessionFiles(home);
-    assert.strictEqual(files.length, 1, 'satu file sesi (tidak ada fork branch)');
+    assert.strictEqual(files.length, 1, 'satu file session (tidak ada fork branch)');
     const data = JSON.parse(fs.readFileSync(files[0], 'utf8'));
     // rewind 1 membuang giliran dua, lalu giliran tiga masuk
     assert.deepStrictEqual(data.messages.filter(m => m.role === 'user').map(m => m.content), ['halo satu', 'halo tiga']);
@@ -304,7 +304,7 @@ test('pipa: snapshot per giliran, /rewind, n invalid', async () => {
   } finally { srv.close(); }
 });
 
-test('pipa: sesi format lama bisa resume lalu termigrasi aditif', async () => {
+test('pipa: session format lama bisa resume lalu termigrasi aditif', async () => {
   const { srv, base } = await mockServer((req, res) => bodyOf(req, () => sse(res, [textEv('lanjut ok')])));
   try {
     const home = tmp('keya-v028-home-');
@@ -312,18 +312,18 @@ test('pipa: sesi format lama bisa resume lalu termigrasi aditif', async () => {
     writeConfig(home, base);
     writeFile(home, '.keya/sessions/2099-01-01T00-00-00-000Z.json', JSON.stringify([
       { role: 'system', content: 'sys lama' },
-      { role: 'user', content: 'pesan lama' },
+      { role: 'user', content: 'msgs lama' },
       { role: 'assistant', content: 'jawaban lama' },
     ]));
-    const out = await runPipeAsync(home, proj, '/resume\n1\npesan baru\n/exit\n');
-    assert.match(out, /sesi dimuat/);
+    const out = await runPipeAsync(home, proj, '/resume\n1\nmsgs baru\n/exit\n');
+    assert.match(out, /session dimuat/);
     assert.match(out, /lanjut ok/);
     const files = sessionFiles(home);
     assert.strictEqual(files.length, 1, 'resume lanjut ke file yang sama');
     const data = JSON.parse(fs.readFileSync(files[0], 'utf8'));
     assert.strictEqual(data.version, 3, 'termigrasi ke format baru saat disimpan');
-    assert.ok(data.messages.some(m => m.content === 'pesan lama'));
-    assert.ok(data.messages.some(m => m.content === 'pesan baru'));
+    assert.ok(data.messages.some(m => m.content === 'msgs lama'));
+    assert.ok(data.messages.some(m => m.content === 'msgs baru'));
     assert.deepStrictEqual(data.snapshots.map(s => s.turn), [0, 1, 2]);
   } finally { srv.close(); }
 });
@@ -373,18 +373,18 @@ test('pipa: /goal status, tercapai dengan check, clear', async () => {
     writeConfig(home, base);
     const out = await runPipeAsync(home, proj,
       '/goal\n/goal file ada --check "test -f a.txt" --max 3\n/goal\n/goal clear\n/goal\n/exit\n', ['--yolo']);
-    // a.txt belum ada -> check gagal; buat dulu? tidak: iterasi 2 GOAL_DONE tapi check gagal terus -> check-gagal
+    // a.txt belum ada -> check failed; buat dulu? tidak: iterasi 2 GOAL_DONE tapi check failed terus -> check-failed
     assert.match(out, /goal/i);
-    assert.match(out, /check gagal|check-gagal/i);
+    assert.match(out, /check failed|check-failed/i);
     assert.match(out, /tidak ada goal|belum ada goal/i, 'status awal jujur');
-    assert.match(out, /clear|dibatalkan|dihapus/i);
+    assert.match(out, /clear|dibatalkan|didelete/i);
   } finally { srv.close(); }
 });
 
 test('pipa: /goal tercapai (check lulus) + mentok + check butuh gate di ask pipa + plan menolak check', async () => {
   const { srv, base } = await mockServer((req, res) => bodyOf(req, (body) => {
     const txt = JSON.stringify(body.messages);
-    if (txt.includes('goal-mentok')) return sse(res, [textEv('belum selesai')]);
+    if (txt.includes('goal-mentok')) return sse(res, [textEv('belum done')]);
     sse(res, [textEv('beres\nGOAL_DONE')]);
   }));
   try {
@@ -397,11 +397,11 @@ test('pipa: /goal tercapai (check lulus) + mentok + check butuh gate di ask pipa
     assert.match(out, /tercapai/i);
     out = await runPipeAsync(home, proj, '/goal goal-mentok --max 2\n/exit\n', ['--yolo']);
     assert.match(out, /mentok/i);
-    // ask non-interaktif: check lewat gate bash -> ditolak, tidak jalan diam-diam
+    // ask non-interactive: check lewat gate bash -> denied, tidak jalan diam-diam
     out = runPipe(home, proj, '/goal file ada --check "test -f a.txt"\n/exit\n');
     assert.match(out.out, /izin|yolo/i, 'check di ask pipa butuh izin');
     assert.ok(!/tercapai/i.test(out.out), 'goal tidak jalan tanpa izin check');
-    // plan: check ditolak read-only
+    // plan: check denied read-only
     out = runPipe(home, proj, '/goal file ada --check "true"\n/exit\n', ['--plan']);
     assert.match(out.out, /plan|read-only/i);
   } finally { srv.close(); }

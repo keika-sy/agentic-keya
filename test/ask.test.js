@@ -2,7 +2,7 @@
 // Test pertanyaan pilihan ask_user v0.22.0: validasi argumen, radio
 // panah+angka, centang spasi (termasuk Enter kosong tidak mengirim dan
 // lepas centang), Lainnya isi bebas (tunggal + centang), Esc/Ctrl+C
-// batal jujur, non-TTY tidak menggantung, izin semua mode, dashboard
+// cancel jujur, non-TTY tidak menggantung, izin semua mode, dashboard
 // waitChoice, dan PTY asli REPL (centang -> radio -> ringkasan tree).
 const test = require('node:test');
 const assert = require('node:assert');
@@ -40,11 +40,11 @@ const tick = () => new Promise(r => setTimeout(r, 20));
 // ---------- validasi argumen ----------
 test('validateAskUser: bentuk sah dinormalisasi (string + objek, default)', () => {
   const spec = askLib.validateAskUser({
-    question: '  Pakai yang mana? ',
+    question: '  Usage yang mana? ',
     options: [{ label: 'Cepat', description: 'patch minimal' }, 'Rapi'],
   });
   assert.deepStrictEqual(spec, {
-    question: 'Pakai yang mana?',
+    question: 'Usage yang mana?',
     options: [{ label: 'Cepat', description: 'patch minimal' }, { label: 'Rapi', description: '' }],
     multi: false, allowOther: true,
   });
@@ -53,7 +53,7 @@ test('validateAskUser: bentuk sah dinormalisasi (string + objek, default)', () =
   assert.strictEqual(spec2.allowOther, false);
 });
 
-test('validateAskUser: kurang/lebih/duplikat/kosong/tipe salah ditolak berisi aturan', () => {
+test('validateAskUser: kurang/lebih/duplikat/kosong/tipe salah denied berisi aturan', () => {
   const bad = [
     [{ options: ['a', 'b'] }, /question/],
     [{ question: '  ', options: ['a', 'b'] }, /question/],
@@ -73,7 +73,7 @@ test('validateAskUser: kurang/lebih/duplikat/kosong/tipe salah ditolak berisi at
 
 test('validateAskUser: kontrol/ANSI dari model disanitize dari teks tampil', () => {
   const spec = askLib.validateAskUser({
-    question: 'Pilih\x1b[31m merah?',
+    question: 'Select\x1b[31m merah?',
     options: ['A\x07', { label: 'B', description: 'x\x1b[0m y' }],
   });
   assert.ok(!spec.question.includes('\x1b'), spec.question);
@@ -83,15 +83,15 @@ test('validateAskUser: kontrol/ANSI dari model disanitize dari teks tampil', () 
 // ---------- radio ----------
 test('choiceList radio: panah + Enter memilih opsi kedua, ringkasan tampil', async () => {
   const { session, send, output } = fakeIO();
-  const spec = askLib.validateAskUser({ question: 'Pakai pendekatan yang mana?', options: [{ label: 'Cepat', description: 'patch minimal' }, 'Rapi'] });
+  const spec = askLib.validateAskUser({ question: 'Usage pendekatan yang mana?', options: [{ label: 'Cepat', description: 'patch minimal' }, 'Rapi'] });
   const p = session.choiceList(spec);
   send(DOWN, ENTER);
   assert.deepStrictEqual(await p, { selected: ['Rapi'], other: null });
   const txt = output.text();
-  assert.ok(txt.includes('Pakai pendekatan yang mana?'), txt);
+  assert.ok(txt.includes('Usage pendekatan yang mana?'), txt);
   assert.ok(txt.includes('(•) 1. Cepat'), txt);
   assert.ok(txt.includes('Lainnya…'), txt);
-  assert.ok(txt.includes('↑↓/j/k gerak') && txt.includes('Enter pilih') && txt.includes('Ctrl+C batal'), txt);
+  assert.ok(txt.includes('↑↓/j/k gerak') && txt.includes('Enter select') && txt.includes('Ctrl+C cancel'), txt);
   session.clear(); session.close();
 });
 
@@ -110,19 +110,19 @@ test('choiceList radio: angka langsung memilih; j/k juga jalan', async () => {
 // ---------- centang ----------
 test('choiceList centang: spasi centang dua opsi, Enter kirim keduanya', async () => {
   const { session, send, output } = fakeIO();
-  const spec = askLib.validateAskUser({ question: 'Fitur mana saja?', options: ['Search', 'Skills', 'Highlight'], multi: true });
+  const spec = askLib.validateAskUser({ question: 'Features mana saja?', options: ['Search', 'Skills', 'Highlight'], multi: true });
   const p = session.choiceList(spec);
   send(SPACE, DOWN, DOWN, SPACE, ENTER);
   assert.deepStrictEqual(await p, { selected: ['Search', 'Highlight'], other: null });
   const txt = output.text();
   assert.ok(txt.includes('[✓] 1. Search'), txt);
-  assert.ok(txt.includes('↑↓/j/k gerak') && txt.includes('spasi centang') && txt.includes('Enter') && txt.includes('kirim') && txt.includes('Esc batal'), txt);
+  assert.ok(txt.includes('↑↓/j/k gerak') && txt.includes('spasi centang') && txt.includes('Enter') && txt.includes('kirim') && txt.includes('Esc cancel'), txt);
   session.close();
 });
 
 test('choiceList centang: Enter kosong tidak mengirim; lepas centang jalan', async () => {
   const { session, send, output } = fakeIO();
-  const spec = askLib.validateAskUser({ question: 'Fitur mana saja?', options: ['Search', 'Skills'], multi: true });
+  const spec = askLib.validateAskUser({ question: 'Features mana saja?', options: ['Search', 'Skills'], multi: true });
   let settled = false;
   const p = session.choiceList(spec).then(v => { settled = true; return v; });
   send(ENTER); // kosong -> petunjuk, bukan kirim
@@ -135,7 +135,7 @@ test('choiceList centang: Enter kosong tidak mengirim; lepas centang jalan', asy
 });
 
 // ---------- Lainnya ----------
-test('choiceList Lainnya tunggal: pilih, ketik bebas, hasil teks user', async () => {
+test('choiceList Lainnya tunggal: select, ketik bebas, hasil teks user', async () => {
   const { session, send, output } = fakeIO();
   const spec = askLib.validateAskUser({ question: 'Warna apa?', options: ['Merah', 'Biru'] });
   const p = session.choiceList(spec);
@@ -147,26 +147,26 @@ test('choiceList Lainnya tunggal: pilih, ketik bebas, hasil teks user', async ()
 
 test('choiceList Lainnya centang: isi bebas + centangan terkirim bersama', async () => {
   const { session, send } = fakeIO();
-  const spec = askLib.validateAskUser({ question: 'Fitur mana saja?', options: ['Search', 'Skills'], multi: true });
+  const spec = askLib.validateAskUser({ question: 'Features mana saja?', options: ['Search', 'Skills'], multi: true });
   const p = session.choiceList(spec);
   send(SPACE, DOWN, DOWN, ENTER, 'panel kiri-kanan', ENTER, UP, ENTER);
   assert.deepStrictEqual(await p, { selected: ['Search'], other: 'panel kiri-kanan' });
   session.close();
 });
 
-test('choiceList Lainnya: Enter kosong ditolak, Esc kembali ke daftar', async () => {
+test('choiceList Lainnya: Enter kosong denied, Esc kembali ke daftar', async () => {
   const { session, send, output } = fakeIO();
   const spec = askLib.validateAskUser({ question: 'Warna apa?', options: ['Merah', 'Biru'] });
   const p = session.choiceList(spec);
   send(DOWN, DOWN, ENTER, ENTER); // masuk Lainnya, Enter kosong
   await tick();
   assert.ok(output.text().includes('tidak boleh kosong'), output.text());
-  send(ESC, UP, UP, ENTER); // kembali, pilih Merah
+  send(ESC, UP, UP, ENTER); // kembali, select Merah
   assert.deepStrictEqual(await p, { selected: ['Merah'], other: null });
   session.close();
 });
 
-test('choiceList allow_other:false: tidak ada baris Lainnya', async () => {
+test('choiceList allow_other:false: tidak ada lines Lainnya', async () => {
   const { session, send, output } = fakeIO();
   const spec = askLib.validateAskUser({ question: 'Q?', options: ['Ya', 'Tidak'], allow_other: false });
   const p = session.choiceList(spec);
@@ -176,8 +176,8 @@ test('choiceList allow_other:false: tidak ada baris Lainnya', async () => {
   session.close();
 });
 
-// ---------- batal ----------
-test('choiceList Esc dan Ctrl+C: batal jujur, bukan jawaban karangan', async () => {
+// ---------- cancel ----------
+test('choiceList Esc dan Ctrl+C: cancel jujur, bukan jawaban karangan', async () => {
   const { session, send } = fakeIO();
   const spec = askLib.validateAskUser({ question: 'Q?', options: ['A', 'B'] });
   const p = session.choiceList(spec);
@@ -192,27 +192,27 @@ test('choiceList Esc dan Ctrl+C: batal jujur, bukan jawaban karangan', async () 
 // ---------- execTool + format hasil ----------
 test('execTool ask_user non-TTY: hasil jujur tanpa menggantung', async () => {
   const out = await execTool('ask_user', { question: 'Q?', options: ['A', 'B'] }, { cwd: process.cwd() });
-  assert.ok(out.includes('tidak ada terminal interaktif'), out);
+  assert.ok(out.includes('tidak ada terminal interactive'), out);
   assert.ok(out.includes('Putuskan sendiri'), out);
   const out2 = await execTool('ask_user', { question: 'Q?', options: ['A', 'B'] }, { cwd: process.cwd(), askUser: async () => null });
-  assert.ok(out2.includes('tidak ada terminal interaktif'), out2);
+  assert.ok(out2.includes('tidak ada terminal interactive'), out2);
 });
 
-test('execTool ask_user: jawaban tunggal/centang/bebas/batal terformat untuk model', async () => {
+test('execTool ask_user: jawaban tunggal/centang/bebas/cancel terformat untuk model', async () => {
   const cwd = process.cwd();
   const single = await execTool('ask_user', { question: 'Pendekatan?', options: ['Cepat', 'Rapi'] },
     { cwd, askUser: async () => ({ selected: ['Cepat'], other: null }) });
   assert.strictEqual(single, 'Jawaban user untuk "Pendekatan?": Cepat');
-  const multi = await execTool('ask_user', { question: 'Fitur?', options: ['Search', 'Skills'], multi: true },
+  const multi = await execTool('ask_user', { question: 'Features?', options: ['Search', 'Skills'], multi: true },
     { cwd, askUser: async () => ({ selected: ['Search'], other: 'panel' }) });
-  assert.strictEqual(multi, 'Jawaban user untuk "Fitur?" (centang, boleh lebih dari satu): Search, lainnya: panel');
+  assert.strictEqual(multi, 'Jawaban user untuk "Features?" (centang, boleh lebih dari satu): Search, lainnya: panel');
   const bebas = await execTool('ask_user', { question: 'Warna?', options: ['Merah', 'Biru'] },
     { cwd, askUser: async () => ({ selected: [], other: 'ungu' }) });
   assert.strictEqual(bebas, 'Jawaban bebas user untuk "Warna?": ungu');
-  const batal = await execTool('ask_user', { question: 'Q?', options: ['A', 'B'] },
+  const cancel = await execTool('ask_user', { question: 'Q?', options: ['A', 'B'] },
     { cwd, askUser: async () => ({ cancelled: true }) });
-  assert.ok(batal.includes('user membatalkan pertanyaan'), batal);
-  assert.ok(batal.includes('tanpa mengarang jawaban'), batal);
+  assert.ok(cancel.includes('user membatalkan pertanyaan'), cancel);
+  assert.ok(cancel.includes('tanpa mengarang jawaban'), cancel);
 });
 
 test('execTool ask_user: argumen tidak valid = error berisi aturan', async () => {
@@ -230,7 +230,7 @@ test('ask_user terdaftar di TOOL_DEFS dengan skema options array', () => {
   assert.deepStrictEqual(def.function.parameters.required, ['question', 'options']);
 });
 
-test('izin ask_user: selalu boleh di ask/plan/yolo/non-interaktif', async () => {
+test('izin ask_user: selalu boleh di ask/plan/yolo/non-interactive', async () => {
   for (const gate of [
     { mode: 'ask', interactive: true, auto: false, ask: async () => 'n' },
     { mode: 'plan', interactive: true, auto: false },
@@ -245,7 +245,7 @@ test('system prompt + tree: instruksi ask_user ada, ringkasan jawaban terbaca', 
   const sp = systemPrompt(process.cwd());
   assert.ok(sp.includes('ask_user'), sp);
   assert.ok(sp.includes('keputusan yang memang milik user'), sp);
-  assert.strictEqual(briefArgs('ask_user', { question: 'Fitur mana saja?' }), 'Fitur mana saja?');
+  assert.strictEqual(briefArgs('ask_user', { question: 'Features mana saja?' }), 'Features mana saja?');
   assert.strictEqual(toolChild('ask_user', {}, 'Jawaban user untuk "Q?": Cepat', false), 'Cepat');
   assert.strictEqual(
     toolChild('ask_user', {}, 'Jawaban user untuk "Q?" (centang, boleh lebih dari satu): Search, Skills', false),
@@ -255,15 +255,15 @@ test('system prompt + tree: instruksi ask_user ada, ringkasan jawaban terbaca', 
 });
 
 // ---------- dashboard ----------
-test('dashboard waitChoice: centang via tombol, tampil di panel eksekusi, Esc batal', async () => {
+test('dashboard waitChoice: centang via tombol, tampil di panel eksekusi, Esc cancel', async () => {
   const tui = new Tui({ version: '0.0.0', cfg: { provider: 'p', model: 'm' }, cwd: process.cwd(), getMode: () => 'ask', onLine: async () => {} });
   tui.draw = () => {}; // tanpa frame asli di test
-  const spec = askLib.validateAskUser({ question: 'Fitur mana saja?', options: ['Search', 'Skills'], multi: true });
+  const spec = askLib.validateAskUser({ question: 'Features mana saja?', options: ['Search', 'Skills'], multi: true });
   tui.toolStart('ask_user', { question: spec.question, options: ['Search', 'Skills'], multi: true });
   const p = tui.waitChoice(spec, null);
   tui.handleData(Buffer.from(' '));            // centang Search
   const lines = ui.strip(tui.execLines(60).join('\n'));
-  assert.ok(lines.includes('Fitur mana saja?'), lines);
+  assert.ok(lines.includes('Features mana saja?'), lines);
   assert.ok(lines.includes('[✓] 1. Search'), lines);
   assert.ok(lines.includes('spasi centang'), lines);
   tui.handleData(Buffer.from('\x1b[B'));       // turun ke Skills
@@ -271,8 +271,8 @@ test('dashboard waitChoice: centang via tombol, tampil di panel eksekusi, Esc ba
   tui.handleData(Buffer.from('\r'));           // kirim
   assert.deepStrictEqual(await p, { selected: ['Search', 'Skills'], other: null });
   assert.strictEqual(tui.choice, null);
-  tui.toolResult('ask_user', 'Jawaban user untuk "Fitur mana saja?" (centang, boleh lebih dari satu): Search, Skills', false, { question: spec.question });
-  // Esc membatalkan pertanyaan berikutnya tanpa membunuh sesi.
+  tui.toolResult('ask_user', 'Jawaban user untuk "Features mana saja?" (centang, boleh lebih dari satu): Search, Skills', false, { question: spec.question });
+  // Esc membatalkan pertanyaan berikutnya tanpa membunuh session.
   const spec2 = askLib.validateAskUser({ question: 'Lanjut?', options: ['Ya', 'Tidak'] });
   tui.toolStart('ask_user', { question: 'Lanjut?', options: ['Ya', 'Tidak'] });
   const p2 = tui.waitChoice(spec2, null);
@@ -296,10 +296,10 @@ class H(BaseHTTPRequestHandler):
         self.send_response(200); self.send_header('Content-Type', 'text/event-stream'); self.end_headers()
         def ev(d): return ('data: ' + json.dumps(d) + '\\n\\n').encode()
         if calls[0] == 1:
-            args = json.dumps({'question': 'Fitur mana saja yang ditambahkan?', 'options': [{'label': 'Search internet'}, {'label': 'Skills'}, {'label': 'Syntax highlighting'}], 'multi': True})
+            args = json.dumps({'question': 'Features mana saja yang ditambahkan?', 'options': [{'label': 'Search internet'}, {'label': 'Skills'}, {'label': 'Syntax highlighting'}], 'multi': True})
             self.wfile.write(ev({'choices': [{'delta': {'tool_calls': [{'index': 0, 'id': 'c1', 'function': {'name': 'ask_user', 'arguments': args}}]}}]}))
         elif calls[0] == 2:
-            args = json.dumps({'question': 'Pakai pendekatan yang mana?', 'options': ['Cepat', 'Rapi']})
+            args = json.dumps({'question': 'Usage pendekatan yang mana?', 'options': ['Cepat', 'Rapi']})
             self.wfile.write(ev({'choices': [{'delta': {'tool_calls': [{'index': 0, 'id': 'c2', 'function': {'name': 'ask_user', 'arguments': args}}]}}]}))
         else:
             tools = [m.get('content', '') for m in body.get('messages', []) if m.get('role') == 'tool']
@@ -340,7 +340,7 @@ os.write(master, b'\\x1b[B'); drain(0.6)
 os.write(master, b'\\x1b[B'); drain(0.6)
 os.write(master, b' '); drain(0.6)
 os.write(master, b'\\r'); drain(2.5)
-# radio: turun ke Rapi, Enter pilih
+# radio: turun ke Rapi, Enter select
 os.write(master, b'\\x1b[B'); drain(0.6)
 os.write(master, b'\\r'); drain(3.5)
 os.write(master, b'/exit\\r'); drain(1.0)
@@ -357,14 +357,14 @@ print(clean)
   child.stdout.on('data', d => { out += d; });
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
-  // Normalisasi: border kotak + wrap baris tidak boleh memecah asersi teks.
+  // Normalisasi: border kotak + wrap lines tidak boleh memecah asersi teks.
   const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
-  assert.ok(flat.includes('? keya bertanya'), out);                       // kotak tanya nested
+  assert.ok(flat.includes('? keya asking'), out);                       // kotak tanya nested
   assert.ok(flat.includes('[✓] 1. Search internet'), out);                // centangan tampil
   assert.ok(flat.includes('spasi centang'), out);                         // petunjuk tombol
   assert.ok(flat.includes('→ Search internet, Syntax highlighting'), out); // ringkasan tree: jawaban utuh, pertanyaan dipotong elipsis selebar kotak (v0.23.0)
-  assert.ok(flat.includes('? Pakai pendekatan yang mana? → Rapi'), out);   // radio ringkasan
+  assert.ok(flat.includes('? Usage pendekatan yang mana? → Rapi'), out);   // radio ringkasan
   assert.ok(flat.includes('MODEL_DAPAT:'), out);
-  assert.ok(flat.includes('Jawaban user untuk "Fitur mana saja yang ditambahkan?" (centang, boleh lebih dari satu): Search internet, Syntax highlighting'), out);
-  assert.ok(flat.includes('Jawaban user untuk "Pakai pendekatan yang mana?": Rapi'), out);
+  assert.ok(flat.includes('Jawaban user untuk "Features mana saja yang ditambahkan?" (centang, boleh lebih dari satu): Search internet, Syntax highlighting'), out);
+  assert.ok(flat.includes('Jawaban user untuk "Usage pendekatan yang mana?": Rapi'), out);
 });

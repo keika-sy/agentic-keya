@@ -14,12 +14,12 @@ const fakeOut = (columns = 40, isTTY = true) => {
 };
 
 test('liveLabel: kata kerja + target per aksi', () => {
-  assert.strictEqual(live.liveLabel('read_file', { path: 'lib/agent.js' }), 'membaca lib/agent.js');
-  assert.strictEqual(live.liveLabel('edit_file', { path: 'lib/agent.js' }), 'mengedit lib/agent.js');
-  assert.strictEqual(live.liveLabel('write_file', { path: 'baru.js' }), 'menulis baru.js');
-  assert.strictEqual(live.liveLabel('grep_search', { pattern: 'toolStart' }), 'mencari teks toolStart');
-  assert.strictEqual(live.liveLabel('web_fetch', { url: 'https://example.com/x' }), 'membuka https://example.com/x');
-  assert.strictEqual(live.liveLabel('bash', { command: 'npm test' }), 'menjalankan npm test');
+  assert.strictEqual(live.liveLabel('read_file', { path: 'lib/agent.js' }), 'reading lib/agent.js');
+  assert.strictEqual(live.liveLabel('edit_file', { path: 'lib/agent.js' }), 'editing lib/agent.js');
+  assert.strictEqual(live.liveLabel('write_file', { path: 'baru.js' }), 'writing baru.js');
+  assert.strictEqual(live.liveLabel('grep_search', { pattern: 'toolStart' }), 'searching toolStart');
+  assert.strictEqual(live.liveLabel('web_fetch', { url: 'https://example.com/x' }), 'opening https://example.com/x');
+  assert.strictEqual(live.liveLabel('bash', { command: 'npm test' }), 'running npm test');
   assert.strictEqual(live.liveLabel('spawn_agent', { name: 'audit' }, { phase: 'lane 2' }), 'lane 2 mulai: audit');
 });
 
@@ -30,10 +30,10 @@ test('detectCd: cd saja, cd && perintah, bukan cd', () => {
   assert.strictEqual(c.display, 'lib');
   assert.strictEqual(live.detectCd('npm test', '/proj'), null);
   assert.strictEqual(live.detectCd('echo cd lib', '/proj'), null);
-  assert.strictEqual(live.liveLabel('bash', { command: 'cd lib' }, { cwd: '/proj' }), 'pindah folder lib');
+  assert.strictEqual(live.liveLabel('bash', { command: 'cd lib' }, { cwd: '/proj' }), 'cd lib');
 });
 
-test('createTail: baris lengkap, parsial ditahan, cap + hidden', () => {
+test('createTail: lines lengkap, parsial ditahan, cap + hidden', () => {
   const tail = live.createTail(3);
   assert.deepStrictEqual(tail.push('satu\ndu'), ['satu']);
   assert.deepStrictEqual(tail.push('a\ntiga\nempat\nlima\n'), ['dua', 'tiga']);
@@ -49,21 +49,21 @@ test('liveEnabled: TTY + config + env', () => {
   assert.strictEqual(live.liveEnabled({}, { KEYA_LIVE: '0' }, true), false);
 });
 
-test('renderer live: mulai -> output mengalir -> selesai, lebar 40', () => {
+test('renderer live: mulai -> output mengalir -> done, lebar 40', () => {
   const out = fakeOut(40, true);
   const r = new LinearRenderer(out, null, { box: false, live: true, cwd: '/proj', env: {} });
   r.toolStart('bash', { command: 'cd lib && npm test' });
-  r.toolOutput('baris satu yang cukup panjang untuk dipotong di lebar HP\n');
-  r.toolOutput('baris dua\n');
-  r.toolResult('bash', 'baris satu\nbaris dua', false, { command: 'cd lib && npm test' });
+  r.toolOutput('lines satu yang cukup panjang untuk dipotong di lebar HP\n');
+  r.toolOutput('lines dua\n');
+  r.toolResult('bash', 'lines satu\nlines dua', false, { command: 'cd lib && npm test' });
   const text = out.text();
-  assert.match(text, /menjalankan cd lib/);
-  assert.match(text, /│ baris satu/);
-  assert.match(text, /│ baris dua/);
+  assert.match(text, /running cd lib/);
+  assert.match(text, /│ lines satu/);
+  assert.match(text, /│ lines dua/);
   assert.match(text, /✓/);
-  assert.match(text, /pindah folder lib/);
+  assert.match(text, /cd lib/);
   for (const line of text.split('\n')) {
-    assert.ok(ui.visLen(line) <= 40, `baris overflow ${ui.visLen(line)}: ${line}`);
+    assert.ok(ui.visLen(line) <= 40, `lines overflow ${ui.visLen(line)}: ${line}`);
   }
 });
 
@@ -73,7 +73,7 @@ test('renderer live mati + pipa: label lama, output tidak mengalir', () => {
   r.toolStart('read_file', { path: 'lib/agent.js' });
   r.toolOutput('tidak boleh tampil\n');
   r.toolResult('read_file', 'isi', false, { path: 'lib/agent.js' });
-  assert.match(out.text(), /Baca file/);
+  assert.match(out.text(), /Read file/);
   assert.doesNotMatch(out.text(), /tidak boleh tampil/);
 
   const pipe = fakeOut(40, false);
@@ -85,7 +85,7 @@ test('renderer live mati + pipa: label lama, output tidak mengalir', () => {
   assert.doesNotMatch(pipe.text(), /│ halo/);
 });
 
-test('runBash onData: chunk mengalir sebelum selesai', async () => {
+test('runBash onData: chunk mengalir sebelum done', async () => {
   const seen = [];
   const result = await runBash(process.cwd(), 'echo satu; echo dua', 10, null, (chunk) => seen.push(chunk));
   assert.match(result, /satu/);

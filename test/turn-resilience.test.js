@@ -77,7 +77,7 @@ test('7: toolDefsFor salinan — push MCP tidak menumpuk TOOL_DEFS antar giliran
 });
 
 // --- 8+9+33: index __proto__, argumen null, SSE tanpa newline akhir -----
-test('8/9/33: tool_call index __proto__ + argumen null jadi error tool, riwayat berpasangan, baris SSE terakhir terbaca', async () => {
+test('8/9/33: tool_call index __proto__ + argumen null jadi error tool, riwayat berpasangan, lines SSE terakhir terbaca', async () => {
   let calls = 0;
   const { srv, base } = await mockServer(async (req, res) => {
     await readBody(req);
@@ -123,7 +123,7 @@ test('33: respons non-SSE JSON utuh dipakai; non-SSE bukan JSON error jelas', as
       res.end(JSON.stringify({ choices: [{ message: { content: 'jawaban json' } }] }));
     } else {
       res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end('<html><body>halaman login</body></html>');
+      res.end('<html><body>page login</body></html>');
     }
   });
   try {
@@ -169,7 +169,7 @@ test('11: proses abaikan SIGTERM dieskalasi SIGKILL grup (timeout + abort)', asy
   const t0 = Date.now();
   const r = await spawnCollect('/bin/sh', ['-c', "trap '' TERM; echo siap; sleep 30"],
     { cwd: process.cwd(), timeout: 200, killGraceMs: 150, maxBuffer: 1024 * 1024 }, null);
-  assert.ok(Date.now() - t0 < 4000, 'selesai jauh sebelum sleep 30: ' + (Date.now() - t0));
+  assert.ok(Date.now() - t0 < 4000, 'done jauh sebelum sleep 30: ' + (Date.now() - t0));
   assert.match(r.stdout, /siap/);
   assert.ok(r.err && r.err.killed);
 });
@@ -226,7 +226,7 @@ test('13: checkpoint snapshot error baca dilewati, bukan dicatat file baru; ENOE
     fs.symlinkSync('/etc/hostname', path.join(proj, 'tautan.txt'));
     const bad = checkpoint.snapshotPaths(proj, ['tautan.txt']);
     assert.strictEqual(bad.manifest, null, 'tidak ada snapshot dari file tak terbaca');
-    assert.ok(bad.notes.some(n => /dilewati|ditolak/.test(n)), bad.notes.join('; '));
+    assert.ok(bad.notes.some(n => /dilewati|denied/.test(n)), bad.notes.join('; '));
 
     const fresh = checkpoint.snapshotPaths(proj, ['belum-ada.txt']);
     assert.ok(fresh.manifest);
@@ -281,7 +281,7 @@ test('26: 429+Retry-After dan 500 di-retry; 400 tidak; status retry dilaporkan',
   } finally { bad.srv.close(); }
 });
 
-test('26: retry berhenti saat Ctrl+C selama backoff', async () => {
+test('26: retry stopped saat Ctrl+C selama backoff', async () => {
   const { streamChat } = require('../lib/agent');
   const { srv, base } = await mockServer(async (req, res) => {
     await readBody(req);
@@ -307,7 +307,7 @@ function compactAwareServer({ contextFullFirst = false } = {}) {
     if (/Ringkas percakapan/.test(text)) {
       seen.compact++;
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ choices: [{ message: { content: 'ringkasan padat sesi' } }] }));
+      res.end(JSON.stringify({ choices: [{ message: { content: 'ringkasan padat session' } }] }));
       return;
     }
     seen.chat++;
@@ -426,13 +426,13 @@ test('32: hook dan goal check yang abaikan SIGTERM dibatalkan Ctrl+C', async () 
   assert.strictEqual(check.aborted, true);
 });
 
-test('32: keya run dibatalkan SIGINT exit 130, SIGINT kedua memaksa keluar', async () => {
+test('32: keya run dibatalkan SIGINT exit 130, SIGINT kedua memaksa quit', async () => {
   let requestArrived;
   const arrived = new Promise(res => { requestArrived = res; });
   const { srv, base } = await mockServer(async (req, res) => {
     await readBody(req);
     requestArrived(); // handler SIGINT anak pasti sudah terpasang
-    // Provider menggantung: giliran hanya selesai lewat Ctrl+C.
+    // Provider menggantung: giliran hanya done lewat Ctrl+C.
     req.on('close', () => { try { res.end(); } catch {} });
   });
   try {
@@ -484,11 +484,11 @@ test('37: ensure MCP bersamaan hanya start satu server; call lambat bisa Ctrl+C'
     const p = mgr.callTool('mcp__dummy__lambat', {}, ctrl.signal);
     setTimeout(() => ctrl.abort(), 80);
     await assert.rejects(p, (e) => e.name === 'AbortError');
-    assert.ok(Date.now() - t0 < 3000, 'call MCP dibatalkan, tidak menunggu 5 detik');
+    assert.ok(Date.now() - t0 < 3000, 'call MCP dibatalkan, tidak waiting 5 detik');
   } finally { await mgr.closeAll(); }
 });
 
-test('37: handshake MCP menggantung bisa Ctrl+C (tidak menunggu timeout server)', async () => {
+test('37: handshake MCP menggantung bisa Ctrl+C (tidak waiting timeout server)', async () => {
   const home = tmp('keya-310-home-');
   const proj = tmp('keya-310-proj-');
   writeFile(home, '.keya/mcp.json', JSON.stringify({
@@ -506,8 +506,8 @@ test('37: handshake MCP menggantung bisa Ctrl+C (tidak menunggu timeout server)'
   } finally { await mgr.closeAll(); }
 });
 
-// --- 38: sesi rusak ---------------------------------------------------------
-test('38: sesi [null] tidak meruntuhkan picker; entri rusak dibuang/ditandai', async () => {
+// --- 38: session rusak ---------------------------------------------------------
+test('38: session [null] tidak meruntuhkan picker; entri rusak dibuang/ditandai', async () => {
   const sessions = require('../lib/sessions');
   assert.strictEqual(sessions.parseSessionData([null]), null);
   const mixed = sessions.parseSessionData([null, { role: 'user', content: 'halo' }, 42]);
@@ -524,11 +524,11 @@ test('38: sesi [null] tidak meruntuhkan picker; entri rusak dibuang/ditandai', a
   const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'keya.js')],
     { cwd: tmp('keya-310-proj-'), env, input: '/resume\nq\n/exit\n', encoding: 'utf8', timeout: 20000 });
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout + r.stderr, /sesi rusak/);
+  assert.match(r.stdout + r.stderr, /session rusak/);
 });
 
-// --- 39: provider __proto__ + config rusak tengah sesi ----------------------
-test('39: provider bernama __proto__ ditolak jelas; config rusak tengah sesi tidak exit mendadak', async () => {
+// --- 39: provider __proto__ + config rusak tengah session ----------------------
+test('39: provider bernama __proto__ denied jelas; config rusak tengah session tidak exit mendadak', async () => {
   const home = tmp('keya-310-home-');
   writeFile(home, '.keya/config.json', JSON.stringify({
     activeProvider: 'mock',
@@ -545,7 +545,7 @@ test('39: provider bernama __proto__ ditolak jelas; config rusak tengah sesi tid
   const saved = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.deepStrictEqual(Object.keys(saved.providers), ['mock'], 'provider tidak hilang/tercemar diam-diam');
 
-  // Config dirusak di tengah sesi REPL: slash berikutnya error jujur,
+  // Config dirusak di tengah session REPL: slash berikutnya error jujur,
   // proses tetap hidup sampai /exit.
   const child = spawn(process.execPath, [bin],
     { cwd: tmp('keya-310-proj-'), env: { ...env, TERM: 'xterm' } });
@@ -553,7 +553,7 @@ test('39: provider bernama __proto__ ditolak jelas; config rusak tengah sesi tid
   child.stdout.on('data', d => { out += d; });
   child.stderr.on('data', d => { out += d; });
   // Tunggu REPL benar-benar start (banner/prompt tampil) sebelum
-  // merusak config — ini uji tengah sesi, bukan startup.
+  // merusak config — ini uji tengah session, bukan startup.
   for (let i = 0; i < 100 && !/keya|You|›/.test(out); i++) await sleep(100);
   await sleep(300);
   fs.writeFileSync(path.join(home, '.keya', 'config.json'), '{rusak');
@@ -566,8 +566,8 @@ test('39: provider bernama __proto__ ditolak jelas; config rusak tengah sesi tid
     new Promise(res => child.on('exit', res)),
     sleep(8000).then(() => { child.kill('SIGKILL'); return 'timeout'; }),
   ]);
-  assert.strictEqual(aliveBeforeExit, true, 'sesi tidak exit mendadak; output: ' + out);
-  assert.strictEqual(code, 0, 'keluar bersih lewat /exit; output: ' + out);
+  assert.strictEqual(aliveBeforeExit, true, 'session tidak exit mendadak; output: ' + out);
+  assert.strictEqual(code, 0, 'quit bersih lewat /exit; output: ' + out);
   assert.match(out, /Config rusak|tidak tersimpan/);
 });
 
@@ -611,7 +611,7 @@ test('rendah: prompt izin subagent meneruskan signal Ctrl+C', async () => {
         choices: [{ delta: { tool_calls: [{ index: 0, id: 'b1', function: { name: 'bash', arguments: JSON.stringify({ command: 'echo hai' }) } }] } }],
       }) + '\n\ndata: [DONE]\n\n');
     } else {
-      sseText(res, 'selesai');
+      sseText(res, 'done');
     }
   });
   try {
@@ -628,7 +628,7 @@ test('rendah: prompt izin subagent meneruskan signal Ctrl+C', async () => {
     writeFile(home, '.keya/agents/pekerja.md',
       '---\nname: pekerja\ndescription: pekerja uji\ntools: bash\n---\nKamu pekerja.\n');
     // Panggil spawn_agent dengan agent pekerja: sesuaikan mock panggilan 1
-    // lewat pesan user saja tidak cukup; gunakan spawnSubagent langsung.
+    // lewat msgs user saja tidak cukup; gunakan spawnSubagent langsung.
     const { spawnSubagent } = require('../lib/agent');
     calls = 1; // panggilan berikut = anak minta bash
     await spawnSubagent({

@@ -20,7 +20,7 @@ const HELP = `const ui=require('./lib/ui');const h=require('./lib/cli-help');ui.
 test('help TTY berwarna: judul/perintah aksen tema, peringatan kuning', () => {
   const out = run(HELP, { KEYA_THEME: 'ungu' });
   assert.ok(out.includes('\x1b[1;38;5;141mAgentic Keya'), 'judul aksen ungu');
-  assert.ok(out.includes('\x1b[1;38;5;141mPakai:'), 'judul kelompok tebal+aksen');
+  assert.ok(out.includes('\x1b[1;38;5;141mUsage:'), 'judul kelompok tebal+aksen');
   assert.ok(out.includes('\x1b[38;5;141mkeya\x1b[0m'), 'perintah aksen');
   assert.ok(out.includes('\x1b[38;5;220mBelum ada provider'), 'peringatan kuning');
   const env = run(`const ui=require('./lib/ui');ui.setTheme('mint');process.stdout.write(require('./lib/cli-help').helpText(80));`);
@@ -55,10 +55,10 @@ test('slash help + todo + swarm + skill: warna hanya jalur tampilan', () => {
     process.stdout.write(JSON.stringify(out));`;
   const out = JSON.parse(run(script));
   assert.ok(out.slash.includes('\x1b[1;38;5;86m'), 'slash judul aksen mint');
-  assert.ok(out.todo.includes('\x1b[38;5;48m●'), 'todo selesai hijau');
+  assert.ok(out.todo.includes('\x1b[38;5;48m●'), 'todo done hijau');
   assert.ok(out.todo.includes('\x1b[38;5;220m◐'), 'todo jalan kuning');
   assert.ok(!out.todoPlain.includes('\x1b['), 'todo tool ke model polos');
-  assert.ok(out.swarm.includes('\x1b[38;5;48maktif'), 'swarm aktif hijau');
+  assert.ok(out.swarm.includes('\x1b[38;5;48mactive'), 'swarm active hijau');
   assert.ok(out.skill.includes('\x1b[38;5;86mdemo'), 'skill nama aksen');
   assert.ok(out.skill.includes('\x1b[38;5;220m⚠'), 'skill bermasalah kuning');
   assert.ok(!out.skillPlain.includes('\x1b['), 'skill tool ke model polos');
@@ -70,7 +70,7 @@ test('doctor: tanda ✗ berwarna semantik di TTY', () => {
     require('./lib/doctor').runDoctor({cfg:{providerConfigured:false},cwd:process.cwd(),home:'/tmp'})
       .then(r=>process.stdout.write(r.text));`;
   const out = run(script, { HOME: '/tmp/keya-tidak-ada-home' });
-  assert.ok(out.includes('\x1b[31m✗'), 'gagal merah: ' + JSON.stringify(out.slice(0, 200)));
+  assert.ok(out.includes('\x1b[31m✗'), 'failed merah: ' + JSON.stringify(out.slice(0, 200)));
 });
 
 test('wrapStyled: reset di spasi pemisah tidak bocor warna', () => {

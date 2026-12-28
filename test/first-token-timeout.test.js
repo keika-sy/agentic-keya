@@ -1,7 +1,7 @@
 'use strict';
 // v0.43.0 batas token bermakna pertama: chunk reasoning/keepalive
-// tidak mereset batas; interaktif ditanya lanjut/ganti/batal,
-// non-interaktif gagal jujur atau failover; tool yang sudah selesai
+// tidak mereset batas; interactive ditanya lanjut/ganti/cancel,
+// non-interactive failed jujur atau failover; tool yang sudah done
 // tidak diulang.
 const fs = require('fs');
 const os = require('os');
@@ -71,7 +71,7 @@ test('transport: reasoning terus melewati batas -> FirstTokenTimeoutError', asyn
         assert.match(e.message, /KEYA_FIRST_TOKEN_TIMEOUT_MS/);
         return true;
       });
-    assert.ok(Date.now() - t0 < 2000, 'berhenti di batas, bukan menunggu stream 15 menit');
+    assert.ok(Date.now() - t0 < 2000, 'stopped di batas, bukan waiting stream 15 menit');
   } finally { srv.close(); }
 });
 
@@ -138,14 +138,14 @@ test('transport: env KEYA_FIRST_TOKEN_TIMEOUT_MS override, 0 = mati', async () =
   }
 });
 
-test('runTurn interaktif: batas -> pilihan muncul, lanjut -> token datang selesai', async () => {
+test('runTurn interactive: batas -> pilihan muncul, lanjut -> token datang done', async () => {
   let calls = 0;
   const { srv, base } = await mockServer(async (req, res) => {
     await readBody(req);
     calls++;
     if (calls === 1) { reasoningForever(res); return; }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-    res.end(textChunk('selesai') + 'data: [DONE]\n\n');
+    res.end(textChunk('done') + 'data: [DONE]\n\n');
   });
   try {
     const { runTurn } = require('../lib/agent');
@@ -163,16 +163,16 @@ test('runTurn interaktif: batas -> pilihan muncul, lanjut -> token datang selesa
     assert.strictEqual(calls, 2, 'request dikirim ulang sekali atas pilihan lanjut');
     assert.ok(specSeen, 'pilihan ditampilkan');
     assert.strictEqual(specSeen.options.length, 3);
-    assert.match(specSeen.options[0].label, /Lanjut menunggu/);
-    assert.match(specSeen.options[1].label, /Ganti model \(\/models\)/);
-    assert.match(specSeen.options[2].label, /Batalkan giliran/);
+    assert.match(specSeen.options[0].label, /Lanjut waiting/);
+    assert.match(specSeen.options[1].label, /Switch model \(\/models\)/);
+    assert.match(specSeen.options[2].label, /Cancel giliran/);
     assert.match(specSeen.question, /belum mengirim teks\/tool pertama/);
-    assert.ok(events.includes('text:selesai'), events.join(','));
-    assert.ok(events.some(e => e.startsWith('phase:menghubungi:200')), events.join(','));
+    assert.ok(events.includes('text:done'), events.join(','));
+    assert.ok(events.some(e => e.startsWith('phase:contacting:200')), events.join(','));
   } finally { srv.close(); }
 });
 
-test('runTurn interaktif: batal sesudah tool selesai -> berhenti, tool tidak diulang', async () => {
+test('runTurn interactive: cancel sesudah tool done -> stopped, tool tidak diulang', async () => {
   let calls = 0;
   const { srv, base } = await mockServer(async (req, res) => {
     await readBody(req);
@@ -201,9 +201,9 @@ test('runTurn interaktif: batal sesudah tool selesai -> berhenti, tool tidak diu
         assert.match(e.message, /tidak diulang/);
         return true;
       });
-    assert.strictEqual(calls, 2, 'tidak ada request tambahan sesudah batal');
+    assert.strictEqual(calls, 2, 'tidak ada request tambahan sesudah cancel');
     assert.strictEqual(events.filter(e => e === 'toolResult:list_dir').length, 1,
-      'tool selesai tepat sekali: ' + events.join(','));
+      'tool done tepat sekali: ' + events.join(','));
     assert.ok(messages.some(m => m.role === 'tool'), 'hasil tool tercatat di riwayat');
   } finally { srv.close(); }
 });
@@ -220,7 +220,7 @@ test('runTurn pipa: error ringkas; dengan cadangan -> failover', async () => {
   });
   try {
     const { runTurn } = require('../lib/agent');
-    // Tanpa cadangan: gagal jujur, tidak menggantung.
+    // Tanpa cadangan: failed jujur, tidak menggantung.
     const events1 = [];
     await assert.rejects(
       runTurn(mockCfg(slow.base), [{ role: 'user', content: 'x' }], {
@@ -248,7 +248,7 @@ test('runTurn pipa: error ringkas; dengan cadangan -> failover', async () => {
   } finally { slow.srv.close(); fast.srv.close(); }
 });
 
-test('renderer: indikator menunggu menyebut lama request + batas, muat HP', () => {
+test('renderer: indikator waiting menyebut lama request + batas, muat HP', () => {
   const { LinearRenderer } = require('../lib/agent-render');
   const ui = require('../lib/ui');
   let now = 7000000;
@@ -257,19 +257,19 @@ test('renderer: indikator menunggu menyebut lama request + batas, muat HP', () =
   const bar = { active: true, info: {}, phase: null,
     setPhase(p) { this.phase = p; }, update() {}, draw() {} };
   const r = new LinearRenderer(out, bar, { box: true, env: {}, anim: true, now: () => now });
-  r.setStatus('berpikir');
+  r.setStatus('thinking');
   r.beginResponse();
-  r.providerPhase('menghubungi', { firstTokenLimitMs: 60000 });
+  r.providerPhase('contacting', { firstTokenLimitMs: 60000 });
   now += 45000;
-  r.providerPhase('menunggu', { reasoning: true, firstTokenLimitMs: 60000 });
+  r.providerPhase('waiting', { reasoning: true, firstTokenLimitMs: 60000 });
   r._phaseTick();
   const text = ui.strip(chunks.join('')).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
-  assert.match(bar.phase, /menunggu provider \(model berpikir\) 45,0 dtk \(batas 60 dtk\)/);
-  const phaseLines = text.split(/[\n\r]/).filter(l => l.includes('menunggu'));
+  assert.match(bar.phase, /waiting provider \(model thinking\) 45,0s \(batas 60s\)/);
+  const phaseLines = text.split(/[\n\r]/).filter(l => l.includes('waiting'));
   assert.ok(phaseLines.length, text);
   for (const line of phaseLines) {
     assert.ok(ui.visLen(line) <= 44, `lebar HP: ${line} (${ui.visLen(line)})`);
   }
-  assert.match(phaseLines[phaseLines.length - 1], /45,0 dtk \(batas 60 dtk\)/);
+  assert.match(phaseLines[phaseLines.length - 1], /45,0s \(batas 60s\)/);
   r._stopPhase();
 });

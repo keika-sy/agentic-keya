@@ -1,8 +1,8 @@
 'use strict';
 // v0.61.0 — picker 6–10: /mcp (aksi kontekstual login/logout/
-// detail), /fallback (tambah/hapus/naik-turun urutan), /rewind +
+// detail), /fallback (tambah/delete/naik-turun urutan), /rewind +
 // checkpoint (titik rollback, konfirmasi waktu+cakupan), /todo
-// (tandai selesai/buka, Ctrl+D hapus), /jobs + /queue (detail,
+// (tandai done/buka, Ctrl+D delete), /jobs + /queue (detail,
 // Ctrl+D batalkan). Komponen filter bersama gelombang 1; pipa
 // tetap teks lama.
 const fs = require('fs');
@@ -46,21 +46,21 @@ function ctxFor(cwd, extra = {}) {
   };
 }
 const itemByLabel = (opts, label) => opts.items.find(i => i.label === label);
-// Lebar HP 40 kolom: tidak ada baris overflow, hint Enter + aksi
+// Lebar HP 40 kolom: tidak ada lines overflow, hint Enter + aksi
 // Ctrl+D (bila ada) + Esc selalu terlihat.
 function assertPicker40(opts) {
   const lines = filterLines(createFilterState(opts), 40).map(l => ui.strip(l));
-  for (const l of lines) assert.ok(ui.visLen(l) <= 40, 'baris muat 40 kolom: ' + l);
+  for (const l of lines) assert.ok(ui.visLen(l) <= 40, 'lines muat 40 kolom: ' + l);
   const hint = lines[lines.length - 1];
   assert.match(hint, /Enter /, 'hint Enter terlihat: ' + hint);
-  assert.match(hint, /Esc batal/, 'hint Esc terlihat: ' + hint);
+  assert.match(hint, /Esc/, 'hint Esc terlihat: ' + hint);
   if (opts.deleteAction) {
     assert.match(hint, /Ctrl\+D /, 'hint Ctrl+D terlihat: ' + hint);
   }
   return lines;
 }
 
-test('picker mcp: login/logout kontekstual + konfirmasi Batal, belum dipercaya tanpa login', async () => {
+test('picker mcp: login/logout kontekstual + konfirmasi Cancel, untrusted tanpa login', async () => {
   const proj = tmp('keya-pick610-proj-');
   const status = [
     {
@@ -98,7 +98,7 @@ test('picker mcp: login/logout kontekstual + konfirmasi Batal, belum dipercaya t
       assertPicker40(opts);
       assert.match(itemByLabel(opts, 'alpha').hint, /jalan · 1 tool/);
       assert.match(itemByLabel(opts, 'beta').hint, /OAuth belum login/);
-      assert.match(itemByLabel(opts, 'gamma').hint, /belum dipercaya — tidak di-start/);
+      assert.match(itemByLabel(opts, 'gamma').hint, /untrusted — tidak di-start/);
       return { value: itemByLabel(opts, 'beta').value, summarized: true };
     }
     assert.strictEqual(opts.items[opts.initial].value, 'login', 'aksi kontekstual = login');
@@ -108,8 +108,8 @@ test('picker mcp: login/logout kontekstual + konfirmasi Batal, belum dipercaya t
   assert.strictEqual(login.runSlash, '/mcp login beta');
   assert.ok(ensured >= 1 && discoveryOnly === 0, 'ensure jalan, discoveryOnly tidak');
 
-  // alpha sudah login -> logout wajib konfirmasi berbawaan Batal;
-  // batal = token tidak dicabut, kembali ke daftar.
+  // alpha sudah login -> logout wajib konfirmasi berbawaan Cancel;
+  // cancel = token tidak dicabut, kembali ke daftar.
   step = 0;
   const logoutCancel = await chooseMcpInteractive(ctx, async (opts) => {
     step++;
@@ -120,8 +120,8 @@ test('picker mcp: login/logout kontekstual + konfirmasi Batal, belum dipercaya t
     }
     if (step === 3) {
       assert.match(opts.title, /Logout OAuth alpha\?/);
-      assert.strictEqual(opts.items[opts.initial].label, 'Batal', 'konfirmasi berbawaan Batal');
-      assert.match(opts.notice, /Token dihapus/);
+      assert.strictEqual(opts.items[opts.initial].label, 'Cancel', 'konfirmasi berbawaan Cancel');
+      assert.match(opts.notice, /Token didelete/);
       return { value: 'n', summarized: true };
     }
     assert.match(opts.notice, /Logout dibatalkan — token tidak dicabut/);
@@ -140,13 +140,13 @@ test('picker mcp: login/logout kontekstual + konfirmasi Batal, belum dipercaya t
   });
   assert.strictEqual(logout.runSlash, '/mcp logout alpha');
 
-  // gamma belum dipercaya: tidak ada aksi login, detail menjelaskan.
+  // gamma untrusted: tidak ada aksi login, detail menjelaskan.
   step = 0;
   const gamma = await chooseMcpInteractive(ctx, async (opts) => {
     step++;
     if (step === 1) return { value: itemByLabel(opts, 'gamma').value, summarized: true };
     if (step === 2) {
-      assert.ok(!opts.items.some(i => i.value === 'login'), 'belum dipercaya tidak ditawari login');
+      assert.ok(!opts.items.some(i => i.value === 'login'), 'untrusted tidak ditawari login');
       assert.match(opts.notice, /tidak di-start.*\/trust mcp\/gamma/);
       return { value: 'detail', summarized: true };
     }
@@ -158,21 +158,21 @@ test('picker mcp: login/logout kontekstual + konfirmasi Batal, belum dipercaya t
   });
   assert.match(gamma.output, /dibatalkan/);
 
-  // Mode plan: discovery saja, login ditolak jujur.
+  // Mode plan: discovery saja, login denied jujur.
   const planCtx = ctxFor(proj, { mcp: mgr, gate: { mode: 'plan', interactive: false, ask: null } });
   step = 0;
   const plan = await chooseMcpInteractive(planCtx, async (opts) => {
     step++;
     if (step === 1) return { value: itemByLabel(opts, 'beta').value, summarized: true };
     if (step === 2) return { value: 'login', summarized: true };
-    assert.match(opts.notice, /ditolak: mode plan/);
+    assert.match(opts.notice, /denied: mode plan/);
     return { cancelled: true, summarized: true };
   });
   assert.match(plan.output, /dibatalkan/);
   assert.ok(discoveryOnly >= 1, 'mode plan hanya discovery, server tidak di-start');
 });
 
-test('picker fallback: aktif ditandai, tambah/naik-turun/hapus tersimpan config', async () => {
+test('picker fallback: active ditandai, tambah/naik-turun/delete tersimpan config', async () => {
   const proj = tmp('keya-pick610-proj-');
   const configFile = path.join(tmpHome, '.keya', 'config.json');
   write(configFile, JSON.stringify({
@@ -193,8 +193,8 @@ test('picker fallback: aktif ditandai, tambah/naik-turun/hapus tersimpan config'
     step++;
     if (step === 1) {
       assertPicker40(opts);
-      const aktif = itemByLabel(opts, 'satu');
-      assert.strictEqual(aktif.active, true, 'provider aktif ditandai');
+      const active = itemByLabel(opts, 'satu');
+      assert.strictEqual(active.active, true, 'provider active ditandai');
       assert.ok(itemByLabel(opts, '1. dua'), 'urutan sekarang tampil');
       return { value: itemByLabel(opts, 'tiga').value, summarized: true }; // tambah
     }
@@ -213,24 +213,24 @@ test('picker fallback: aktif ditandai, tambah/naik-turun/hapus tersimpan config'
       return { value: itemByLabel(opts, '1. tiga').value, action: 'delete' }; // Ctrl+D
     }
     if (step === 5) {
-      assert.match(opts.notice, /tiga dihapus dari cadangan/);
+      assert.match(opts.notice, /tiga didelete dari cadangan/);
       assert.deepStrictEqual(saved(), ['dua']);
-      return { value: itemByLabel(opts, 'satu').value, action: 'delete' }; // aktif tidak bisa
+      return { value: itemByLabel(opts, 'satu').value, action: 'delete' }; // active tidak bisa
     }
-    assert.match(opts.notice, /provider aktif — tidak dihapus/);
+    assert.match(opts.notice, /provider active — tidak didelete/);
     return { cancelled: true, summarized: true };
   });
   assert.match(out.output, /cadangan berurutan: dua/);
   assert.deepStrictEqual(ctx.cfg.fallbackProviders, ['dua']);
 
-  // Batal bersih tanpa perubahan.
+  // Cancel bersih tanpa perubahan.
   const before = fs.readFileSync(configFile, 'utf8');
-  const batal = await chooseFallbackInteractive(ctx, async () => ({ cancelled: true, summarized: true }));
-  assert.match(batal.output, /dibatalkan — urutan tidak berubah/);
-  assert.strictEqual(fs.readFileSync(configFile, 'utf8'), before, 'config tidak ditulis saat batal');
+  const cancel = await chooseFallbackInteractive(ctx, async () => ({ cancelled: true, summarized: true }));
+  assert.match(cancel.output, /dibatalkan — urutan tidak berubah/);
+  assert.strictEqual(fs.readFileSync(configFile, 'utf8'), before, 'config tidak ditulis saat cancel');
 });
 
-test('picker rewind: konfirmasi waktu+cakupan, batal aman, mundur+rollback file', async () => {
+test('picker rewind: konfirmasi waktu+cakupan, cancel aman, mundur+rollback file', async () => {
   const proj = tmp('keya-pick610-proj-');
   write(path.join(proj, 'a.txt'), 'lama\n');
   const { manifest } = checkpointLib.snapshotPaths(proj, ['a.txt'], { name: 'titik-aman' });
@@ -248,9 +248,9 @@ test('picker rewind: konfirmasi waktu+cakupan, batal aman, mundur+rollback file'
     checkpointMarks: [{ turn: 1, id: manifest.id }],
   });
 
-  // Batal di konfirmasi cakupan: percakapan + file utuh.
+  // Cancel di konfirmasi cakupan: percakapan + file utuh.
   let step = 0;
-  const batal = await chooseRewindInteractive(ctx, async (opts) => {
+  const cancel = await chooseRewindInteractive(ctx, async (opts) => {
     step++;
     if (step === 1) {
       assertPicker40(opts);
@@ -259,7 +259,7 @@ test('picker rewind: konfirmasi waktu+cakupan, batal aman, mundur+rollback file'
       return { value: itemByLabel(opts, 'giliran 1').value, summarized: true };
     }
     if (step === 2) {
-      assert.strictEqual(opts.items[opts.initial].label, 'Batal', 'konfirmasi berbawaan Batal');
+      assert.strictEqual(opts.items[opts.initial].label, 'Cancel', 'konfirmasi berbawaan Cancel');
       assert.match(opts.notice, /Titik: giliran 1 · waktu tidak tercatat/);
       assert.match(opts.notice, /Cakupan: mundur 1 giliran percakapan \(giliran 2 → 1\)/);
       assert.match(opts.notice, /Checkpoint file bersesuaian/);
@@ -268,9 +268,9 @@ test('picker rewind: konfirmasi waktu+cakupan, batal aman, mundur+rollback file'
     assert.match(opts.notice, /Rewind dibatalkan — percakapan dan file tidak diubah/);
     return { cancelled: true, summarized: true };
   });
-  assert.match(batal.output, /dibatalkan — tidak ada yang diubah/);
-  assert.strictEqual(ctx.messages.length, messages.length, 'percakapan utuh sesudah batal');
-  assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'baru\n', 'file utuh sesudah batal');
+  assert.match(cancel.output, /dibatalkan — tidak ada yang diubah/);
+  assert.strictEqual(ctx.messages.length, messages.length, 'percakapan utuh sesudah cancel');
+  assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'baru\n', 'file utuh sesudah cancel');
 
   // Mundur + rollback file sesudah konfirmasi cakupan.
   step = 0;
@@ -292,7 +292,7 @@ test('picker rewind: konfirmasi waktu+cakupan, batal aman, mundur+rollback file'
   const cp = await chooseRewindInteractive(ctx, async (opts) => {
     step++;
     if (step === 1) return { value: itemByLabel(opts, 'titik-aman').value, summarized: true };
-    assert.strictEqual(opts.items[opts.initial].label, 'Batal');
+    assert.strictEqual(opts.items[opts.initial].label, 'Cancel');
     assert.match(opts.notice, /Cakupan: file saja \(1 file tercatat\) — percakapan tidak dimundurkan/);
     return { value: 'y', summarized: true };
   });
@@ -300,31 +300,31 @@ test('picker rewind: konfirmasi waktu+cakupan, batal aman, mundur+rollback file'
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'lama\n');
   assert.strictEqual(ctx.messages.length, beforeMsgs, 'percakapan tidak berubah');
 
-  // Tanpa titik apa pun: pesan jujur.
+  // Tanpa titik apa pun: msgs jujur.
   const kosong = await chooseRewindInteractive(ctxFor(tmp('keya-pick610-proj-')),
     async () => { throw new Error('picker tidak boleh dibuka'); });
   assert.match(kosong.output, /belum ada titik rollback/);
 });
 
-test('picker todo: Enter tandai/buka, Ctrl+D hapus konfirmasi, refresh di tempat', async () => {
+test('picker todo: Enter tandai/buka, Ctrl+D delete konfirmasi, refresh di tempat', async () => {
   const proj = tmp('keya-pick610-proj-');
   todoLib.addTodo('tugas satu', { cwd: proj });
   todoLib.addTodo('tugas dua', { cwd: proj });
   todoLib.setTodoStatus(2, 'done', { cwd: proj });
   const ctx = ctxFor(proj);
-  assert.ok(!ctx.todoRevealed, 'sesi baru belum menampilkan todo lama');
+  assert.ok(!ctx.todoRevealed, 'session baru belum menampilkan todo lama');
 
   let step = 0;
   const out = await chooseTodoInteractive(ctx, async (opts) => {
     step++;
     if (step === 1) {
       assertPicker40(opts);
-      assert.match(opts.title, /Todo \(1\/2 selesai\)/);
+      assert.match(opts.title, /Todo \(1\/2 done\)/);
       return { value: opts.items.find(i => i.label.includes('tugas satu')).value, summarized: true };
     }
     if (step === 2) {
-      assert.match(opts.notice, /selesai: tugas satu/);
-      assert.match(opts.title, /Todo \(2\/2 selesai\)/, 'refresh di tempat');
+      assert.match(opts.notice, /done: tugas satu/);
+      assert.match(opts.title, /Todo \(2\/2 done\)/, 'refresh di tempat');
       return { value: opts.items.find(i => i.label.includes('tugas satu')).value, summarized: true };
     }
     if (step === 3) {
@@ -332,22 +332,22 @@ test('picker todo: Enter tandai/buka, Ctrl+D hapus konfirmasi, refresh di tempat
       return { value: opts.items.find(i => i.label.includes('tugas dua')).value, action: 'delete' };
     }
     if (step === 4) {
-      assert.strictEqual(opts.items[opts.initial].label, 'Batal', 'konfirmasi berbawaan Batal');
+      assert.strictEqual(opts.items[opts.initial].label, 'Cancel', 'konfirmasi berbawaan Cancel');
       assert.match(opts.notice, /tugas dua/);
-      return { value: 'n', summarized: true }; // batal hapus
+      return { value: 'n', summarized: true }; // cancel delete
     }
     if (step === 5) {
-      assert.match(opts.notice, /Hapus todo dibatalkan/);
-      assert.ok(opts.items.some(i => i.label.includes('tugas dua')), 'todo tetap ada sesudah batal');
+      assert.match(opts.notice, /Delete todo dibatalkan/);
+      assert.ok(opts.items.some(i => i.label.includes('tugas dua')), 'todo tetap ada sesudah cancel');
       return { value: opts.items.find(i => i.label.includes('tugas dua')).value, action: 'delete' };
     }
     if (step === 6) return { value: 'y', summarized: true };
-    assert.match(opts.notice, /dihapus: tugas dua/);
-    assert.ok(!opts.items.some(i => i.label.includes('tugas dua')), 'daftar refresh sesudah hapus');
+    assert.match(opts.notice, /didelete: tugas dua/);
+    assert.ok(!opts.items.some(i => i.label.includes('tugas dua')), 'daftar refresh sesudah delete');
     return { cancelled: true, summarized: true };
   });
-  assert.match(out.output, /dihapus: tugas dua/);
-  assert.strictEqual(ctx.todoRevealed, true, 'membuka /todo mengungkap daftar sesi ini');
+  assert.match(out.output, /didelete: tugas dua/);
+  assert.strictEqual(ctx.todoRevealed, true, 'opening /todo mengungkap daftar session ini');
   const disk = todoLib.loadTodos({ cwd: proj }).items;
   assert.deepStrictEqual(disk.map(t => [t.text, t.status]), [['tugas satu', 'pending']]);
 
@@ -356,14 +356,14 @@ test('picker todo: Enter tandai/buka, Ctrl+D hapus konfirmasi, refresh di tempat
   assert.match(kosong.output, /daftar tugas kosong/);
 });
 
-test('picker jobs: detail, selesai tidak bisa dibatalkan, Ctrl+D hentikan konfirmasi', async () => {
+test('picker jobs: detail, done tidak bisa dibatalkan, Ctrl+D hentikan konfirmasi', async () => {
   const proj = tmp('keya-pick610-proj-');
   const jobs = new JobManager();
   const doneJob = jobs.start('true', proj);
   for (let i = 0; i < 100 && jobs.get(doneJob.id).status === 'jalan'; i++) {
     await new Promise(r => setTimeout(r, 20));
   }
-  assert.strictEqual(jobs.get(doneJob.id).status, 'selesai');
+  assert.strictEqual(jobs.get(doneJob.id).status, 'done');
   const runJob = jobs.start('sleep 30', proj);
   const ctx = ctxFor(proj, { jobs });
 
@@ -372,12 +372,12 @@ test('picker jobs: detail, selesai tidak bisa dibatalkan, Ctrl+D hentikan konfir
     step++;
     if (step === 1) {
       assertPicker40(opts);
-      const selesai = opts.items.find(i => i.value.id === doneJob.id);
-      assert.match(selesai.hint, /sudah selesai/);
-      return { value: selesai.value, action: 'delete' }; // Ctrl+D job selesai
+      const done = opts.items.find(i => i.value.id === doneJob.id);
+      assert.match(done.hint, /sudah done/);
+      return { value: done.value, action: 'delete' }; // Ctrl+D job done
     }
     if (step === 2) {
-      assert.match(opts.notice, /sudah selesai — tidak bisa dibatalkan/);
+      assert.match(opts.notice, /sudah done — tidak bisa dibatalkan/);
       return { value: opts.items.find(i => i.value.id === runJob.id).value, summarized: true };
     }
     if (step === 3) {
@@ -386,8 +386,8 @@ test('picker jobs: detail, selesai tidak bisa dibatalkan, Ctrl+D hentikan konfir
       return { value: 'stop', summarized: true };
     }
     if (step === 4) {
-      assert.strictEqual(opts.items[opts.initial].label, 'Batal', 'konfirmasi berbawaan Batal');
-      return { value: 'n', summarized: true }; // batal hentikan
+      assert.strictEqual(opts.items[opts.initial].label, 'Cancel', 'konfirmasi berbawaan Cancel');
+      return { value: 'n', summarized: true }; // cancel hentikan
     }
     if (step === 5) {
       assert.match(opts.notice, /Hentikan job dibatalkan — job tetap jalan/);
@@ -431,7 +431,7 @@ test('picker queue: detail, Ctrl+D batalkan konfirmasi, giliran terputus', async
       return { value: opts.items.find(i => i.label.includes('prompt pertama')).value, action: 'delete' };
     }
     if (step === 2) {
-      assert.strictEqual(opts.items[opts.initial].label, 'Batal', 'konfirmasi berbawaan Batal');
+      assert.strictEqual(opts.items[opts.initial].label, 'Cancel', 'konfirmasi berbawaan Cancel');
       return { value: 'n', summarized: true };
     }
     if (step === 3) {
@@ -449,7 +449,7 @@ test('picker queue: detail, Ctrl+D batalkan konfirmasi, giliran terputus', async
       return { value: opts.items.find(i => i.label.includes('giliran terputus')).value, action: 'delete' };
     }
     if (step === 7) {
-      assert.match(opts.title, /Batalkan lanjut otomatis/);
+      assert.match(opts.title, /Cancel lanjut otomatis/);
       return { value: 'y', summarized: true };
     }
     assert.match(opts.notice, /lanjut otomatis giliran terputus dibatalkan/);
@@ -473,7 +473,7 @@ test('pipa: /mcp /fallback /rewind /todo /jobs /queue tetap teks lama tanpa ANSI
   const mcp = await processSlash('/mcp', ctxFor(proj));
   assert.match(mcp.output, /belum ada server MCP/);
   const mcpLogin = await processSlash('/mcp login', ctxFor(proj));
-  assert.match(mcpLogin.output, /Pakai: \/mcp login <nama-server>/);
+  assert.match(mcpLogin.output, /Usage: \/mcp login <nama-server>/);
 
   const fbCtx = ctxFor(proj);
   fbCtx.cfg.fallbackProviders = ['dua'];
@@ -482,7 +482,7 @@ test('pipa: /mcp /fallback /rewind /todo /jobs /queue tetap teks lama tanpa ANSI
     dua: { baseURL: 'https://dua.example.com/v1', model: 'm2' },
   };
   const fb = await processSlash('/fallback', fbCtx);
-  assert.match(fb.output, /provider aktif: satu · cadangan berurutan: dua/);
+  assert.match(fb.output, /provider active: satu · cadangan berurutan: dua/);
 
   const rwCtx = ctxFor(proj, {
     messages: [
@@ -507,7 +507,7 @@ test('pipa: /mcp /fallback /rewind /todo /jobs /queue tetap teks lama tanpa ANSI
   resilience.enqueuePrompt(queueFile, { text: 'antre pipa', cwd: proj });
   const queue = await processSlash('/queue', ctxFor(proj, { queueControl: { file: queueFile } }));
   assert.match(queue.output, /antre pipa/);
-  const queueCancel = await processSlash('/queue batal 1', ctxFor(proj, { queueControl: { file: queueFile } }));
+  const queueCancel = await processSlash('/queue cancel 1', ctxFor(proj, { queueControl: { file: queueFile } }));
   assert.match(queueCancel.output, /1 prompt antre dibatalkan/);
 
   for (const out of [mcp.output, fb.output, rw.output, todo.output, jobs.output, queue.output]) {

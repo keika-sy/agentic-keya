@@ -1,5 +1,5 @@
 'use strict';
-// Perilaku trust lama kini mode ketat (bawaan v0.29.11 percaya).
+// Behavior trust lama kini mode ketat (bawaan v0.29.11 percaya).
 process.env.KEYA_TRUST_PROJECT = '0';
 // Test v0.26.0 — Fase 1: custom commands (.keya/commands), rules
 // path-scoped (.keya/rules) + trust project, /context.
@@ -105,13 +105,13 @@ test('commands: discovery global+project, project belum-terpercaya tidak menimpa
   const proj = tmp('keya-v026-proj-');
   writeFile(home, '.keya/commands/sapa.md', '---\ndescription: Sapa global\nargument-hint: "[nama]"\n---\nSapa $1\n');
   writeFile(proj, '.keya/commands/sapa.md', '---\ndescription: Sapa project\nmodel: model-lain\nmode: plan\nagent: reviewer\n---\nSapa project $ARGUMENTS\n');
-  writeFile(proj, '.keya/commands/help.md', 'Bantuan palsu\n');
+  writeFile(proj, '.keya/commands/help.md', 'Help palsu\n');
   writeFile(proj, '.keya/commands/nama jelek.md', 'x\n');
   const r = discoverCommands({ cwd: proj, home, builtinNames: BUILTINS });
   const sapa = r.commands.find(c => c.name === 'sapa');
   assert.ok(sapa, 'sapa ditemukan');
-  // Temuan 15: project belum dipercaya TIDAK menimpa global.
-  assert.strictEqual(sapa.source, 'global', 'global tetap aktif selama project belum dipercaya');
+  // Temuan 15: project untrusted TIDAK menimpa global.
+  assert.strictEqual(sapa.source, 'global', 'global tetap active selama project untrusted');
   assert.strictEqual(sapa.description, 'Sapa global');
   const sapaProject = r.untrusted.find(c => c.name === 'sapa');
   assert.ok(sapaProject, 'versi project tercatat untrusted');
@@ -119,7 +119,7 @@ test('commands: discovery global+project, project belum-terpercaya tidak menimpa
   assert.strictEqual(sapaProject.model, 'model-lain');
   assert.strictEqual(sapaProject.mode, 'plan');
   assert.strictEqual(sapaProject.agent, 'reviewer');
-  assert.strictEqual(sapaProject.trusted, false, 'command project belum dipercaya');
+  assert.strictEqual(sapaProject.trusted, false, 'command project untrusted');
   const help = r.commands.find(c => c.name === 'help');
   assert.ok(help && help.conflict, 'bentrok builtin ditandai');
   assert.ok(r.problems.some(p => /nama jelek/.test(p.name || p.reason)), 'nama tidak valid dilaporkan');
@@ -153,7 +153,7 @@ test('rules: glob **, *, ?, {a,b}, pola tanpa slash cocok basename', () => {
   assert.strictEqual(matchGlob('./src/*.js', 'src/app.js'), true);
 });
 
-test('rules: frontmatter paths list YAML / koma / inline; tanpa paths = selalu aktif', () => {
+test('rules: frontmatter paths list YAML / koma / inline; tanpa paths = selalu active', () => {
   const { discoverRules, alwaysRulesText, rulesForPath } = require('../lib/rules');
   const home = tmp('keya-v026-home-');
   const proj = tmp('keya-v026-proj-');
@@ -167,7 +167,7 @@ test('rules: frontmatter paths list YAML / koma / inline; tanpa paths = selalu a
   assert.deepStrictEqual(byName.css.paths, ['**/*.css', '**/*.scss']);
   assert.deepStrictEqual(byName.md.paths, ['**/*.md']);
   assert.deepStrictEqual(byName['global-selalu'].paths, []);
-  assert.strictEqual(byName.js.trusted, false, 'rule project belum dipercaya -> tidak aktif');
+  assert.strictEqual(byName.js.trusted, false, 'rule project untrusted -> tidak active');
   assert.strictEqual(byName.md.trusted, true, 'rule global milik user');
   const always = alwaysRulesText(r);
   assert.match(always, /Aturan global selalu/);
@@ -176,10 +176,10 @@ test('rules: frontmatter paths list YAML / koma / inline; tanpa paths = selalu a
   assert.deepStrictEqual(rulesForPath(r, 'src/app.js', new Set()).map(x => x.name), []);
   assert.deepStrictEqual(rulesForPath(r, 'docs/a.md', new Set()).map(x => x.name), ['md']);
   const injected = new Set(['md']);
-  assert.deepStrictEqual(rulesForPath(r, 'docs/a.md', injected), [], 'sekali per sesi');
+  assert.deepStrictEqual(rulesForPath(r, 'docs/a.md', injected), [], 'sekali per session');
 });
 
-test('rules: sesudah trust, rule project aktif; systemPrompt memuat rules selalu', () => {
+test('rules: sesudah trust, rule project active; systemPrompt memuat rules selalu', () => {
   const trust = require('../lib/trust');
   const { discoverRules, alwaysRulesText, rulesForPath } = require('../lib/rules');
   const { systemPrompt } = require('../lib/agent');
@@ -196,7 +196,7 @@ test('rules: sesudah trust, rule project aktif; systemPrompt memuat rules selalu
   assert.deepStrictEqual(rulesForPath(r, 'src/app.js', new Set()).map(x => x.name), ['js']);
 });
 
-// ---------- runTurn: suntikan rule path-scoped sekali per sesi ----------
+// ---------- runTurn: suntikan rule path-scoped sekali per session ----------
 test('rules: runTurn menyuntikkan rule saat tool menyentuh file cocok, sekali saja', async () => {
   const { runTurn } = require('../lib/agent');
   const { discoverRules } = require('../lib/rules');
@@ -236,9 +236,9 @@ test('rules: runTurn menyuntikkan rule saat tool menyentuh file cocok, sekali sa
     const toolMsgs = messages.filter(m => m.role === 'tool');
     assert.strictEqual(toolMsgs.length, 2);
     assert.match(toolMsgs[0].content, /JS-RULE-UNIK/, 'rule disuntikkan pada sentuhan pertama');
-    assert.ok(!toolMsgs[1].content.includes('JS-RULE-UNIK'), 'tidak disuntikkan ulang sesi yang sama');
+    assert.ok(!toolMsgs[1].content.includes('JS-RULE-UNIK'), 'tidak disuntikkan ulang session yang sama');
     assert.ok(injected.has('js'));
-    assert.ok(JSON.stringify(requests[1].messages).includes('JS-RULE-UNIK'), 'model menerima rule sebelum langkah berikut');
+    assert.ok(JSON.stringify(requests[1].messages).includes('JS-RULE-UNIK'), 'model menerima rule sebelum steps berikut');
   } finally { srv.close(); }
 });
 
@@ -300,7 +300,7 @@ test('context: contextWindow per provider dan per model dari config', () => {
 });
 
 // ---------- pipa: /commands /rules /context /help + trust ----------
-test('pipa: /commands, /rules, /context, /help; command project belum trust ditolak jujur', () => {
+test('pipa: /commands, /rules, /context, /help; command project belum trust denied jujur', () => {
   const home = tmp('keya-v026-home-');
   const proj = tmp('keya-v026-proj-');
   writeConfig(home, 'https://api.example.com/v1', { contextWindow: 128000 });
@@ -314,13 +314,13 @@ test('pipa: /commands, /rules, /context, /help; command project belum trust dito
   assert.match(out, /\/rules/, '/help memuat /rules');
   assert.match(out, /\/context/, '/help memuat /context');
   assert.match(out, /\/sapa \[nama\] \[global\] — Sapa seseorang/);
-  assert.match(out, /\/tinjau \[project\].*belum dipercaya/);
+  assert.match(out, /\/tinjau \[project\].*untrusted/);
   assert.match(out, /\/help.*bentrok|bentrok.*\/help/i, 'peringatan bentrok builtin');
-  assert.match(out, /selalu.*aktif|aktif.*selalu/is, '/rules status rule selalu');
-  assert.match(out, /js.*belum dipercaya/s, '/rules rule project belum dipercaya');
+  assert.match(out, /selalu.*active|active.*selalu/is, '/rules status rule selalu');
+  assert.match(out, /js.*untrusted/s, '/rules rule project untrusted');
   assert.match(out, /estimasi/i, '/context menyebut estimasi');
   assert.match(out, /128\.000|128000/, '/context persen terhadap window config');
-  assert.match(out, /belum dipercaya.*\/trust|\/trust.*tinjau/is, 'command belum trust ditolak + cara trust');
+  assert.match(out, /untrusted.*\/trust|\/trust.*tinjau/is, 'command belum trust denied + cara trust');
   assert.ok(!fs.existsSync(path.join(home, '.keya', 'trust.json')), 'tidak ada trust diam-diam');
 });
 
@@ -346,7 +346,7 @@ test('pipa: /trust eksplisit lalu custom command jalan (placeholder, model, mode
     writeFile(home, '.keya/agents/reviewer.md', '---\ntools: [read_file]\n---\nKAMU-REVIEWER-V026.\n');
     const { out } = await runPipeAsync(home, proj,
       '/tinjau app.js keamanan\n/trust tinjau\n/trust rules/selalu\n/tinjau app.js keamanan\n/exit\n');
-    assert.match(out, /belum dipercaya/, 'percobaan pertama ditolak');
+    assert.match(out, /untrusted/, 'percobaan pertama denied');
     assert.match(out, /dipercaya/, '/trust mencatat kepercayaan');
     assert.match(out, /hasil review/, 'command jalan sesudah trust');
     assert.match(out, /agent=reviewer \(delegasi subagent\)/, 'agent didelegasikan ke subagent (v0.27.0)');
@@ -356,12 +356,12 @@ test('pipa: /trust eksplisit lalu custom command jalan (placeholder, model, mode
     assert.match(requests[0].messages[0].content, /KAMU-REVIEWER-V026/, 'system prompt anak = definisi agent');
     const sent = JSON.stringify(requests[0].messages);
     assert.match(sent, /Review app\.js dengan fokus app\.js keamanan/, 'placeholder ter-expand');
-    assert.match(sent, /RULE-SELALU-UNIK/, 'rule selalu project aktif sesudah trust masuk system prompt');
+    assert.match(sent, /RULE-SELALU-UNIK/, 'rule selalu project active sesudah trust masuk system prompt');
     assert.ok(fs.existsSync(path.join(home, '.keya', 'trust.json')));
   } finally { srv.close(); }
 });
 
-test('pipa: mode frontmatter tidak valid ditolak; command global tanpa trust jalan', async () => {
+test('pipa: mode frontmatter tidak valid denied; command global tanpa trust jalan', async () => {
   const home = tmp('keya-v026-home-');
   const proj = tmp('keya-v026-proj-');
   let calls = 0;
@@ -374,13 +374,13 @@ test('pipa: mode frontmatter tidak valid ditolak; command global tanpa trust jal
     writeFile(home, '.keya/commands/sapa.md', 'Sapa $1\n');
     writeFile(home, '.keya/commands/rusak.md', '---\nmode: plna\n---\nJangan jalan\n');
     const { out } = await runPipeAsync(home, proj, '/rusak\n/sapa budi\n/exit\n');
-    assert.match(out, /mode.*tidak valid|tidak valid.*mode/is, 'mode typo ditolak fail-closed');
+    assert.match(out, /mode.*tidak valid|tidak valid.*mode/is, 'mode typo denied fail-closed');
     assert.match(out, /halo balik/, 'command global jalan tanpa trust');
     assert.strictEqual(calls, 1, 'command mode rusak tidak sampai provider');
   } finally { srv.close(); }
 });
 
-test('run non-interaktif: custom command project belum trust ditolak, global jalan', async () => {
+test('run non-interactive: custom command project belum trust denied, global jalan', async () => {
   const home = tmp('keya-v026-home-');
   const proj = tmp('keya-v026-proj-');
   let calls = 0;
@@ -393,8 +393,8 @@ test('run non-interaktif: custom command project belum trust ditolak, global jal
     writeFile(proj, '.keya/commands/tinjau.md', 'Review $ARGUMENTS\n');
     writeFile(home, '.keya/commands/sapa.md', 'Sapa $1\n');
     const denied = runPipe(home, proj, '', ['run', '/tinjau app.js']);
-    assert.match(denied.out, /belum dipercaya/);
-    assert.notStrictEqual(denied.status, 0, 'exit non-nol saat ditolak');
+    assert.match(denied.out, /untrusted/);
+    assert.notStrictEqual(denied.status, 0, 'exit non-nol saat denied');
     assert.strictEqual(calls, 0);
     const ok = await runPipeAsync(home, proj, '', ['run', '/sapa budi']);
     assert.match(ok.out, /siap/);
@@ -414,7 +414,7 @@ test('pipa: mode plan frontmatter menolak write; model+mode pulih sesudah gilira
       requests.push(JSON.parse(body));
       turn++;
       if (turn === 1) return sse(res, [toolEv('write_file', { path: 'jahat.txt', content: 'x' })]);
-      return sse(res, [textEv('selesai ' + turn)]);
+      return sse(res, [textEv('done ' + turn)]);
     });
   });
   try {
@@ -425,7 +425,7 @@ test('pipa: mode plan frontmatter menolak write; model+mode pulih sesudah gilira
     assert.match(JSON.stringify(requests[1].messages), /mode plan \(project tidak diubah\)/, 'penolakan plan sampai ke model');
     assert.strictEqual(requests[0].model, 'model-khusus');
     assert.strictEqual(requests[2].model, 'model-utama', 'model pulih sesudah giliran command');
-    assert.match(out, /selesai 3/);
+    assert.match(out, /done 3/);
   } finally { srv.close(); }
 });
 
@@ -439,14 +439,14 @@ test('pipa: /trust semua + nama ambigu command/rule harus disebut lengkap', () =
   const { out } = runPipe(home, proj, '/trust\n/trust sama\n/trust commands/sama\n/trust semua\n/trust\n/exit\n');
   assert.match(out, /commands\/sama/);
   assert.match(out, /rules\/sama/);
-  assert.match(out, /ambigu/, 'nama sama di commands+rules ditolak ambigu');
+  assert.match(out, /ambigu/, 'nama sama di commands+rules denied ambigu');
   assert.match(out, /commands\/sama dipercaya/);
   assert.match(out, /rules\/sama dipercaya/);
   assert.match(out, /rules\/lain dipercaya/);
-  assert.match(out, /commands\/sama — aktif/, 'sesudah trust semua, /trust menampilkan status aktif');
+  assert.match(out, /commands\/sama — active/, 'sesudah trust semua, /trust menampilkan status active');
 });
 
-test('commands+rules: symlink menunjuk keluar folder ditolak', () => {
+test('commands+rules: symlink menunjuk quit folder denied', () => {
   const { discoverCommands } = require('../lib/commands');
   const { discoverRules } = require('../lib/rules');
   const home = tmp('keya-v026-home-');

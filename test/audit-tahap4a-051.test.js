@@ -1,6 +1,6 @@
 'use strict';
 // v0.51.0 audit tahap 4a (temuan SEDANG 13-20): parser SSE rapuh,
-// tempelan per-baris memilih/menjawab sendiri, heuristik burst
+// tempelan per-lines memilih/answering sendiri, heuristik burst
 // menelan Enter manusia + kontrol lolos + cap mentah, bracketed
 // paste TUI mengunci, eksekusi live paralel/lane, prompt lane
 // terserialisasi, MCP HTTP macet, compact timeout menyamar Ctrl+C.
@@ -37,9 +37,9 @@ function sseRaw(res, raw) {
 const ev = (obj) => 'data: ' + JSON.stringify(obj) + '\n\n';
 
 // ---------- 13: parser SSE ----------
-test('13: content array, tool_calls bukan array, nama kumulatif, data multi-baris, finish length', async () => {
+test('13: content array, tool_calls bukan array, nama kumulatif, data multi-lines, finish length', async () => {
   const { streamChat } = require('../lib/agent-transport');
-  const multi = JSON.stringify({ choices: [{ delta: { content: 'multi-baris ' } }] }, null, 1)
+  const multi = JSON.stringify({ choices: [{ delta: { content: 'multi-lines ' } }] }, null, 1)
     .split('\n').map(l => 'data: ' + l).join('\n') + '\n\n';
   const { srv, base } = await mockServer((req, res) => readBody(req, () => {
     sseRaw(res,
@@ -56,7 +56,7 @@ test('13: content array, tool_calls bukan array, nama kumulatif, data multi-bari
     const seen = [];
     const res = await streamChat(cfgFor(base), [{ role: 'user', content: 'x' }],
       { toolDefs: [], onText: t => seen.push(t) });
-    assert.strictEqual(res.content, 'multi-baris halo dunia');
+    assert.strictEqual(res.content, 'multi-lines halo dunia');
     assert.ok(!seen.join('').includes('[object Object]'), seen.join(''));
     assert.strictEqual(res.toolCalls.length, 1);
     assert.strictEqual(res.toolCalls[0].name, 'bash', 'nama kumulatif bukan babash');
@@ -93,7 +93,7 @@ test('13: jawaban terpotong length dicatat jujur ke user + riwayat', async () =>
   } finally { srv.close(); }
 });
 
-// ---------- 14/15: tempelan per-baris + burst ----------
+// ---------- 14/15: tempelan per-lines + burst ----------
 function fakePrompt(opts = {}) {
   const { PromptSession } = require('../lib/prompt');
   const input = new EventEmitter();
@@ -106,12 +106,12 @@ function fakePrompt(opts = {}) {
   return { session, send };
 }
 
-test('14: tempelan per-baris di picker/filter/choice tidak memilih sendiri', async () => {
+test('14: tempelan per-lines di picker/filter/choice tidak memilih sendiri', async () => {
   const a = fakePrompt();
   let doneA = false;
   const pa = a.session.filterSelect({ title: 'Model', items: ['satu', 'dua'] })
     .then(v => { doneA = true; return v; });
-  a.send('satu\r', 'dua\r'); // tempelan dua baris, chunk per baris
+  a.send('satu\r', 'dua\r'); // tempelan dua lines, chunk per lines
   await sleep(220);
   assert.strictEqual(doneA, false, 'filter tidak memilih sendiri');
   a.send('\x15', 'dua');
@@ -123,10 +123,10 @@ test('14: tempelan per-baris di picker/filter/choice tidak memilih sendiri', asy
   const b = fakePrompt();
   let doneB = false;
   const pb = b.session.choiceList({
-    question: 'Pilih?', options: [{ label: 'Ya' }, { label: 'Tidak' }],
+    question: 'Select?', options: [{ label: 'Ya' }, { label: 'Tidak' }],
     multi: false, allowOther: false,
   }).then(v => { doneB = true; return v; });
-  b.send('1\r', '2\r'); // angka aksi + Enter per baris
+  b.send('1\r', '2\r'); // angka aksi + Enter per lines
   await sleep(220);
   assert.strictEqual(doneB, false, 'choice tidak memilih sendiri');
   b.send('\r');
@@ -134,19 +134,19 @@ test('14: tempelan per-baris di picker/filter/choice tidak memilih sendiri', asy
   b.session.close();
 });
 
-test('14: tempelan per-baris y\\r tidak menjawab izin; Enter manusia tetap menjawab', async () => {
+test('14: tempelan per-lines y\\r tidak answering izin; Enter manusia tetap answering', async () => {
   const { InputTransformer } = require('../lib/multiline');
   const flushed = [];
   const tr = new InputTransformer({ onFlush: s => flushed.push(s) });
   tr.multiline = false;
   let out = tr.feed('y\r');
-  out += tr.feed('baris lain\r');
+  out += tr.feed('lines lain\r');
   out += tr.feed('y');
-  assert.ok(!out.includes('\r'), 'tidak ada Enter yang menjawab: ' + JSON.stringify(out));
-  assert.strictEqual(out, 'y baris lain y');
+  assert.ok(!out.includes('\r'), 'tidak ada Enter yang answering: ' + JSON.stringify(out));
+  assert.strictEqual(out, 'y lines lain y');
   await sleep(220);
   assert.deepStrictEqual(flushed, [], 'tidak ada Enter tertahan yang bocor');
-  // Manusia: y + Enter, sunyi -> terkirim utuh (terlambat sebentar).
+  // Manusia: y + Enter, sunyi -> terkirim utuh (terslow sebentar).
   const flushed2 = [];
   const tr2 = new InputTransformer({ onFlush: s => flushed2.push(s) });
   tr2.multiline = false;
@@ -166,7 +166,7 @@ test('15: Enter mandiri sesudah burst/IME terkirim, bukan jadi newline', async (
   assert.strictEqual(out, '', 'Enter ditahan sebentar, bukan newline');
   await sleep(220);
   assert.deepStrictEqual(flushed, ['\r'], 'sunyi = Enter terkirim');
-  // Tempelan multi-baris tetap satu input (perilaku v0.45 utuh).
+  // Tempelan multi-lines tetap satu input (perilaku v0.45 utuh).
   const tr2 = new InputTransformer({ onFlush: () => {} });
   const paste = tr2.feed('satu\rdua\rtiga');
   assert.strictEqual(tr2.restore(paste), 'satu\ndua\ntiga');
@@ -176,11 +176,11 @@ test('15: Enter mandiri sesudah burst/IME terkirim, bukan jadi newline', async (
 test('15: kontrol/ANSI tempelan mentah dibuang, cap mentah ditegakkan', async () => {
   const { InputTransformer } = require('../lib/multiline');
   const tr = new InputTransformer({ onFlush: () => {} });
-  const out = tr.feed('halo\x03dunia\x15lagi\rbaris\x1b[31mmerah\x1b[0m');
+  const out = tr.feed('halo\x03dunia\x15lagi\rlines\x1b[31mmerah\x1b[0m');
   assert.ok(!out.includes('\x03'), 'Ctrl+C tempelan tidak lolos');
   assert.ok(!out.includes('\x15'), 'Ctrl+U tempelan tidak lolos');
   assert.ok(!out.includes('\x1b'), 'ANSI tempelan tidak lolos: ' + JSON.stringify(out));
-  assert.match(tr.restore(out), /halodunialagi\nbarismerah/);
+  assert.match(tr.restore(out), /halodunialagi\nlinesmerah/);
   // Cap: tempelan mentah melewati batas dipotong + ditandai jujur.
   const tr2 = new InputTransformer({ onFlush: () => {}, pasteMaxChars: 100 });
   const big = tr2.feed('x'.repeat(500) + '\r' + 'y'.repeat(500));
@@ -244,7 +244,7 @@ test('17: tool paralel tampil live saat mulai, durasi nyata di hasil', async () 
       }));
       sseRaw(res, ev({ choices: [{ delta: { tool_calls: toolCalls } }] }) + 'data: [DONE]\n\n');
     } else {
-      sseRaw(res, ev({ choices: [{ delta: { content: 'selesai' } }] }) + 'data: [DONE]\n\n');
+      sseRaw(res, ev({ choices: [{ delta: { content: 'done' } }] }) + 'data: [DONE]\n\n');
     }
   }));
   try {
@@ -295,7 +295,7 @@ test('17/18: lane swarm tampil live + ask_user antar-lane terserialisasi', async
       return sseRaw(res, ev({ choices: [{ delta: { tool_calls: toolCalls } }] }) + 'data: [DONE]\n\n');
     }
     if (isCoordinator(body)) {
-      return sseRaw(res, ev({ choices: [{ delta: { content: 'Sintesis selesai.' } }] }) + 'data: [DONE]\n\n');
+      return sseRaw(res, ev({ choices: [{ delta: { content: 'Sintesis done.' } }] }) + 'data: [DONE]\n\n');
     }
     if (hasToolResult(body)) {
       return sseRaw(res, ev({ choices: [{ delta: { content: 'laporan lane' } }] }) + 'data: [DONE]\n\n');
@@ -304,7 +304,7 @@ test('17/18: lane swarm tampil live + ask_user antar-lane terserialisasi', async
     return sseRaw(res, ev({ choices: [{ delta: { tool_calls: [{
       index: 0, id: 'ask1',
       function: { name: 'ask_user', arguments: JSON.stringify({
-        question: 'Pilih?', options: [{ label: 'Ya' }, { label: 'Tidak' }],
+        question: 'Select?', options: [{ label: 'Ya' }, { label: 'Tidak' }],
       }) },
     }] } }] }) + 'data: [DONE]\n\n');
   }));
@@ -368,7 +368,7 @@ function stringReader(text) {
 }
 const mcpServerCfg = { name: 'uji', url: 'https://mcp.contoh.test/mcp', headers: {}, timeout: 5, oauth: null };
 
-test('19: sesi MCP 404 dibuang + re-init, request diulang sekali', async () => {
+test('19: session MCP 404 dibuang + re-init, request diulang sekali', async () => {
   const { McpHttpConnection } = require('../lib/mcp');
   let inits = 0;
   const seenSessions = [];
@@ -379,14 +379,14 @@ test('19: sesi MCP 404 dibuang + re-init, request diulang sekali', async () => {
       inits++;
       return mcpResponse({
         body: JSON.stringify({ jsonrpc: '2.0', id: payload.id, result: {} }),
-        headers: { 'mcp-session-id': 'sesi-' + inits },
+        headers: { 'mcp-session-id': 'session-' + inits },
         reader: stringReader(JSON.stringify({ jsonrpc: '2.0', id: payload.id, result: {} })),
       });
     }
     if (payload.method === 'notifications/initialized') {
       return mcpResponse({ status: 202, body: '', reader: stringReader('') });
     }
-    if (opts.headers['Mcp-Session-Id'] === 'sesi-1') {
+    if (opts.headers['Mcp-Session-Id'] === 'session-1') {
       return mcpResponse({ status: 404, body: 'session gone', reader: stringReader('session gone') });
     }
     const out = JSON.stringify({ jsonrpc: '2.0', id: payload.id, result: { tools: [] } });
@@ -394,14 +394,14 @@ test('19: sesi MCP 404 dibuang + re-init, request diulang sekali', async () => {
   };
   const conn = new McpHttpConnection(mcpServerCfg, { version: '0.51.0', fetchImpl });
   await conn.handshake();
-  assert.strictEqual(conn.sessionId, 'sesi-1');
+  assert.strictEqual(conn.sessionId, 'session-1');
   const res = await conn.request('tools/list', {});
   assert.deepStrictEqual(res, { tools: [] });
   assert.strictEqual(inits, 2, 're-init sekali sesudah 404');
-  assert.strictEqual(conn.sessionId, 'sesi-2');
+  assert.strictEqual(conn.sessionId, 'session-2');
 });
 
-test('19: id respons MCP tidak cocok ditolak jujur', async () => {
+test('19: id respons MCP tidak cocok denied jujur', async () => {
   const { McpHttpConnection } = require('../lib/mcp');
   const fetchImpl = async (url, opts) => {
     const payload = JSON.parse(opts.body);
@@ -412,9 +412,9 @@ test('19: id respons MCP tidak cocok ditolak jujur', async () => {
   await assert.rejects(conn.request('tools/list', {}), /id tidak cocok/);
 });
 
-test('19: body MCP dicap saat membaca; timeout body bukan Ctrl+C', async () => {
+test('19: body MCP dicap saat reading; timeout body bukan Ctrl+C', async () => {
   const { McpHttpConnection } = require('../lib/mcp');
-  // Cap saat membaca: reader dibatalkan, body tidak dimuat utuh.
+  // Cap saat reading: reader dibatalkan, body tidak dimuat utuh.
   const bigReader = {
     cancelled: false, sent: 0,
     async read() {
@@ -455,14 +455,14 @@ test('19: body MCP dicap saat membaca; timeout body bukan Ctrl+C', async () => {
 });
 
 // ---------- 20: compact timeout per kandidat ----------
-test('20: compact timeout per kandidat, failover, pesan bukan Ctrl+C', async () => {
+test('20: compact timeout per kandidat, failover, msgs bukan Ctrl+C', async () => {
   const { summarizeHistory, COMPACT_TIMEOUT_MS } = require('../lib/agent-compact');
   assert.strictEqual(COMPACT_TIMEOUT_MS, 60000);
   const slow = await mockServer((req, res) => readBody(req, async () => {
     await sleep(400);
     if (!res.destroyed) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ choices: [{ message: { content: 'ringkasan lambat' } }] }));
+      res.end(JSON.stringify({ choices: [{ message: { content: 'ringkasan slow' } }] }));
     }
   }));
   const fast = await mockServer((req, res) => readBody(req, () => {

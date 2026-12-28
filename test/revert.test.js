@@ -21,24 +21,24 @@ test('revert: file diedit 2x -> kembali ke isi sebelum perubahan pertama, entry 
   fs.writeFileSync(path.join(cwd, 'b.txt'), 'isi b');
   pushUndo(cwd, 'b.txt', null, 'isi b');
   const r = revertPath(cwd, 'a.txt');
-  assert.strictEqual(r.action, 'dipulihkan ke isi sebelum sesi');
+  assert.strictEqual(r.action, 'dipulihkan ke isi sebelum session');
   assert.strictEqual(fs.readFileSync(f, 'utf8'), 'v0');
   const groups = sessionChanges(cwd);
   assert.strictEqual(groups.length, 1);
   assert.strictEqual(groups[0].path, 'b.txt'); // path lain tidak tersentuh
 });
 
-test('revert: file baru sesi ini -> dihapus', () => {
+test('revert: file baru session ini -> didelete', () => {
   const cwd = proj();
   const f = path.join(cwd, 'baru.txt');
   fs.writeFileSync(f, 'konten');
   pushUndo(cwd, 'baru.txt', null, 'konten');
   const r = revertPath(cwd, 'baru.txt');
-  assert.match(r.action, /dihapus/);
+  assert.match(r.action, /didelete/);
   assert.strictEqual(fs.existsSync(f), false);
 });
 
-test('revert: konflik — file berubah manual sesudah edit terakhir, ditolak + stack utuh', () => {
+test('revert: konflik — file berubah manual sesudah edit terakhir, denied + stack utuh', () => {
   const cwd = proj();
   const f = path.join(cwd, 'c.txt');
   fs.writeFileSync(f, 'manual');

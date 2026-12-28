@@ -1,7 +1,7 @@
 'use strict';
 // v0.49.0 audit tahap 2 (temuan 4-8):
-//  4. File sesi v3 delta/offset (bukan kuadratik), format lama
-//     tetap terbaca, daftar sesi via sidecar meta.
+//  4. File session v3 delta/offset (bukan kuadratik), format lama
+//     tetap terbaca, daftar session via sidecar meta.
 //  5. Anggaran total injeksi system prompt + cap per sumber
 //     (instruksi/rules/indeks agent+skill/skema MCP), catatan
 //     jujur di /context bila terpotong.
@@ -52,7 +52,7 @@ const mockCfg = (base, extra = {}) => ({
   providers: { mock: { baseURL: base, apiKey: '', model: 'mock' } }, ...extra,
 });
 
-// ---------- temuan 4: sesi delta ----------
+// ---------- temuan 4: session delta ----------
 test('tahap2-4: serialisasi v3 offset — ukuran ~riwayat, bukan kuadratik; rewind tetap benar', () => {
   const S = require('../lib/sessions');
   const msgs = [{ role: 'system', content: 'sys '.repeat(500) }];
@@ -64,7 +64,7 @@ test('tahap2-4: serialisasi v3 offset — ukuran ~riwayat, bukan kuadratik; rewi
   const data = S.serializeSession({ messages: msgs });
   assert.strictEqual(data.version, 3);
   assert.ok(data.snapshots.every(s => !('messages' in s) && Number.isInteger(s.end)),
-    'snapshot hanya offset, tanpa salinan pesan');
+    'snapshot hanya offset, tanpa salinan msgs');
   const size = JSON.stringify(data).length;
   const historySize = JSON.stringify(msgs).length;
   assert.ok(size < historySize * 1.2, `file ${size} ~ riwayat ${historySize} (dulu 4,9MB)`);
@@ -76,7 +76,7 @@ test('tahap2-4: serialisasi v3 offset — ukuran ~riwayat, bukan kuadratik; rewi
   assert.strictEqual(rw.messages.length, msgs.length - 3);
 });
 
-test('tahap2-4: format lama v2 + array polos tetap terbaca (sesi lama tidak hilang)', () => {
+test('tahap2-4: format lama v2 + array polos tetap terbaca (session lama tidak hilang)', () => {
   const S = require('../lib/sessions');
   const msgs = [
     { role: 'system', content: 'sys' },
@@ -101,7 +101,7 @@ test('tahap2-4: format lama v2 + array polos tetap terbaca (sesi lama tidak hila
   const legacy = S.parseSessionData(msgs);
   assert.strictEqual(legacy.legacy, true);
   assert.strictEqual(legacy.messages.length, 5);
-  // Migrasi: simpan lagi jadi v3.
+  // Migrasi: save lagi jadi v3.
   assert.strictEqual(S.serializeSession({ messages: legacy.messages }).version, 3);
 });
 
@@ -264,10 +264,10 @@ test('tahap2-7: estimasi lengkap (skema tool+tool_calls+gambar) + reservasi in-f
   const guardStats = cost.newCostStats();
   cost.reserveTokens(guardStats, 10000);
   const guard = resilience.createBudgetGuard({ stats: guardStats, tokenBudget: 10000, note: () => {} });
-  return assert.rejects(guard.check(), /Budget tokens sesi habis/);
+  return assert.rejects(guard.check(), /Budget tokens session habis/);
 });
 
-test('tahap2-7: retry tercatat di /cost sebagai baris perkiraan terpisah', async () => {
+test('tahap2-7: retry tercatat di /cost sebagai lines perkiraan terpisah', async () => {
   let chat = 0;
   const { srv, base } = await mockServer(async (req, res) => {
     await readBody(req);
@@ -294,7 +294,7 @@ test('tahap2-7: retry tercatat di /cost sebagai baris perkiraan terpisah', async
     const retryRow = Object.values(stats.byKey).find(row => row.label === 'retry');
     assert.ok(retryRow && retryRow.input > 0 && retryRow.estimated === 1,
       'retry tercatat: ' + JSON.stringify(stats.byKey));
-    assert.strictEqual(stats.reserved, 0, 'reservasi dilepas sesudah request selesai');
+    assert.strictEqual(stats.reserved, 0, 'reservasi dilepas sesudah request done');
   } finally { srv.close(); }
 });
 
@@ -314,7 +314,7 @@ test('tahap2-8: cap laporan lane + state cap total per giliran', () => {
   assert.strictEqual(turn.state.lanesUsed, 0);
 });
 
-test('tahap2-8: batch spawn melebihi maxAgents — kelebihan ditolak jujur, tidak dijalankan', async () => {
+test('tahap2-8: batch spawn melebihi maxAgents — kelebihan denied jujur, not run', async () => {
   let childRuns = 0;
   const { srv, base } = await mockServer(async (req, res) => {
     const body = await readBody(req);
@@ -330,9 +330,9 @@ test('tahap2-8: batch spawn melebihi maxAgents — kelebihan ditolak jujur, tida
       res.end('data: ' + JSON.stringify({ choices: [{ delta: { tool_calls: calls } }] }) + '\n\ndata: [DONE]\n\n');
       return;
     }
-    if (isCoordinator && hasTool) { sseText(res, 'sintesis selesai'); return; }
+    if (isCoordinator && hasTool) { sseText(res, 'sintesis done'); return; }
     childRuns++;
-    sseText(res, 'laporan lane selesai. Verification: test-verified');
+    sseText(res, 'laporan lane done. Verification: test-verified');
   });
   try {
     const { runTurn } = require('../lib/agent');
@@ -348,7 +348,7 @@ test('tahap2-8: batch spawn melebihi maxAgents — kelebihan ditolak jujur, tida
     assert.strictEqual(childRuns, 2, 'hanya maxAgents lane yang benar-benar jalan');
     const toolResults = messages.filter(m => m.role === 'tool').map(m => String(m.content));
     assert.strictEqual(toolResults.filter(t => /batas total lane per giliran/.test(t)).length, 3,
-      '3 kelebihan ditolak jujur ke model: ' + toolResults.join(' || '));
-    assert.strictEqual(messages[messages.length - 1].content, 'sintesis selesai');
+      '3 kelebihan denied jujur ke model: ' + toolResults.join(' || '));
+    assert.strictEqual(messages[messages.length - 1].content, 'sintesis done');
   } finally { srv.close(); }
 });

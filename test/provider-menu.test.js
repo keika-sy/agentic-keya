@@ -1,7 +1,7 @@
 'use strict';
-// Test menu interaktif `keya provider` v0.14.0: navigasi panah ke tiap aksi
+// Test menu interactive `keya provider` v0.14.0: navigasi panah ke tiap aksi
 // dengan stream palsu + HOME temp (config contoh), loop kembali ke menu
-// sesudah aksi, Esc keluar, Ctrl+C CancelError, dan non-TTY mencetak
+// sesudah aksi, Esc quit, Ctrl+C CancelError, dan non-TTY mencetak
 // daftar + bantuan subcommand tanpa menggantung.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -52,39 +52,39 @@ function harness(storeOverrides = {}) {
   return { dir, keyaDir, configPath, store, session, send, output, logs, shown, deps };
 }
 
-test('menu e2e: daftar→pakai→model→rename→key→tes→segarkan→cari→backup→validasi→hapus→Esc', async () => {
+test('menu e2e: daftar→pakai→model→rename→key→tes→segarkan→cari→backup→validasi→delete→Esc', async () => {
   const h = harness();
   const p = providerMenu(h.deps);
   h.send(
-    ENTER, ENTER,                                  // Daftar provider & model, jeda Enter
-    ...downs(2), ENTER, DOWN, ENTER,               // Pakai provider -> dua
-    ...downs(3), ENTER, UP, ENTER, 'beta', ENTER,  // Ganti model: provider satu, filter beta
-    ...downs(5), ENTER, ENTER, CTRLU, 'dua-baru', ENTER, // Rename aktif dua -> dua-baru
-    ...downs(6), ENTER, ENTER, 'kunci-baru', ENTER,      // Ganti API key aktif
-    ...downs(7), ENTER, ENTER, ENTER,              // Tes koneksi aktif, jeda Enter
+    ENTER, ENTER,                                  // List provider & model, jeda Enter
+    ...downs(2), ENTER, DOWN, ENTER,               // Usage provider -> dua
+    ...downs(3), ENTER, UP, ENTER, 'beta', ENTER,  // Switch model: provider satu, filter beta
+    ...downs(5), ENTER, ENTER, CTRLU, 'dua-baru', ENTER, // Rename active dua -> dua-baru
+    ...downs(6), ENTER, ENTER, 'kunci-baru', ENTER,      // Switch API key active
+    ...downs(7), ENTER, ENTER, ENTER,              // Tes koneksi active, jeda Enter
     ...downs(8), ENTER, UP, ENTER,                 // Segarkan model provider satu
     ...downs(9), ENTER, 'alpha', ENTER, ENTER,     // Cari model alpha, jeda Enter
     ...downs(10), ENTER,                           // Backup config
     ...downs(12), ENTER, ENTER,                    // Validasi, jeda Enter
-    ...downs(4), ENTER, UP, ENTER, DOWN, ENTER,    // Hapus satu + konfirmasi Ya
+    ...downs(4), ENTER, UP, ENTER, DOWN, ENTER,    // Delete satu + konfirmasi Ya
   );
   await new Promise(r => setTimeout(r, 30));
-  h.send(ESC); // Esc di menu utama = keluar
+  h.send(ESC); // Esc di menu utama = quit
   await p;
   h.session.close();
 
-  assert.strictEqual(h.store.activeProvider, 'dua-baru', 'rename aktif ikut pindah');
-  assert.deepStrictEqual(Object.keys(h.store.providers), ['dua-baru'], 'satu terhapus');
+  assert.strictEqual(h.store.activeProvider, 'dua-baru', 'rename active ikut pindah');
+  assert.deepStrictEqual(Object.keys(h.store.providers), ['dua-baru'], 'satu terdelete');
   assert.strictEqual(h.store.providers['dua-baru'].apiKey, 'kunci-baru');
   assert.ok(!h.output.text().includes('kunci-baru'), 'apiKey baru tidak bocor ke layar');
-  // Ganti model satu sempat jalan sebelum dihapus: terbukti dari log.
+  // Switch model satu sempat jalan sebelum didelete: terbukti dari log.
   assert.ok(h.logs.some(l => l.includes('Model satu: beta-2')), h.logs.join(' | '));
-  assert.ok(h.logs.some(l => l.includes('Provider aktif: dua')));
-  assert.ok(h.logs.some(l => l.includes('Daftar model satu diperbarui: 3 model')));
+  assert.ok(h.logs.some(l => l.includes('Provider active: dua')));
+  assert.ok(h.logs.some(l => l.includes('List model satu diperbarui: 3 model')));
   assert.ok(h.shown.some(s => s.includes('✓ dua-baru terhubung') && s.includes('3 model')), h.shown.join(' | '));
   assert.ok(h.shown.some(s => s.includes('satu:alpha-1') && s.includes('dua-baru:alpha-9')), 'cari model ketemu lintas provider');
-  assert.ok(h.shown.some(s => s.includes('✓ provider aktif "dua-baru" ada')), 'validasi aktif ok');
-  assert.ok(h.shown.some(s => s.includes('⚠ satu: kunci API kosong')), 'validasi peringatan key kosong');
+  assert.ok(h.shown.some(s => s.includes('✓ provider active "dua-baru" ada')), 'validasi active ok');
+  assert.ok(h.shown.some(s => s.includes('⚠ satu: API key kosong')), 'validasi peringatan key kosong');
   const backups = fs.readdirSync(path.join(h.keyaDir, 'backups'));
   assert.strictEqual(backups.length, 1);
   assert.strictEqual(fs.statSync(path.join(h.keyaDir, 'backups', backups[0])).mode & 0o777, 0o600, 'backup 0600');
@@ -98,7 +98,7 @@ test('menu: tambah provider lewat wizard lalu kembali ke menu', async () => {
   const h = harness();
   const p = providerMenu(h.deps);
   h.send(
-    DOWN, ENTER,                       // Tambah provider
+    DOWN, ENTER,                       // Add provider
     'tiga', ENTER,                     // nama
     'https://api.example.com/v1', ENTER, // baseURL langsung
     ENTER,                             // apiKey kosong
@@ -120,7 +120,7 @@ test('menu: ganti model via segarkan di dalam daftar', async () => {
   const h = harness();
   const p = providerMenu(h.deps);
   h.send(
-    ...downs(3), ENTER, ENTER,         // Ganti model, provider aktif satu
+    ...downs(3), ENTER, ENTER,         // Switch model, provider active satu
     ENTER,                             // item pertama: ↻ Segarkan...
   );
   await new Promise(r => setTimeout(r, 30));
@@ -145,9 +145,9 @@ test('menu: restore backup mengembalikan config + backup-otomatis tercipta', asy
   };
   fs.writeFileSync(path.join(backupsDir, 'config-20260101-000000.json'), JSON.stringify(lama, null, 2));
   const p = providerMenu(h.deps);
-  h.send(...downs(11), ENTER, ENTER, DOWN, ENTER); // Restore -> pilih -> Ya
+  h.send(...downs(11), ENTER, ENTER, DOWN, ENTER); // Restore -> select -> Ya
   await new Promise(r => setTimeout(r, 30));
-  h.send(ENTER, ENTER); // Daftar: harus tampil provider hasil restore
+  h.send(ENTER, ENTER); // List: harus tampil provider hasil restore
   await new Promise(r => setTimeout(r, 30));
   h.send(ESC);
   await p;
@@ -160,7 +160,7 @@ test('menu: restore backup mengembalikan config + backup-otomatis tercipta', asy
   fs.rmSync(h.dir, { recursive: true, force: true });
 });
 
-test('menu: validasi menangkap provider aktif hilang', async () => {
+test('menu: validasi menangkap provider active hilang', async () => {
   const h = harness({ activeProvider: 'hantu' });
   const p = providerMenu(h.deps);
   h.send(...downs(12), ENTER, ENTER);
@@ -168,16 +168,16 @@ test('menu: validasi menangkap provider aktif hilang', async () => {
   h.send(ESC);
   await p;
   h.session.close();
-  assert.ok(h.shown.some(s => s.includes('✗ provider aktif "hantu" tidak ada')), h.shown.join(' | '));
+  assert.ok(h.shown.some(s => s.includes('✗ provider active "hantu" tidak ada')), h.shown.join(' | '));
   fs.rmSync(h.dir, { recursive: true, force: true });
 });
 
-test('menu: Esc di sub-langkah kembali ke menu, Ctrl+C melempar CancelError', async () => {
+test('menu: Esc di sub-steps kembali ke menu, Ctrl+C melempar CancelError', async () => {
   const h = harness();
   const p = providerMenu(h.deps);
-  h.send(...downs(2), ENTER); // Pakai provider -> daftar pilih
+  h.send(...downs(2), ENTER); // Usage provider -> daftar select
   await new Promise(r => setTimeout(r, 30));
-  h.send(ESC); // batal pilih -> kembali ke menu
+  h.send(ESC); // cancel select -> kembali ke menu
   await new Promise(r => setTimeout(r, 60));
   h.send(CTRLC);
   await assert.rejects(p, (e) => e instanceof CancelError && e.ctrlC === true);

@@ -1,6 +1,6 @@
 'use strict';
 // Regresi audit tahap 4c v0.53.0 (temuan SEDANG 30-36,
-// konsistensi/tampilan): --force terdokumentasi + pesan nama kosong
+// konsistensi/tampilan): --force terdokumentasi + msgs nama kosong
 // tunggal, error mentah Inggris diterjemahkan, satu kebijakan
 // format angka, README npm sinkron + catatan npm tertinggal,
 // guard nama model pribadi, pipa/NO_COLOR bersih + banner pipa
@@ -44,11 +44,11 @@ test('30: --force pipa terdokumentasi di help + docs cakupan benar', () => {
   assert.match(help, /keya skill add <folder\|url-git> \[--force\]/);
   assert.match(help, /keya skill remove <nama> \[--force\]/);
   const docs = fs.readFileSync(path.join(ROOT, 'docs', 'mulai-cepat.md'), 'utf8');
-  assert.match(docs, /provider remove \[nama\] \[--force\][^\n]*bukan hanya yang aktif/);
-  assert.ok(!docs.includes('`--force` untuk yang aktif'), 'cakupan lama yang salah hilang');
+  assert.match(docs, /provider remove \[nama\] \[--force\][^\n]*bukan hanya yang active/);
+  assert.ok(!docs.includes('`--force` untuk yang active'), 'cakupan lama yang salah hilang');
 });
 
-test('30: provider use/remove tanpa nama di pipa = satu pesan jujur', () => {
+test('30: provider use/remove tanpa nama di pipa = satu msgs jujur', () => {
   const kosong = tmp('keya-4c-kosong-');
   for (const sub of ['use', 'remove']) {
     const r = runPipe(kosong, ['provider', sub]);
@@ -59,10 +59,10 @@ test('30: provider use/remove tanpa nama di pipa = satu pesan jujur', () => {
   }
   const home = homeWithProvider();
   const use = runPipe(home, ['provider', 'use']);
-  assert.match(use.stderr, /Pakai: keya provider use <nama> — di pipa\/non-interaktif nama wajib disebut/);
-  assert.match(use.stderr, /Pilihan: satu, dua/);
+  assert.match(use.stderr, /Usage: keya provider use <nama> — di pipa\/non-interactive nama wajib disebut/);
+  assert.match(use.stderr, /Selectan: satu, dua/);
   const rem = runPipe(home, ['provider', 'remove']);
-  assert.match(rem.stderr, /Pakai: keya provider remove <nama> \[--force\]/);
+  assert.match(rem.stderr, /Usage: keya provider remove <nama> \[--force\]/);
   const ngawur = runPipe(home, ['provider', 'use', 'ngawur']);
   assert.match(ngawur.stderr, /Provider tidak ditemukan: ngawur — pilihan: satu, dua/);
 });
@@ -73,13 +73,13 @@ test('31: error JSON.parse + kode jaringan diterjemahkan manusiawi', () => {
   const jt = copy.humanError(jsonErr);
   assert.match(jt, /isi JSON rusak\/tidak valid/);
   assert.ok(!/Unexpected|not valid JSON/.test(jt), jt);
-  assert.match(copy.humanError('ECONNREFUSED'), /koneksi ditolak server \(kode ECONNREFUSED\)/);
+  assert.match(copy.humanError('ECONNREFUSED'), /koneksi denied server \(kode ECONNREFUSED\)/);
   assert.match(copy.humanError('bad port'), /port pada alamat tidak valid/);
   assert.match(copy.humanError(Object.assign(new Error('fetch failed'), {
     cause: Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:9'), { code: 'ECONNREFUSED' }),
-  })), /koneksi ditolak server/);
+  })), /koneksi denied server/);
   const net = copy.providerNetworkText('https://api.example.com/v1', 'ECONNREFUSED');
-  assert.match(net, /koneksi ditolak server \(kode ECONNREFUSED\)/);
+  assert.match(net, /koneksi denied server \(kode ECONNREFUSED\)/);
   assert.ok(!net.includes('(ECONNREFUSED) —'), 'kode mentah tidak di tengah kalimat: ' + net);
   // Config rusak lewat CLI: tanpa kalimat parser Inggris.
   const home = tmp('keya-4c-rusak-');
@@ -94,10 +94,10 @@ test('32: satu kebijakan format tokens/ukuran/durasi/confidence', () => {
   assert.strictEqual(copy.fmtTokens(12345), '12.345 tokens');
   assert.strictEqual(copy.fmtBytes(256 * 1024), '256,0 KB');
   assert.strictEqual(copy.fmtMB(5), '5,0 MB');
-  assert.strictEqual(copy.fmtDurationMs(65000), '1 mnt 5 dtk');
+  assert.strictEqual(copy.fmtDurationMs(65000), '1m 5s');
   assert.strictEqual(copy.fmtConfidence(0.3), '0,3');
   const { fmtDuration, fmtJobLimit } = require('../lib/jobs');
-  assert.strictEqual(fmtDuration({ startedAt: 0, endedAt: 65000 }), '1 mnt 5 dtk');
+  assert.strictEqual(fmtDuration({ startedAt: 0, endedAt: 65000 }), '1m 5s');
   assert.strictEqual(fmtJobLimit(3600000), '60 menit');
   const compact = require('../lib/agent-compact');
   assert.ok(compact, 'modul compact ada');
@@ -168,38 +168,38 @@ test('36: /help ringkas per kategori, detail seksi + semua utuh', () => {
   const h = require('../lib/cli-help');
   const index = h.slashHelpText(36);
   assert.ok(index.split('\n').length <= 45,
-    'indeks 40 kolom ringkas: ' + index.split('\n').length + ' baris');
+    'indeks 40 kolom ringkas: ' + index.split('\n').length + ' lines');
   assert.match(index, /\/help provider/);
   assert.match(index, /\/models/);
   const seksi = h.slashHelpText(36, 'provider');
-  assert.match(seksi, /Provider dan model:/);
-  assert.match(seksi, /Pilih model dari semua provider/);
+  assert.match(seksi, /Provider & model:/);
+  assert.match(seksi, /Select model dari semua provider/);
   const semua = h.slashHelpText(36, 'semua');
   assert.ok(semua.split('\n').length > 250, 'daftar penuh tidak hilang');
-  assert.match(h.slashHelpText(36, '/model'), /Pilih model/);
+  assert.match(h.slashHelpText(36, '/model'), /Select model/);
   assert.match(h.slashHelpText(36, 'ngawur'), /Kategori bantuan tidak dikenal/);
 });
 
-test('36: picker sesi berpaging n/p, nomor global', async () => {
+test('36: picker session berpaging n/p, nomor global', async () => {
   const { sessionPickerText, resolvePicker } = require('../lib/cli-model');
   const items = Array.from({ length: 20 }, (_, i) => ({
-    date: '2026-01-01 00:00:00', count: i, snippet: 'sesi ' + (i + 1), path: '/x/' + i,
+    date: '2026-01-01 00:00:00', count: i, snippet: 'session ' + (i + 1), path: '/x/' + i,
   }));
   const page1 = sessionPickerText(items, 0);
-  assert.match(page1, /Halaman 1\/3 · n halaman berikut · p halaman sebelum/);
-  assert.ok(!page1.includes('sesi 9'), 'halaman 1 hanya 8 sesi');
+  assert.match(page1, /Halaman 1\/3 · n page berikut · p page sebelum/);
+  assert.ok(!page1.includes('session 9'), 'page 1 hanya 8 session');
   const ctx = {
     picker: { type: 'session', items, page: 0, pageSize: 8, query: '' },
     getMessages: () => [{ role: 'system', content: 's' }],
   };
   const page2 = await resolvePicker(ctx, 'n');
   assert.match(page2, /Halaman 2\/3/);
-  assert.match(page2, /9\. .*sesi 9/);
+  assert.match(page2, /9\. .*session 9/);
   const back = await resolvePicker(ctx, 'p');
   assert.match(back, /Halaman 1\/3/);
 });
 
-test('36: banner tidak membuang provider, penanda aktif sejajar', () => {
+test('36: banner tidak membuang provider, penanda active sejajar', () => {
   const banner = stripAnsi(ui.banner({
     version: '0.53.0', provider: 'providerpanjang',
     model: 'model-yang-panjang-sekali', mode: 'ask', cwd: '~/proj', width: 40,
@@ -213,7 +213,7 @@ test('36: banner tidak membuang provider, penanda aktif sejajar', () => {
   const lines = text.split('\n').filter(l => /model-[ab]/.test(l));
   const cols = lines.map(l => l.indexOf('model-'));
   assert.strictEqual(cols[0], cols[1], 'nama model sejajar:\n' + text);
-  assert.match(text, /• aktif model-b-panjang/);
+  assert.match(text, /• active model-b-panjang/);
 });
 
 test('36: wrap tanpa yatim/pemisah menggantung di 36-40 kolom', () => {
@@ -225,7 +225,7 @@ test('36: wrap tanpa yatim/pemisah menggantung di 36-40 kolom', () => {
       assert.ok(!l.trimEnd().endsWith('·'), `w=${w} ekor pemisah: ${l}`);
       assert.ok(ui.visLen(l) <= w, `w=${w}: ${l}`);
     }
-    const help = ui.wrapStyled('/help · Alt+Enter baris baru · Ctrl+C batal/keluar', w);
+    const help = ui.wrapStyled('/help · Alt+Enter lines baru · Ctrl+C cancel/quit', w);
     for (const l of help) {
       assert.ok(!l.trimStart().startsWith('·') && !l.trimEnd().endsWith('·'), help.join('\n'));
     }
@@ -235,8 +235,8 @@ test('36: wrap tanpa yatim/pemisah menggantung di 36-40 kolom', () => {
 test('36: tree + brief menjaga nama file dan isi bash jujur', () => {
   const { formatTree } = require('../lib/agent-render');
   const lines = formatTree([{
-    label: '⚙ Baca file src/komponen/sangat/panjang/nama-file-penting.js',
-    mark: '✓', dur: '0,1 dtk',
+    label: '⚙ Read file src/komponen/sangat/panjang/nama-file-penting.js',
+    mark: '✓', dur: '0,1s',
   }], { width: 40 });
   assert.match(lines[0], /nama-file-penting\.js|ile-penting\.js/, lines[0]);
   assert.ok(ui.visLen(lines[0]) <= 40, lines[0]);

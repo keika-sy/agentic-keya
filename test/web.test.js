@@ -1,7 +1,7 @@
 'use strict';
 // Test v0.19.0 — fitur Search internet (web_search + web_fetch zero-deps)
 // + fix parser frontmatter skill block scalar (description: > / |).
-// HOME temp diset SEBELUM require modul yang membaca os.homedir().
+// HOME temp diset SEBELUM require modul yang reading os.homedir().
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -25,12 +25,12 @@ const stripAnsi = (s) => String(s).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 // u=a1<base64url> + cite di dalam judul + b_caption snippet.
 const BING_FIXTURE = `<ol id="b_results">
 <li class="b_algo"><h2><a target="_blank" href="https://www.bing.com/ck/a?!&amp;&amp;p=abc&amp;u=a1aHR0cHM6Ly9naXRodWIuY29tL0p1bGl1c0JydXNzZWUvY2F2ZW1hbg&amp;ntb=1">GitHub - JuliusBrussee/<strong>caveman</strong>: why use many token</a></h2><div class="b_caption"><p>Skill + local proxy for coding agents: shorter answers &amp; smaller output.</p></div></li>
-<li class="b_algo"><h2><a href="https://example.com/docs">Dokumentasi &quot;Contoh&quot;</a></h2><div class="b_caption"><p>Snippet kedua &#8212; dengan entitas.</p></div></li>
+<li class="b_algo"><h2><a href="https://example.com/docs">Docs &quot;Examples&quot;</a></h2><div class="b_caption"><p>Snippet kedua &#8212; dengan entitas.</p></div></li>
 </ol>`;
 
 // Fixture DuckDuckGo lite: redirect uddg= + result-snippet.
 const DDG_FIXTURE = `<table>
-<tr><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fhalaman&amp;rut=x" class="result-link">Halaman Contoh</a></td></tr>
+<tr><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fpage&amp;rut=x" class="result-link">Halaman Examples</a></td></tr>
 <tr><td class="result-snippet">Isi snippet &lt;contoh&gt; pertama.</td></tr>
 <tr><td><a href="https://example.net/langsung" class="result-link">Langsung</a></td></tr>
 <tr><td class="result-snippet">Snippet kedua.</td></tr>
@@ -45,7 +45,7 @@ test('web: parse hasil Bing — judul bersih, redirect u=a1 terdecode, snippet',
   assert.ok(!r[0].title.includes('<'), 'tag tidak bocor ke judul');
   assert.match(r[0].snippet, /shorter answers & smaller/);
   assert.strictEqual(r[1].url, 'https://example.com/docs');
-  assert.strictEqual(r[1].title, 'Dokumentasi "Contoh"');
+  assert.strictEqual(r[1].title, 'Docs "Examples"');
   assert.match(r[1].snippet, /Snippet kedua — dengan entitas/);
 });
 
@@ -63,8 +63,8 @@ test('web: parse hasil Bing varian mobile — anchor membungkus h2', () => {
 test('web: parse hasil DuckDuckGo — uddg terdecode, snippet sejajar', () => {
   const r = web.parseDdgResults(DDG_FIXTURE);
   assert.strictEqual(r.length, 2);
-  assert.strictEqual(r[0].url, 'https://example.org/halaman');
-  assert.strictEqual(r[0].title, 'Halaman Contoh');
+  assert.strictEqual(r[0].url, 'https://example.org/page');
+  assert.strictEqual(r[0].title, 'Halaman Examples');
   assert.match(r[0].snippet, /Isi snippet <contoh> pertama/);
   assert.strictEqual(r[1].url, 'https://example.net/langsung');
   assert.strictEqual(r[1].snippet, 'Snippet kedua.');
@@ -92,15 +92,15 @@ test('web: web_search sukses endpoint pertama, count dibatasi 10', async () => {
   assert.match(fmt, /https:\/\/github\.com\/JuliusBrussee\/caveman/);
 });
 
-test('web: web_search query kosong ditolak; blokir semua endpoint = error jujur', async () => {
+test('web: web_search query kosong denied; blokir semua endpoint = error jujur', async () => {
   await assert.rejects(() => web.webSearch('   ', { fetchImpl: async () => mockResponse('') }), /query pencarian kosong/);
   const blocked = async () => mockResponse('captcha', { status: 403 });
   await assert.rejects(
     () => web.webSearch('apa saja', { fetchImpl: blocked }),
-    /pencarian web gagal.*Bing: HTTP 403.*DuckDuckGo lite: HTTP 403/s);
+    /pencarian web failed.*Bing: HTTP 403.*DuckDuckGo lite: HTTP 403/s);
   const hang = () => new Promise(() => {}); // tidak pernah membalas
   await assert.rejects(
-    () => web.webSearch('lambat', { fetchImpl: hang, timeoutMs: 50, endpoints: [web.SEARCH_ENDPOINTS[0]] }),
+    () => web.webSearch('slow', { fetchImpl: hang, timeoutMs: 50, endpoints: [web.SEARCH_ENDPOINTS[0]] }),
     /timeout 0 detik|timeout/);
 });
 
@@ -109,7 +109,7 @@ test('web: web_search fallback ke endpoint berikutnya bila pertama kosong', asyn
   const fetchImpl = async () => (++call === 1 ? mockResponse('<html>tidak ada hasil</html>') : mockResponse(DDG_FIXTURE));
   const r = await web.webSearch('contoh', { fetchImpl });
   assert.strictEqual(r.source, 'DuckDuckGo lite');
-  assert.strictEqual(r.results[0].url, 'https://example.org/halaman');
+  assert.strictEqual(r.results[0].url, 'https://example.org/page');
 });
 
 // ---------- web_fetch (mock server lokal) ----------
@@ -125,7 +125,7 @@ test('web: web_fetch HTML -> teks bersih, script/style/nav dibuang, entitas terd
     res.end(`<html><head><title>Judul &amp; Halaman</title><style>.x{color:red}</style></head>
       <body><nav>Menu navigasi</nav><script>alert("jahat")</script>
       <main><h1>Heading</h1><p>Paragraf &lt;satu&gt; dengan&nbsp;spasi.</p><p>Paragraf dua.</p></main>
-      <footer>Kaki halaman</footer></body></html>`);
+      <footer>Kaki page</footer></body></html>`);
   });
   try {
     // allowPrivate: opsi internal eksplisit untuk server lokal test ini;
@@ -141,7 +141,7 @@ test('web: web_fetch HTML -> teks bersih, script/style/nav dibuang, entitas terd
   } finally { server.close(); }
 });
 
-test('web: web_fetch potong 12k + penanda, redirect diikuti, skema file ditolak', async () => {
+test('web: web_fetch potong 12k + penanda, redirect diikuti, skema file denied', async () => {
   const { server, base } = await startServer((req, res) => {
     if (req.url === '/lama') { res.writeHead(302, { Location: '/baru' }); return res.end(); }
     res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -167,20 +167,20 @@ test('web: execTool web_search/web_fetch + validasi argumen', async () => {
 });
 
 // ---------- izin + toggle ----------
-test('web: izin ask prompt tampil query/URL, plan minta izin, yolo langsung, non-interaktif ditolak', async () => {
+test('web: izin ask prompt tampil query/URL, plan minta izin, yolo langsung, non-interactive denied', async () => {
   const cwd = tmp('keya-web-');
   const asked = [];
   const gateAsk = { mode: 'ask', interactive: true, auto: false, ask: async (s) => { asked.push(s); return 'y'; } };
   assert.strictEqual(await checkPermission(gateAsk, 'web_search', { query: 'caveman skill' }, cwd), true);
   assert.match(asked[0], /web_search: cari di internet "caveman skill"/);
   assert.strictEqual(await checkPermission(gateAsk, 'web_fetch', { url: 'https://example.com/x' }, cwd), true);
-  assert.match(asked[1], /web_fetch: ambil halaman https:\/\/example\.com\/x/);
+  assert.match(asked[1], /web_fetch: ambil page https:\/\/example\.com\/x/);
   const gateNo = { mode: 'ask', interactive: true, auto: false, ask: async () => 'n' };
-  assert.strictEqual(await checkPermission(gateNo, 'web_search', { query: 'x' }, cwd), 'Ditolak oleh user.');
+  assert.strictEqual(await checkPermission(gateNo, 'web_search', { query: 'x' }, cwd), 'Denied oleh user.');
   // plan: web mengakses internet, jadi minta izin seperti ask;
-  // non-interaktif ditolak jujur.
+  // non-interactive denied jujur.
   assert.strictEqual(await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'y' }, 'web_search', { query: 'x' }, cwd), true);
-  assert.strictEqual(await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'n' }, 'web_fetch', { url: 'https://e.com' }, cwd), 'Ditolak oleh user.');
+  assert.strictEqual(await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'n' }, 'web_fetch', { url: 'https://e.com' }, cwd), 'Denied oleh user.');
   assert.match(await checkPermission({ mode: 'plan', interactive: false, ask: async () => 'y' }, 'web_search', { query: 'x' }, cwd), /butuh izin/);
   assert.strictEqual(await checkPermission({ mode: 'yolo', interactive: false }, 'web_search', { query: 'x' }, cwd), true);
   assert.match(await checkPermission({ mode: 'ask', interactive: false }, 'web_search', { query: 'x' }, cwd), /butuh izin/);
@@ -219,7 +219,7 @@ test('skills: frontmatter description block scalar > (folded) terbaca utuh', () 
     'name: caveman',
     'description: >',
     '  Jawab super ringkas gaya caveman.',
-    '  Pakai saat user minta hemat token',
+    '  Usage saat user minta hemat token',
     '  atau bilang "caveman mode".',
     'version: 1.0',
     '---',
@@ -227,7 +227,7 @@ test('skills: frontmatter description block scalar > (folded) terbaca utuh', () 
     'Isi skill.',
   ].join('\n'), 'caveman');
   assert.strictEqual(p.name, 'caveman');
-  assert.strictEqual(p.description, 'Jawab super ringkas gaya caveman. Pakai saat user minta hemat token atau bilang "caveman mode".');
+  assert.strictEqual(p.description, 'Jawab super ringkas gaya caveman. Usage saat user minta hemat token atau bilang "caveman mode".');
   assert.strictEqual(p.version, '1.0');
   assert.match(p.body, /^# Caveman/);
 });
@@ -294,7 +294,7 @@ test('web: runTurn mock — tree web_search tampil, jawaban mengutip URL sumber'
       });
   } finally { server.close(); }
   const screen = stripAnsi(chunks.join(''));
-  assert.match(screen, /mencari di internet caveman skill github/);
+  assert.match(screen, /searching web caveman skill github/);
   assert.match(screen, /2 hasil/);
   assert.match(screen, /https:\/\/github\.com\/JuliusBrussee\/caveman/);
   // hasil tool masuk riwayat dengan URL asli

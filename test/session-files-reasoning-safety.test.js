@@ -1,12 +1,12 @@
 'use strict';
-// Test audit temuan 25-38: izin file sesi/history/undo, redaksi+timeout
+// Test audit temuan 25-38: izin file session/history/undo, redaksi+timeout
 // /doctor, cost usage kosong/negatif, batas /expand, strip reasoning
 // case/atribut/nesting/contoh sah, ID tool duplikat, token tempelan
 // sekali pakai, PromptSession UTF-8 + daftar kosong, batas ask_user,
 // checkpoint auto skipped + sapu yatim, reset state /clear//resume,
-// Ctrl+C antrean/slash/askContinue, simpan sesi saat abort/error,
+// Ctrl+C antrean/slash/askContinue, save session saat abort/error,
 // nama generik di fixture.
-// HOME temp diset SEBELUM require lib yang membaca path saat load.
+// HOME temp diset SEBELUM require lib yang reading path saat load.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -69,8 +69,8 @@ async function waitFor(fn, ms = 8000) {
   return fn();
 }
 
-// ---------- 25: izin file sesi/history/undo ----------
-test('25: sesi/history 0600 + folder 0700 (folder lama 755 diperketat), tanpa tmp tertinggal', async () => {
+// ---------- 25: izin file session/history/undo ----------
+test('25: session/history 0600 + folder 0700 (folder lama 755 diperketat), tanpa tmp tertinggal', async () => {
   const home = tmp('keya-25-home-');
   const cwd = tmp('keya-25-proj-');
   const sessionsDir = path.join(home, '.keya', 'sessions');
@@ -121,7 +121,7 @@ test('26: /doctor meredaksi userinfo baseURL + error, fetch menggantung kena tim
   const cfg = { provider: 'prov', baseURL: 'https://user:rahasia@host.example/v1', apiKey: 'k', model: 'model-x' };
   let r = await runDoctor({
     cfg, cwd: tmp('keya-26-'),
-    fetchModelsImpl: async () => { throw new Error('gagal https://user:rahasia@host.example/v1/models'); },
+    fetchModelsImpl: async () => { throw new Error('failed https://user:rahasia@host.example/v1/models'); },
   });
   assert.ok(!r.text.includes('rahasia'), r.text);
   assert.ok(r.text.includes('https://***@host.example/v1'), r.text);
@@ -129,7 +129,7 @@ test('26: /doctor meredaksi userinfo baseURL + error, fetch menggantung kena tim
   const t0 = Date.now();
   r = await runDoctor({ cfg, cwd: tmp('keya-26b-'), timeoutMs: 120, fetchModelsImpl: () => new Promise(() => {}) });
   assert.ok(Date.now() - t0 < 3000, 'doctor menggantung');
-  assert.match(r.text, /batas waktu 0,1 dtk/);
+  assert.match(r.text, /batas waktu 0,1s/);
 });
 
 // ---------- 27: cost usage kosong/negatif ----------
@@ -150,20 +150,20 @@ test('27: usage:{} jadi perkiraan, angka negatif/NaN di-clamp >= 0', () => {
 });
 
 // ---------- 28: batas /expand ----------
-test('28: expandDiffData/Text dibatasi baris+byte dengan penanda jujur', () => {
+test('28: expandDiffData/Text dibatasi lines+byte dengan penanda jujur', () => {
   const { expandDiffData, expandDiffText, mergeExpandDiff, EXPAND_MAX_LINES } = require('../lib/agent');
-  const big = Array.from({ length: 5000 }, (_, i) => 'baris ' + i).join('\n');
+  const big = Array.from({ length: 5000 }, (_, i) => 'lines ' + i).join('\n');
   const d = expandDiffData('write_file', { path: 'big.js', content: big }, { oldContent: null });
   assert.strictEqual(d.lines.length, EXPAND_MAX_LINES);
   assert.strictEqual(d.hidden, 3000);
   assert.strictEqual(d.add, 5000, 'hitungan asli tetap jujur');
   const text = expandDiffText([d], '', { width: 60, plain: true });
-  assert.match(text, /3\.000 baris diff tersembunyi tidak ditampilkan/);
+  assert.match(text, /3\.000 lines diff tersembunyi tidak ditampilkan/);
   assert.ok(text.split('\n').length <= EXPAND_MAX_LINES + 2);
 
   const long = expandDiffData('write_file', { path: 'x.js', content: 'x'.repeat(400000) }, { oldContent: null });
   assert.ok(long.lines[0].length <= 256 * 1024);
-  assert.match(expandDiffText([long], '', { width: 60, plain: true }), /baris sangat panjang dipotong/);
+  assert.match(expandDiffText([long], '', { width: 60, plain: true }), /lines sangat panjang dipotong/);
 
   const merged = expandDiffData('write_file', { path: 'big.js', content: big }, { oldContent: null });
   mergeExpandDiff(merged, d);
@@ -218,9 +218,9 @@ test('30: ID tool call duplikat diberi sufiks unik, hasil berpasangan', async ()
 test('31: token tempelan habis sesudah sekali kirim, isi literal tidak expand ulang', () => {
   const { InputTransformer } = require('../lib/multiline');
   const tr = new InputTransformer();
-  const isi = Array.from({ length: 10 }, (_, i) => `baris ${i} ⏎ [tempelan 9 baris #99]`).join('\n');
+  const isi = Array.from({ length: 10 }, (_, i) => `lines ${i} ⏎ [tempelan 9 lines #99]`).join('\n');
   const token = tr.feed('\x1b[200~' + isi + '\x1b[201~');
-  assert.match(token, /^\[tempelan 10 baris #1\]$/);
+  assert.match(token, /^\[tempelan 10 lines #1\]$/);
   assert.strictEqual(tr.restore('cek ' + token), 'cek ' + isi, 'placeholder/token di dalam isi tetap literal');
   assert.strictEqual(tr.restore('lagi ' + token), 'lagi ' + token, 'token kedua kali tidak expand');
 });
@@ -288,7 +288,7 @@ test('34: folder checkpoint yatim tua disapu, segar+sah dibiarkan; skipped terca
   assert.match(big.skipped[0], /big\.bin/);
 });
 
-// ---------- 35: reset state sesi ----------
+// ---------- 35: reset state session ----------
 test('35: resetSessionScopedState membersihkan auto kategori, readCache, diff', () => {
   const { resetSessionScopedState } = require('../lib/sessions');
   const ctx = {
@@ -305,8 +305,8 @@ test('35: resetSessionScopedState membersihkan auto kategori, readCache, diff', 
   assert.deepStrictEqual(ctx.lastDiffs, []);
 });
 
-// ---------- 36+37: Ctrl+C antrean + simpan sesi/cost saat abort ----------
-test('36+37: Ctrl+C membuang antrean, sesi+cost tetap tersimpan sesudah abort', async () => {
+// ---------- 36+37: Ctrl+C antrean + save session/cost saat abort ----------
+test('36+37: Ctrl+C membuang antrean, session+cost tetap tersimpan sesudah abort', async () => {
   const home = tmp('keya-3637-home-');
   const cwd = tmp('keya-3637-proj-');
   let requests = 0;
@@ -326,19 +326,19 @@ test('36+37: Ctrl+C membuang antrean, sesi+cost tetap tersimpan sesudah abort', 
     child.stdin.write('/cost\n/exit\n');
     child.stdin.end();
     await exited;
-    assert.strictEqual(requests, 1, 'baris antrean tidak boleh jalan sesudah Ctrl+C');
+    assert.strictEqual(requests, 1, 'lines antrean tidak boleh jalan sesudah Ctrl+C');
     assert.match(out(), /antrean dibuang/);
     const sessionsDir = path.join(home, '.keya', 'sessions');
     const files = fs.readdirSync(sessionsDir).filter(f => f.endsWith('.json'));
     assert.strictEqual(files.length, 1, files.join(','));
     const data = JSON.parse(fs.readFileSync(path.join(sessionsDir, files[0]), 'utf8'));
-    assert.ok(JSON.stringify(data).includes('halo pertama'), 'sesi abort tersimpan');
+    assert.ok(JSON.stringify(data).includes('halo pertama'), 'session abort tersimpan');
     assert.ok(fs.existsSync(path.join(sessionsDir, files[0] + '.cost')), 'cost sidecar tersimpan');
-    assert.match(out(), /\[cost\]|Tokens sesi/);
+    assert.match(out(), /\[cost\]|Tokens session/);
   } finally { if (server.closeAllConnections) server.closeAllConnections(); server.close(); }
 });
 
-test('36: askContinue Ctrl+C tidak bocor menelan baris berikutnya', async () => {
+test('36: askContinue Ctrl+C tidak bocor menelan lines berikutnya', async () => {
   const home = tmp('keya-36-home-');
   const cwd = tmp('keya-36-proj-');
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'isi');
@@ -351,13 +351,13 @@ test('36: askContinue Ctrl+C tidak bocor menelan baris berikutnya', async () => 
   try {
     const { child, exited, out } = spawnKeya({ home, cwd, base, env: { KEYA_MAX_STEPS: '1' } });
     child.stdin.write('baca terus\n');
-    assert.ok(await waitFor(() => /Lanjut 1 langkah lagi/.test(out())), out());
+    assert.ok(await waitFor(() => /Lanjut 1 steps lagi/.test(out())), out());
     child.kill('SIGINT');
     await sleep(400);
     child.stdin.write('/cost\n/exit\n');
     child.stdin.end();
     await exited;
-    assert.match(out(), /Tokens sesi ini per model/, '/cost tertelan waiter askContinue:\n' + out());
+    assert.match(out(), /Tokens session ini per model/, '/cost tertelan waiter askContinue:\n' + out());
   } finally { server.close(); }
 });
 
@@ -371,7 +371,7 @@ test('38: komentar ui.js + fixture box.test.js tanpa nama provider/model pribadi
   assert.ok(boxSrc.includes("model: 'model-x'"));
 });
 
-test('36: Ctrl+C membatalkan slash async (/doctor) + antrean, bukan keluar proses', async () => {
+test('36: Ctrl+C membatalkan slash async (/doctor) + antrean, bukan quit proses', async () => {
   const home = tmp('keya-36s-home-');
   const cwd = tmp('keya-36s-proj-');
   let modelsReq = 0;
@@ -389,7 +389,7 @@ test('36: Ctrl+C membatalkan slash async (/doctor) + antrean, bukan keluar prose
     const t0 = Date.now();
     child.kill('SIGINT');
     assert.ok(await waitFor(() => /dibatalkan/.test(out()), 4000), out());
-    assert.ok(Date.now() - t0 < 4000, 'doctor tidak batal cepat (timeout 5s?)');
+    assert.ok(Date.now() - t0 < 4000, 'doctor tidak cancel cepat (timeout 5s?)');
     child.stdin.write('/exit\n');
     child.stdin.end();
     await exited;
@@ -397,7 +397,7 @@ test('36: Ctrl+C membatalkan slash async (/doctor) + antrean, bukan keluar prose
   } finally { if (server.closeAllConnections) server.closeAllConnections(); server.close(); }
 });
 
-test('37: error provider pun menyimpan sesi+cost', async () => {
+test('37: error provider pun menyimpan session+cost', async () => {
   const home = tmp('keya-37-home-');
   const cwd = tmp('keya-37-proj-');
   const { server, base } = await startMock((req, res) => {

@@ -1,6 +1,6 @@
 'use strict';
 // Test audit fase 3a — temuan 8 (picker pipa basi menelan chat),
-// 9 (/checkpoint hapus tanpa argumen menghapus terakhir),
+// 9 (/checkpoint delete tanpa argumen mengdelete terakhir),
 // 10 (rollback menimpa edit manual tanpa peringatan/pengaman),
 // 11 (job abaikan SIGTERM jadi orphan).
 const fs = require('fs');
@@ -69,7 +69,7 @@ function sseText(res, text) {
   res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: text } }] }) + '\n\n');
   res.end('data: [DONE]\n\n');
 }
-// Mock chat: catat semua pesan user yang benar-benar sampai ke model.
+// Mock chat: catat semua msgs user yang benar-benar sampai ke model.
 async function mockChat() {
   const users = [];
   const { srv, base } = await mockServer((req, res) => {
@@ -95,7 +95,7 @@ test('audit3a-8: /theme lalu /theme mono — chat berikutnya tidak ditelan picke
     const proj = tmp('keya-a3a-proj-');
     writeConfig(home, base);
     const out = await runPipeAsync(home, proj, '/theme\n/theme mono\nhalo sesudah picker\n/exit\n');
-    assert.match(out, /Pilih tema/);
+    assert.match(out, /Select tema/);
     assert.match(out, /\[tema: mono\]/);
     assert.ok(users.some(u => u.includes('halo sesudah picker')),
       'chat sampai ke model, bukan ditelan picker: ' + JSON.stringify(users));
@@ -135,21 +135,21 @@ test('audit3a-8: 3x jawaban invalid melepas picker, chat berikutnya lolos', asyn
   } finally { srv.close(); }
 });
 
-// ---------- temuan 9: /checkpoint hapus wajib argumen ----------
-test('audit3a-9: /checkpoint hapus tanpa argumen tidak menghapus; /rollback tanpa argumen tetap terakhir', () => {
+// ---------- temuan 9: /checkpoint delete wajib argumen ----------
+test('audit3a-9: /checkpoint delete tanpa argumen tidak mengdelete; /rollback tanpa argumen tetap terakhir', () => {
   const home = tmp('keya-a3a-home-');
   const proj = tmp('keya-a3a-proj-');
   writeConfig(home, 'https://api.example.com/v1');
   fs.writeFileSync(path.join(proj, 'a.txt'), 'awal\n');
-  let out = runPipe(home, proj, '/checkpoint a.txt titik-aman\n/checkpoint hapus\n/checkpoint daftar\n/exit\n');
-  assert.match(out, /Pakai: \/checkpoint hapus <nomor\|id> — argumen wajib, tanpa argumen tidak ada yang dihapus/);
+  let out = runPipe(home, proj, '/checkpoint a.txt titik-aman\n/checkpoint delete\n/checkpoint daftar\n/exit\n');
+  assert.match(out, /Usage: \/checkpoint delete <nomor\|id> — argumen wajib, tanpa argumen tidak ada yang didelete/);
   assert.match(out, /titik-aman/, 'daftar singkat tampil dan checkpoint masih ada');
   const cpDir = path.join(home, '.keya', 'checkpoints');
-  assert.strictEqual(fs.readdirSync(cpDir).length, 1, 'tidak ada checkpoint terhapus');
+  assert.strictEqual(fs.readdirSync(cpDir).length, 1, 'tidak ada checkpoint terdelete');
 
-  // Dengan argumen tetap menghapus.
-  out = runPipe(home, proj, '/checkpoint hapus 1\n/checkpoint daftar\n/exit\n');
-  assert.match(out, /\[checkpoint [\w-]+ dihapus —/);
+  // Dengan argumen tetap mengdelete.
+  out = runPipe(home, proj, '/checkpoint delete 1\n/checkpoint daftar\n/exit\n');
+  assert.match(out, /\[checkpoint [\w-]+ didelete —/);
   assert.match(out, /belum ada/);
   assert.strictEqual(fs.readdirSync(cpDir).length, 0);
 
@@ -173,13 +173,13 @@ test('audit3a-9: deleteCheckpoint lib menolak argumen kosong', () => {
     const { manifest } = cp.snapshotPaths(proj, ['a.txt'], { name: 'satu' });
     assert.strictEqual(cp.deleteCheckpoint(), null);
     assert.strictEqual(cp.deleteCheckpoint(''), null);
-    assert.ok(cp.findCheckpoint(manifest.id), 'checkpoint tidak terhapus');
-    assert.ok(cp.deleteCheckpoint(manifest.id), 'dengan id tetap terhapus');
+    assert.ok(cp.findCheckpoint(manifest.id), 'checkpoint tidak terdelete');
+    assert.ok(cp.deleteCheckpoint(manifest.id), 'dengan id tetap terdelete');
   } finally { process.env.HOME = oldHome; }
 });
 
 // ---------- temuan 10: rollback + konflik + pengaman ----------
-test('audit3a-10: plan menampilkan timpa/hapus, pengaman berisi edit manual, rollback pengaman mengembalikan', () => {
+test('audit3a-10: plan menampilkan timpa/delete, pengaman berisi edit manual, rollback pengaman mengembalikan', () => {
   const home = tmp('keya-a3a-home-');
   const proj = tmp('keya-a3a-proj-');
   const oldHome = process.env.HOME;
@@ -222,7 +222,7 @@ test('audit3a-10: plan menampilkan timpa/hapus, pengaman berisi edit manual, rol
   } finally { process.env.HOME = oldHome; }
 });
 
-test('audit3a-10: gagal sebagian dilaporkan per file, pengaman tetap ada; tanpa perubahan tanpa pengaman', () => {
+test('audit3a-10: failed sebagian dilaporkan per file, pengaman tetap ada; tanpa perubahan tanpa pengaman', () => {
   const home = tmp('keya-a3a-home-');
   const proj = tmp('keya-a3a-proj-');
   const oldHome = process.env.HOME;
@@ -240,7 +240,7 @@ test('audit3a-10: gagal sebagian dilaporkan per file, pengaman tetap ada; tanpa 
     assert.strictEqual(r0.safety, null);
     assert.strictEqual(cp.listCheckpoints().length, sebelum);
 
-    // a berubah, b sekarang direktori -> b gagal, a tetap ter-rollback.
+    // a berubah, b sekarang direktori -> b failed, a tetap ter-rollback.
     fs.writeFileSync(path.join(proj, 'a.txt'), 'edit a\n');
     fs.unlinkSync(path.join(proj, 'b.txt'));
     fs.mkdirSync(path.join(proj, 'b.txt'));
@@ -250,11 +250,11 @@ test('audit3a-10: gagal sebagian dilaporkan per file, pengaman tetap ada; tanpa 
     assert.strictEqual(r.failed[0].path, 'b.txt');
     assert.match(r.actions.join('\n'), /✗ b\.txt/);
     assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'awal a\n');
-    assert.ok(r.safety && cp.findCheckpoint(r.safety.id), 'pengaman tetap ada sesudah gagal sebagian');
+    assert.ok(r.safety && cp.findCheckpoint(r.safety.id), 'pengaman tetap ada sesudah failed sebagian');
   } finally { process.env.HOME = oldHome; }
 });
 
-test('audit3a-10: pengaman tidak bisa mencakup file raksasa -> rollback batal sebelum mengubah', () => {
+test('audit3a-10: pengaman tidak bisa mencakup file raksasa -> rollback cancel sebelum mengubah', () => {
   const home = tmp('keya-a3a-home-');
   const proj = tmp('keya-a3a-proj-');
   const oldHome = process.env.HOME;
@@ -271,7 +271,7 @@ test('audit3a-10: pengaman tidak bisa mencakup file raksasa -> rollback batal se
   } finally { process.env.HOME = oldHome; }
 });
 
-test('audit3a-10: pipa yolo menampilkan konflik + pengaman; plan ditolak tanpa pengaman', () => {
+test('audit3a-10: pipa yolo menampilkan konflik + pengaman; plan denied tanpa pengaman', () => {
   const home = tmp('keya-a3a-home-');
   const proj = tmp('keya-a3a-proj-');
   writeConfig(home, 'https://api.example.com/v1');
@@ -283,24 +283,24 @@ test('audit3a-10: pipa yolo menampilkan konflik + pengaman; plan ditolak tanpa p
   fs.writeFileSync(path.join(proj, 'a.txt'), 'edit manual\n');
   fs.unlinkSync(path.join(proj, 'c.txt'));
 
-  // Mode plan: ditolak, tidak berubah, tidak ada pengaman.
+  // Mode plan: denied, tidak berubah, tidak ada pengaman.
   const cpDir = path.join(home, '.keya', 'checkpoints');
   out = runPipe(home, proj, '/rollback\n/exit\n', ['--plan']);
-  assert.match(out, /ditolak: mode plan \(project tidak diubah\)/);
+  assert.match(out, /denied: mode plan \(project tidak diubah\)/);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'edit manual\n');
   assert.strictEqual(fs.readdirSync(cpDir).length, 1, 'plan tidak membuat pengaman');
 
-  // Yolo: jalan, tapi daftar konflik + pengaman + cara batal tampil.
+  // Yolo: jalan, tapi daftar konflik + pengaman + cara cancel tampil.
   out = runPipe(home, proj, '/rollback\n/exit\n', ['--yolo']);
   assert.match(out, /a\.txt — isi sekarang DITIMPA/);
   assert.match(out, /c\.txt — sekarang hilang, akan dibuat ulang/);
   const m = out.match(/\[snapshot pengaman ([\w-]+) · rollback-[\w-]+\] keadaan sebelum rollback tersimpan — batalkan rollback ini dengan \/rollback ([\w-]+)/);
-  assert.ok(m, 'baris pengaman + cara membatalkan tampil:\n' + out);
+  assert.ok(m, 'lines pengaman + cara membatalkan tampil:\n' + out);
   assert.strictEqual(m[1], m[2]);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'isi checkpoint\n');
   assert.strictEqual(fs.readFileSync(path.join(proj, 'c.txt'), 'utf8'), 'isi c\n');
 
-  // Batalkan lewat pengaman: edit manual kembali, c hilang lagi.
+  // Cancel lewat pengaman: edit manual kembali, c hilang lagi.
   out = runPipe(home, proj, `/rollback ${m[1]}\n/exit\n`, ['--yolo']);
   assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'edit manual\n');
   assert.ok(!fs.existsSync(path.join(proj, 'c.txt')));
@@ -309,7 +309,7 @@ test('audit3a-10: pipa yolo menampilkan konflik + pengaman; plan ditolak tanpa p
 // ---------- temuan 11: job abaikan SIGTERM ----------
 const STUBBORN = "trap '' TERM; sleep 30 & echo $! > anak.pid; echo $$ > induk.pid; while true; do sleep 1; done";
 
-test('audit3a-11: stop job abaikan SIGTERM -> SIGKILL grup, ditunggu, status jujur', async () => {
+test('audit3a-11: stop job abaikan SIGTERM -> SIGKILL grup, diwait, status jujur', async () => {
   const { JobManager } = require('../lib/jobs');
   const proj = tmp('keya-a3a-jobs-');
   const jm = new JobManager({ termGraceMs: 300, killWaitMs: 3000 });
@@ -325,7 +325,7 @@ test('audit3a-11: stop job abaikan SIGTERM -> SIGKILL grup, ditunggu, status juj
   assert.strictEqual(jm.get(job.id).status, 'menghentikan',
     'selama grace status belum dihentikan (proses masih hidup)');
   const done = await p;
-  assert.ok(Date.now() - t0 >= 300, 'menunggu grace SIGTERM sebelum SIGKILL');
+  assert.ok(Date.now() - t0 >= 300, 'waiting grace SIGTERM sebelum SIGKILL');
   assert.strictEqual(done.status, 'dihentikan');
   assert.strictEqual(done.signal, 'SIGKILL');
   assert.ok(!alive(induk), 'induk benar-benar mati');
@@ -335,7 +335,7 @@ test('audit3a-11: stop job abaikan SIGTERM -> SIGKILL grup, ditunggu, status juj
   assert.ok(!alive(anak), 'anak segrup ikut mati, bukan orphan');
 });
 
-test('audit3a-11: killAll menunggu semua job bandel mati', async () => {
+test('audit3a-11: killAll waiting semua job bandel mati', async () => {
   const { JobManager } = require('../lib/jobs');
   const proj = tmp('keya-a3a-jobs-');
   const jm = new JobManager({ termGraceMs: 300, killWaitMs: 3000 });
@@ -349,14 +349,14 @@ test('audit3a-11: killAll menunggu semua job bandel mati', async () => {
   assert.deepStrictEqual(jm.running(), []);
 });
 
-test('audit3a-11: pipa /jobs stop dan /exit menunggu job bandel mati', async () => {
+test('audit3a-11: pipa /jobs stop dan /exit waiting job bandel mati', async () => {
   const home = tmp('keya-a3a-home-');
   const proj = tmp('keya-a3a-proj-');
   writeConfig(home, 'https://api.example.com/v1');
 
   // /jobs stop: output hanya sesudah proses mati.
-  // Pipa async: jeda antar baris memberi job waktu memasang trap +
-  // menulis pid sebelum stop dikirim.
+  // Pipa async: jeda antar lines memberi job waktu memasang trap +
+  // writing pid sebelum stop dikirim.
   let out = await runPipeAsync(home, proj,
     `/bg ${STUBBORN}\n/jobs stop 1\n/jobs\n/exit\n`, ['--yolo']);
   assert.match(out, /\[jobs #1\] dihentikan \(proses terkonfirmasi mati\)/);
@@ -365,13 +365,13 @@ test('audit3a-11: pipa /jobs stop dan /exit menunggu job bandel mati', async () 
   const anak = Number(fs.readFileSync(path.join(proj, 'anak.pid'), 'utf8'));
   assert.ok(!alive(induk) && !alive(anak), 'tidak ada orphan sesudah /jobs stop');
 
-  // /exit dengan job bandel masih jalan: keya menunggu (grace 1,5s)
-  // lalu SIGKILL — proses anak mati sebelum keya benar-benar keluar.
+  // /exit dengan job bandel masih jalan: keya waiting (grace 1,5s)
+  // lalu SIGKILL — proses anak mati sebelum keya benar-benar quit.
   const t0 = Date.now();
   out = await runPipeAsync(home, proj, `/bg ${STUBBORN}\n/exit\n`, ['--yolo']);
   const elapsed = Date.now() - t0;
-  assert.match(out, /1 tugas background dihentikan saat keya keluar/);
-  assert.ok(elapsed >= 1400, `keya menunggu grace SIGTERM (${elapsed}ms)`);
+  assert.match(out, /1 tugas background dihentikan saat keya quit/);
+  assert.ok(elapsed >= 1400, `keya waiting grace SIGTERM (${elapsed}ms)`);
   const induk2 = Number(fs.readFileSync(path.join(proj, 'induk.pid'), 'utf8'));
   const anak2 = Number(fs.readFileSync(path.join(proj, 'anak.pid'), 'utf8'));
   assert.ok(!alive(induk2) && !alive(anak2), 'tidak ada orphan sesudah /exit');

@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-test('handoff: kategori verifikasi diparse, phone-verified ditolak, tanpa bukti diturunkan', () => {
+test('handoff: kategori verifikasi diparse, phone-verified denied, tanpa bukti diturunkan', () => {
   const { parseLaneHandoff } = require('../lib/lane-handoff');
   const ok = parseLaneHandoff('Selesai.\nVerification: test-verified\nEvidence: npm test -> 580/580 lolos');
   assert.strictEqual(ok.verification.claimed, 'test-verified');
@@ -15,7 +15,7 @@ test('handoff: kategori verifikasi diparse, phone-verified ditolak, tanpa bukti 
   const phone = parseLaneHandoff('Selesai.\nVerification: phone-verified\nEvidence: katanya bisa');
   assert.strictEqual(phone.verification.effective, 'unverified');
   assert.match(phone.verification.note, /phone-verified/);
-  const missing = parseLaneHandoff('Selesai tanpa baris apa pun.');
+  const missing = parseLaneHandoff('Selesai tanpa lines apa pun.');
   assert.strictEqual(missing.verification.effective, 'unverified');
   const blocked = parseLaneHandoff('Verification: blocked\nEvidence: provider menolak');
   assert.strictEqual(blocked.verification.effective, 'blocked');
@@ -26,25 +26,25 @@ test('handoff: failure taxonomy + saran retry baku per mode', () => {
   assert.strictEqual(classifyLaneFailure(new Error('request timeout after 60s')), 'timeout');
   assert.strictEqual(classifyLaneFailure(new Error('HTTP 503 dari provider')), 'provider-error');
   assert.strictEqual(classifyLaneFailure(new Error('fetch failed ECONNRESET')), 'provider-error');
-  assert.strictEqual(classifyLaneFailure(new Error('tool bash gagal: exit 1')), 'tool-error');
+  assert.strictEqual(classifyLaneFailure(new Error('tool bash failed: exit 1')), 'tool-error');
   assert.strictEqual(classifyLaneFailure(new Error('context length exceeded')), 'context-exhausted');
-  assert.strictEqual(classifyLaneFailure(new Error('Ditolak oleh user')), 'permission-denied');
+  assert.strictEqual(classifyLaneFailure(new Error('Denied oleh user')), 'permission-denied');
   assert.strictEqual(classifyLaneFailure(new Error('sesuatu yang aneh')), 'unknown');
   const note = laneFailureNote('keamanan', new Error('request timeout'));
   assert.match(note, /mode=timeout/);
   assert.match(note, /retry:/);
-  assert.match(laneFailureNote('x', new Error('Ditolak oleh user')), /jangan retry/);
+  assert.match(laneFailureNote('x', new Error('Denied oleh user')), /jangan retry/);
 });
 
 test('handoff: measurements hanya perintah read-only allowlist, drift ditandai', async () => {
   const { parseLaneHandoff, isReadOnlyMeasureCommand, verifyMeasurements } = require('../lib/lane-handoff');
-  assert.strictEqual(isReadOnlyMeasureCommand('ls lib | wc -l'), false, 'pipe ditolak');
+  assert.strictEqual(isReadOnlyMeasureCommand('ls lib | wc -l'), false, 'pipe denied');
   assert.strictEqual(isReadOnlyMeasureCommand('rm -rf x'), false);
   assert.strictEqual(isReadOnlyMeasureCommand('wc -l lib/swarm.js'), true);
   assert.strictEqual(isReadOnlyMeasureCommand('git status --porcelain'), true);
   assert.strictEqual(isReadOnlyMeasureCommand('git push'), false);
   assert.strictEqual(isReadOnlyMeasureCommand('cat .env'), false);
-  const h = parseLaneHandoff('Verification: test-verified\nEvidence: wc -> 143\nMeasure: baris swarm.js = 143 | cmd: wc -l lib/swarm.js\nMeasure: file lib = 99 | cmd: ls lib');
+  const h = parseLaneHandoff('Verification: test-verified\nEvidence: wc -> 143\nMeasure: lines swarm.js = 143 | cmd: wc -l lib/swarm.js\nMeasure: file lib = 99 | cmd: ls lib');
   assert.strictEqual(h.measurements.length, 2);
   const results = await verifyMeasurements(h.measurements, {
     run: async (cmd) => cmd.startsWith('wc') ? { code: 0, stdout: '143 lib/swarm.js' } : { code: 0, stdout: 'a.js\nb.js' },

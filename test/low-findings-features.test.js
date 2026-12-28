@@ -1,9 +1,9 @@
 'use strict';
 // Rilis 6 (v0.32.1): temuan rendah sisa + fitur masuk akal — bug kecil
-// (read baris hantu, @file spasi/unicode, multiline linear, picker
-// resize, /expand cap awal, agent/MCP project belum dipercaya tidak
+// (read lines hantu, @file spasi/unicode, multiline linear, picker
+// resize, /expand cap awal, agent/MCP project untrusted tidak
 // menimpa global, restore backup validasi dalam, timer doctor,
-// project di root /) + fitur (cari/ekspor sesi, parameter provider,
+// project di root /) + fitur (cari/ekspor session, parameter provider,
 // pemberitahuan versi, MCP HTTP, headless --json/stdin, todo,
 // multi_edit atomik, diagnostik sesudah edit).
 const test = require('node:test');
@@ -23,16 +23,16 @@ const write = (dir, rel, content) => {
   return full;
 };
 
-test('rendah: read_file tanpa baris hantu (newline akhir, file kosong)', async () => {
+test('rendah: read_file tanpa lines hantu (newline akhir, file kosong)', async () => {
   const { execTool } = require('../lib/tools');
   const dir = tmp('keya-low-read-');
   write(dir, 'a.txt', 'satu\ndua\n');
   const a = await execTool('read_file', { path: 'a.txt' }, { cwd: dir });
-  assert.match(a, /baris 1–2 dari total 2/);
-  assert.ok(!a.includes('3\t'), 'tidak ada baris 3 hantu');
+  assert.match(a, /lines 1–2 dari total 2/);
+  assert.ok(!a.includes('3\t'), 'tidak ada lines 3 hantu');
   write(dir, 'kosong.txt', '');
   const b = await execTool('read_file', { path: 'kosong.txt' }, { cwd: dir });
-  assert.match(b, /offset 1 di luar isi file \(total 0 baris\)/);
+  assert.match(b, /offset 1 di luar isi file \(total 0 lines\)/);
   write(dir, 'tanpa-nl.txt', 'satu\ndua');
   assert.match(await execTool('read_file', { path: 'tanpa-nl.txt' }, { cwd: dir }), /total 2/);
 });
@@ -58,11 +58,11 @@ test('rendah: multiline chunk besar linear + perilaku utuh', () => {
   const out = t.feed(big);
   // Chunk raksasa tanpa penanda diringkas token tempelan (v0.45.0),
   // isi utuh saat restore.
-  assert.strictEqual(out, '[tempelan 1 baris #1]');
+  assert.strictEqual(out, '[tempelan 1 lines #1]');
   assert.strictEqual(t.restore(out).length, big.length);
   assert.ok(Date.now() - t0 < 2000, 'chunk 400k tidak kuadratik');
   const t2 = new InputTransformer();
-  assert.strictEqual(t2.feed('halo\r\nbaris'), 'halo' + NL + 'baris');
+  assert.strictEqual(t2.feed('halo\r\nlines'), 'halo' + NL + 'lines');
   assert.strictEqual(t2.feed('a\nb'), 'a' + NL + 'b');
   const t3 = new InputTransformer();
   assert.strictEqual(t3.feed('\x1b[200~tempel\ndua\x1b[201~ akhir'), 'tempel' + NL + 'dua akhir');
@@ -79,13 +79,13 @@ test('rendah: picker gambar ulang saat resize terminal (SIGWINCH)', async () => 
   let written = '';
   const output = { isTTY: true, columns: 80, write: (s) => { written += s; } };
   const session = new PromptSession({ input, output });
-  const picked = session.selectList({ title: 'Pilih', items: ['satu', 'dua'] });
+  const picked = session.selectList({ title: 'Select', items: ['satu', 'dua'] });
   assert.match(written, /satu/);
   written = '';
   output.columns = 40;
   process.emit('SIGWINCH');
   assert.ok(written.includes('\x1b[2J'), 'resize membersihkan frame basi');
-  assert.match(written, /satu/, 'picker digambar ulang tanpa menunggu tombol');
+  assert.match(written, /satu/, 'picker digambar ulang tanpa waiting tombol');
   input.emit('data', Buffer.from('\r'));
   assert.strictEqual(await picked, 'satu');
   session.close();
@@ -96,20 +96,20 @@ test('rendah: picker gambar ulang saat resize terminal (SIGWINCH)', async () => 
 
 test('rendah: /expand cap sejak pengumpulan ops (file raksasa)', () => {
   const { expandDiffData, treeDiffData, diffStat } = require('../lib/agent');
-  const big = Array.from({ length: 100000 }, (_, i) => 'baris ' + i).join('\n');
+  const big = Array.from({ length: 100000 }, (_, i) => 'lines ' + i).join('\n');
   const d = expandDiffData('write_file', { path: 'big.js', content: big }, { oldContent: null });
   assert.strictEqual(d.lines.length, 2000);
   assert.strictEqual(d.add, 100000);
   assert.strictEqual(d.hidden, 98000);
-  const edited = big.replace('baris 50000', 'GANTI');
+  const edited = big.replace('lines 50000', 'GANTI');
   assert.deepStrictEqual(diffStat(big, edited), { add: 1, del: 1 });
   const tree = treeDiffData('edit_file',
-    { path: 'big.js', old_string: 'baris 50000', new_string: 'GANTI' },
+    { path: 'big.js', old_string: 'lines 50000', new_string: 'GANTI' },
     { oldContent: big }, 10);
-  assert.deepStrictEqual(tree.lines, ['- baris 50000', '+ GANTI']);
+  assert.deepStrictEqual(tree.lines, ['- lines 50000', '+ GANTI']);
 });
 
-test('rendah: agent/MCP project belum dipercaya tidak menimpa global', () => {
+test('rendah: agent/MCP project untrusted tidak menimpa global', () => {
   const home = tmp('keya-low-home-');
   const proj = tmp('keya-low-proj-');
   write(home, '.keya/config.json', JSON.stringify({ trustProject: false }));
@@ -160,14 +160,14 @@ test('rendah: restore backup validasi dalam + field lain dipertahankan', async (
     fetchModels: async () => [],
   });
   assert.ok(logs.some(l => /Backup tidak valid \(tidak ada daftar provider\)/.test(l)),
-    'providers array ditolak: ' + logs.join(' | '));
+    'providers array denied: ' + logs.join(' | '));
   const restored = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   assert.strictEqual(restored.webSearch, false, 'field ekstra backup ikut direstore');
   assert.strictEqual(restored.maxSteps, 7);
   assert.ok(logs.some(l => /Config direstore/.test(l)));
 });
 
-test('rendah: timer doctor tidak menahan proses sesudah selesai', () => {
+test('rendah: timer doctor tidak menahan proses sesudah done', () => {
   const probe = "require(process.argv[1]).runDoctor({cfg:{provider:'x',baseURL:'https://api.example.com/v1',apiKey:'k',model:'m'},cwd:process.cwd(),timeoutMs:4000,fetchModelsImpl:async()=>['m']}).then(()=>console.log('done'))";
   const t0 = Date.now();
   const r = spawnSync(process.execPath, ['-e', probe, path.join(ROOT, 'lib', 'doctor.js')], {
@@ -176,10 +176,10 @@ test('rendah: timer doctor tidak menahan proses sesudah selesai', () => {
   });
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /done/);
-  assert.ok(Date.now() - t0 < 3000, 'proses keluar segera, bukan menunggu timer 4 dtk');
+  assert.ok(Date.now() - t0 < 3000, 'proses quit segera, bukan waiting timer 4s');
 });
 
-test('rendah: project di root / — path anak tidak ditolak guard', () => {
+test('rendah: project di root / — path anak tidak denied guard', () => {
   const { guardPath, isInsideRoot, isExecPath } = require('../lib/tools');
   assert.strictEqual(guardPath('/', 'etc/hostname'), '/etc/hostname');
   assert.strictEqual(guardPath('/', '.'), '/');
@@ -188,7 +188,7 @@ test('rendah: project di root / — path anak tidak ditolak guard', () => {
   assert.strictEqual(isExecPath('.keya/hooks.json', '/'), true);
 });
 
-test('fitur: sesi cari dari isi + ekspor markdown/json', async () => {
+test('fitur: session cari dari isi + ekspor markdown/json', async () => {
   const sessions = require('../lib/sessions');
   const msgs = [
     { role: 'system', content: 'system rahasia internal' },
@@ -213,7 +213,7 @@ test('fitur: sesi cari dari isi + ekspor markdown/json', async () => {
     getMessages: () => msgs, setMessages: () => {}, picker: null,
   };
   const out = await processSlash('/sessions ekspor md', ctx);
-  assert.match(out.output, /\[ekspor sesi\] keya-sesi-.*\.md/);
+  assert.match(out.output, /\[ekspor session\] keya-session-.*\.md/);
   const files = fs.readdirSync(dir).filter(f => f.endsWith('.md'));
   assert.strictEqual(files.length, 1);
   assert.match(fs.readFileSync(path.join(dir, files[0]), 'utf8'), /parser token/);
@@ -222,7 +222,7 @@ test('fitur: sesi cari dari isi + ekspor markdown/json', async () => {
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'hasil.json'), 'utf8')).messages.length, 3);
 });
 
-test('fitur: parameter provider diteruskan + nilai rusak ditolak jujur', async () => {
+test('fitur: parameter provider diteruskan + nilai rusak denied jujur', async () => {
   const config = require('../lib/config');
   assert.deepStrictEqual(
     config.normalizeProviderParams({ temperature: 0.7, maxTokens: 4096, topP: 0.9 }),
@@ -322,7 +322,7 @@ test('fitur: MCP streamable HTTP (JSON + SSE + session id + trust)', async () =>
     assert.ok(seenSessions.includes('sess-1'), 'session id dikirim ulang');
     assert.match(mcp.formatMcp(mgr), /web \[global\] http:\/\/127\.0\.0\.1/);
     await mgr.closeAll();
-    // Config tidak valid: command+url sekaligus ditolak di discovery.
+    // Config tidak valid: command+url sekaligus denied di discovery.
     write(proj, '.keya/mcp.json', JSON.stringify({ servers: { x: { command: 'echo', url: 'https://example.com' } } }));
     const found = mcp.discoverMcp({ cwd: proj, home });
     assert.ok(found.problems.some(p => /tepat satu/.test(p.reason)));
@@ -342,7 +342,7 @@ test('fitur: headless --json + prompt stdin (objek hasil di stdout)', async () =
     await cmdRun('-', { provider: 'satu', model: 'm', providerConfigured: true },
       { json: true, yolo: false, plan: false }, dir, {
         stdinText: 'halo dari stdin',
-        saveSession: () => path.join(dir, 'sesi.json'),
+        saveSession: () => path.join(dir, 'session.json'),
         runTurn: async (cfg, messages, opts) => {
           assert.match(JSON.stringify(messages), /halo dari stdin/);
           assert.ok(opts.renderer instanceof JsonRenderer);
@@ -375,9 +375,9 @@ test('fitur: tool todo tampil di tree + validasi', async () => {
       { text: 'test', status: 'pending' },
     ],
   }, { cwd: ROOT, todosState: state });
-  assert.match(out, /\[todo 1\/3 selesai\]/);
+  assert.match(out, /\[todo 1\/3 done\]/);
   assert.strictEqual(state.items.length, 3);
-  assert.match(toolChild('todo', { items: state.items }, out, false, {}), /1\/3 selesai · ◐ tulis fix/);
+  assert.match(toolChild('todo', { items: state.items }, out, false, {}), /1\/3 done · ◐ tulis fix/);
   await assert.rejects(
     execTool('todo', { items: [{ text: 'a', status: 'in_progress' }, { text: 'b', status: 'in_progress' }] }, { cwd: ROOT }),
     /tepat satu/);
@@ -400,13 +400,13 @@ test('fitur: multi_edit atomik satu izin + diagnostik sesudah edit', async () =>
   assert.match(summary, /multi_edit: 2 file diubah atomik/);
   assert.match(summary, /x\.js/);
   assert.match(summary, /y\.json/);
-  // Mode plan menolak; ask non-interaktif menolak; yolo jalan.
+  // Mode plan menolak; ask non-interactive menolak; yolo jalan.
   assert.match(await checkPermission({ mode: 'plan', interactive: false }, 'multi_edit', { edits }, dir), /mode plan/);
   const out = await execTool('multi_edit', { edits }, { cwd: dir });
   assert.match(out, /OK: multi_edit 2 file diubah atomik/);
   assert.match(out, /\[diagnostik: x\.js sintaks JS OK\]/);
   assert.match(out, /\[diagnostik: y\.json JSON valid\]/);
-  // Atomik: edit kedua gagal = file pertama tidak berubah.
+  // Atomik: edit kedua failed = file pertama tidak berubah.
   await assert.rejects(execTool('multi_edit', {
     edits: [
       { path: 'x.js', old_string: 'a = 2', new_string: 'a = 3' },

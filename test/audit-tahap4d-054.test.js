@@ -1,7 +1,7 @@
 'use strict';
 // Regresi audit tahap 4d v0.54.0 (temuan SEDANG 37-41,
 // performa/konteks): pruning riwayat kirim + peringatan token
-// tempelan/@file + gzip opt-in, /context jujur (MCP aktif, swarm,
+// tempelan/@file + gzip opt-in, /context jujur (MCP active, swarm,
 // kategori terpisah, penanda gambar), cache discovery tervalidasi
 // stat, cache walk/isi grep, render tempelan ringkas + cap byte
 // riwayat input.
@@ -17,7 +17,7 @@ const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 const { pruneForRequest, largeInputWarning } = require('../lib/request-history');
 
 // ---------- 37: pruning riwayat kirim ----------
-test('37: hasil tool/tempelan lama dipruning di salinan kirim, sesi utuh, ekor+user terakhir utuh', () => {
+test('37: hasil tool/tempelan lama dipruning di salinan kirim, session utuh, ekor+user terakhir utuh', () => {
   const skill = 'K'.repeat(256 * 1024);
   const paste = 'P'.repeat(1024 * 1024);
   const messages = [
@@ -34,14 +34,14 @@ test('37: hasil tool/tempelan lama dipruning di salinan kirim, sesi utuh, ekor+u
   assert.ok(sent[3].content.length < 3000 && /load_skill force:true/.test(sent[3].content),
     'penanda jujur + cara ambil lagi: ' + sent[3].content.slice(0, 200));
   assert.strictEqual(sent[4].content, 'lanjut');
-  // Riwayat sesi asal TIDAK dimutasi (isi penuh tetap di file sesi).
+  // Riwayat session asal TIDAK dimutasi (isi penuh tetap di file session).
   assert.strictEqual(messages[1].content.length, 1024 * 1024);
   assert.strictEqual(messages[3].content.length, 256 * 1024);
   const before = Buffer.byteLength(JSON.stringify(messages));
   const after = Buffer.byteLength(JSON.stringify(sent));
   assert.ok(after < before / 20, `body ${before} -> ${after}`);
 
-  // Batch tool di ekor (baru selesai, belum dibaca model) utuh:
+  // Batch tool di ekor (baru done, belum dibaca model) utuh:
   // load_skill yang baru dimuat tidak boleh langsung jadi cuplikan.
   const fresh = pruneForRequest(messages.slice(0, 4));
   assert.strictEqual(fresh.messages[3].content.length, 256 * 1024);
@@ -63,7 +63,7 @@ test('37: hasil tool/tempelan lama dipruning di salinan kirim, sesi utuh, ekor+u
   assert.ok(parsed.content.length < 3000 && /dipotong di riwayat kirim/.test(parsed.content));
 });
 
-test('37: runTurn mengirim riwayat terpruning ke provider (mock), riwayat sesi tetap utuh', async () => {
+test('37: runTurn mengirim riwayat terpruning ke provider (mock), riwayat session tetap utuh', async () => {
   const bodies = [];
   const srv = http.createServer((req, res) => {
     let data = '';
@@ -91,7 +91,7 @@ test('37: runTurn mengirim riwayat terpruning ke provider (mock), riwayat sesi t
     assert.strictEqual(bodies.length, 1);
     assert.ok(bodies[0].length < 30000, 'body terkirim kecil: ' + bodies[0].length);
     assert.match(bodies[0], /dipruning di riwayat kirim/);
-    assert.strictEqual(messages[1].content.length, 200000, 'sesi utuh');
+    assert.strictEqual(messages[1].content.length, 200000, 'session utuh');
   } finally { srv.close(); }
 });
 
@@ -164,7 +164,7 @@ test('37: compatFetch meminta + mendekompresi respons gzip (Node lama)', async (
 });
 
 // ---------- 38: /context jujur ----------
-test('38: /context menghitung MCP aktif + swarm, kategori terpisah, penanda gambar cocok', () => {
+test('38: /context menghitung MCP active + swarm, kategori terpisah, penanda gambar cocok', () => {
   const { analyzeContext, formatContext, countImageMarkers } = require('../lib/context');
   assert.strictEqual(countImageMarkers('[gambar terlampir: 2 gambar — sudah dikirim]'), 2);
   assert.strictEqual(countImageMarkers('[gambar: a.png · 10,0 KB]'), 1);
@@ -192,7 +192,7 @@ test('38: /context menghitung MCP aktif + swarm, kategori terpisah, penanda gamb
   }
   assert.strictEqual(a.images.markers, 2);
   const txt = formatContext(a, {});
-  assert.match(txt, /skema tool MCP aktif \(1\)/);
+  assert.match(txt, /skema tool MCP active \(1\)/);
   assert.match(txt, /instruksi swarm \(per request\)/);
   assert.match(txt, /indeks agent/);
   assert.match(txt, /instruksi project/);
@@ -239,7 +239,7 @@ test('39: cache discovery — perubahan file/trust/config tetap terdeteksi tanpa
 
   let r = rules.discoverRules({ cwd: proj, home });
   assert.strictEqual(r.rules[0].body, 'ISI-PERTAMA');
-  assert.strictEqual(r.rules[0].trusted, false, 'mode ketat: belum dipercaya');
+  assert.strictEqual(r.rules[0].trusted, false, 'mode ketat: untrusted');
   r = rules.discoverRules({ cwd: proj, home }); // jalur cache
   assert.strictEqual(r.rules[0].body, 'ISI-PERTAMA');
 
@@ -248,7 +248,7 @@ test('39: cache discovery — perubahan file/trust/config tetap terdeteksi tanpa
   r = rules.discoverRules({ cwd: proj, home });
   assert.strictEqual(r.rules[0].body, 'ISI-KEDUA!!');
 
-  // Trust dicatat -> langsung aktif; dimatikan -> langsung mati.
+  // Trust dicatat -> langsung active; dimatikan -> langsung mati.
   trust.recordTrust(ruleFile, r.rules[0].hash, { home });
   assert.strictEqual(rules.discoverRules({ cwd: proj, home }).rules[0].trusted, true);
   trust.recordUntrust(ruleFile, { home });
@@ -295,7 +295,7 @@ test('40: grep/glob cache — hasil identik, perubahan isi/file/.gitignore terde
   const g3 = await execTool('grep_search', { pattern: 'alphaBaru' }, { cwd });
   assert.match(g3, /src\/b\.js:1/);
 
-  // File baru + terhapus terdeteksi glob.
+  // File baru + terdelete terdeteksi glob.
   assert.match(await execTool('glob', { pattern: '**/*.js' }, { cwd }), /src\/a\.js/);
   fs.writeFileSync(path.join(cwd, 'src', 'c.js'), 'x');
   assert.match(await execTool('glob', { pattern: '**/*.js' }, { cwd }), /src\/c\.js/);
@@ -308,7 +308,7 @@ test('40: grep/glob cache — hasil identik, perubahan isi/file/.gitignore terde
   fs.writeFileSync(path.join(cwd, '.gitignore'), '');
   assert.match(await execTool('glob', { pattern: '**/*.js' }, { cwd }), /src\/b\.js/);
 
-  // Prefilter tidak mengubah semantik ^/$ per baris.
+  // Prefilter tidak mengubah semantik ^/$ per lines.
   const g4 = await execTool('grep_search', { pattern: '^const alpha' }, { cwd });
   assert.match(g4, /src\/a\.js:1/);
   const g5 = await execTool('grep_search', { pattern: 'tidak-ada-sama-sekali' }, { cwd });
@@ -319,12 +319,12 @@ test('40: grep/glob cache — hasil identik, perubahan isi/file/.gitignore terde
 test('41: tempelan besar diringkas di tampilan, kecil apa adanya', () => {
   const ui = require('../lib/ui');
   assert.strictEqual(ui.compactLargeText('halo\ndunia'), 'halo\ndunia');
-  const big = Array.from({ length: 5000 }, (_, i) => 'baris ' + i).join('\n');
+  const big = Array.from({ length: 5000 }, (_, i) => 'lines ' + i).join('\n');
   const shown = ui.compactLargeText(big);
   assert.ok(shown.length < 2000, 'ringkas: ' + shown.length);
-  assert.match(shown, /baris 0/);
-  assert.match(shown, /baris 4999/);
-  assert.match(shown, /tempelan besar diringkas untuk tampilan: total 5\.000 baris/);
+  assert.match(shown, /lines 0/);
+  assert.match(shown, /lines 4999/);
+  assert.match(shown, /tempelan besar diringkas untuk tampilan: total 5\.000 lines/);
   assert.match(shown, /isi lengkap tetap terkirim ke model/);
   const oneLine = ui.compactLargeText('x'.repeat(100000));
   assert.ok(oneLine.length < 2000);

@@ -84,7 +84,7 @@
       <text x="744" y="208" fill="#e8f6ff">│ audit script ini, jangan  │</text>
       <text x="744" y="234" fill="#e8f6ff">│ ubah apa-apa dulu         │</text>
       <text x="744" y="260" fill="#7dd3fc">╰───────────────────────────╯</text>
-      <text x="744" y="290" fill="#c084fc">✓ selesai · total tokens</text>
+      <text x="744" y="290" fill="#c084fc">✓ done · total tokens</text>
     </g>
     <rect x="1032" y="274" width="10" height="19" fill="#22d3ee">
       <animate attributeName="opacity" values="1;0;1" dur="1.1s" repeatCount="indefinite"/>

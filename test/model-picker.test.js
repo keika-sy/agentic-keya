@@ -1,6 +1,6 @@
 'use strict';
 // Test v0.24.7 — bug picker model: /models dulu mencetak daftar polos
-// tanpa prompt, angka pilihan user bocor jadi pesan chat. Sekarang
+// tanpa prompt, angka pilihan user bocor jadi msgs chat. Sekarang
 // /model + /models = menu panah/filter, /provider = menu panah,
 // pipa = daftar bernomor ringkas yang tetap menangkap nomor.
 const fs = require('fs');
@@ -50,18 +50,18 @@ function fakeIO(columns = 72) {
 }
 const DOWN = '\x1b[B', ENTER = '\r', ESC = '\x1b';
 
-test('filterSelect 66 item: jendela 12, posisi, aktif ditandai, angka = filter', async () => {
+test('filterSelect 66 item: jendela 12, posisi, active ditandai, angka = filter', async () => {
   const { session, send, output } = fakeIO();
-  const items = MODELS.map((id, i) => ({ label: id, value: id, active: i === 0, hint: i === 0 ? 'aktif' : '' }));
-  const p = session.filterSelect({ title: 'Pilih model · satu', items, initial: 0, allowManual: false });
+  const items = MODELS.map((id, i) => ({ label: id, value: id, active: i === 0, hint: i === 0 ? 'active' : '' }));
+  const p = session.filterSelect({ title: 'Select model · satu', items, initial: 0, allowManual: false });
   await new Promise(r => setTimeout(r, 10));
   let txt = output.text();
-  assert.ok(txt.includes('posisi 1/66'), txt);
-  assert.ok(txt.includes('• aktif grup/model-00'), txt); // v0.50.0: penanda kolom kiri
-  assert.ok(txt.includes('aktif'), txt);
+  assert.ok(txt.includes('1/66'), txt);
+  assert.ok(txt.includes('• active grup/model-00'), txt); // v0.50.0: penanda kolom kiri
+  assert.ok(txt.includes('active'), txt);
   assert.ok(txt.includes('grup/model-11'), txt);
   assert.ok(!txt.includes('grup/model-12'), 'jendela awal maks 12 item: ' + txt);
-  send('1'); // angka menyaring, bukan memilih baris 1
+  send('1'); // angka menyaring, bukan memilih lines 1
   await new Promise(r => setTimeout(r, 10));
   txt = output.text();
   assert.ok(txt.includes('❯ 1▌'), txt);
@@ -70,36 +70,36 @@ test('filterSelect 66 item: jendela 12, posisi, aktif ditandai, angka = filter',
   session.close();
 });
 
-test('filterSelect Esc: batal, tidak ada nilai terpilih', async () => {
+test('filterSelect Esc: cancel, tidak ada nilai terselect', async () => {
   const { session, send } = fakeIO();
-  const p = session.filterSelect({ title: 'Pilih model', items: MODELS, allowManual: false });
+  const p = session.filterSelect({ title: 'Select model', items: MODELS, allowManual: false });
   send(ESC);
   await assert.rejects(p, (e) => e instanceof CancelError && e.ctrlC === false);
   session.close();
 });
 
-test('dashboard waitFilterPicker: filter + Enter memilih, Esc batal, input chat utuh', async () => {
+test('dashboard waitFilterPicker: filter + Enter memilih, Esc cancel, input chat utuh', async () => {
   const tui = new Tui({ version: '0.0.0', cfg: { provider: 'satu', model: 'grup/model-00' }, cwd: process.cwd(), getMode: () => 'ask', onLine: async () => {} });
   tui.draw = () => {};
-  const items = MODELS.map((id, i) => ({ label: id, value: id, active: i === 0, hint: i === 0 ? 'aktif' : '' }));
-  const p = tui.waitFilterPicker({ title: 'Pilih model · satu', items, initial: 0, allowManual: false });
+  const items = MODELS.map((id, i) => ({ label: id, value: id, active: i === 0, hint: i === 0 ? 'active' : '' }));
+  const p = tui.waitFilterPicker({ title: 'Select model · satu', items, initial: 0, allowManual: false });
   const lines = ui.strip(tui.execLines(60).join('\n'));
-  assert.ok(lines.includes('Pilih model · satu'), lines);
-  assert.ok(lines.includes('posisi 1/66'), lines);
+  assert.ok(lines.includes('Select model · satu'), lines);
+  assert.ok(lines.includes('1/66'), lines);
   assert.ok(!lines.includes('grup/model-12'), lines);
   tui.handleData(Buffer.from('model-42'));
   tui.handleData(Buffer.from('\r'));
   assert.deepStrictEqual(await p, { value: 'grup/model-42', label: 'grup/model-42', manual: false });
   assert.strictEqual(tui.picker, null);
   assert.strictEqual(tui.input, '', 'ketikan filter tidak bocor ke input chat');
-  const p2 = tui.waitFilterPicker({ title: 'Pilih provider', items: ['satu', 'dua'], initial: 0, allowManual: false });
+  const p2 = tui.waitFilterPicker({ title: 'Select provider', items: ['satu', 'dua'], initial: 0, allowManual: false });
   tui.handleData(Buffer.from('\x1b[B'));
   tui.handleData(Buffer.from('\x1b'));
   assert.deepStrictEqual(await p2, { cancelled: true, ctrlC: false });
   assert.strictEqual(tui.input, '');
 });
 
-test('pipa: /models ringkas bernomor + nomor memilih, /model asing ditolak + saran, /provider bernomor', () => {
+test('pipa: /models ringkas bernomor + nomor memilih, /model asing denied + saran, /provider bernomor', () => {
   const home = tmp('keya-picker-home-');
   const proj = tmp('keya-picker-proj-');
   writeConfig(home);
@@ -111,9 +111,9 @@ test('pipa: /models ringkas bernomor + nomor memilih, /model asing ditolak + sar
     encoding: 'utf8', timeout: 20000,
   });
   const out = stripAnsi(r.stdout + r.stderr);
-  assert.match(out, /Pilih model \(132 model · 2 provider\)/);
-  assert.match(out, /• aktif satu/);
-  assert.match(out, /1\. • aktif grup\/model-00/);
+  assert.match(out, /Select model \(132 model · 2 provider\)/);
+  assert.match(out, /• active satu/);
+  assert.match(out, /1\. • active grup\/model-00/);
   assert.match(out, /114 pilihan lain tidak ditampilkan/);
   assert.ok(!out.includes('grup/model-65'), 'daftar pipa tidak memenuhi layar:\n' + out);
   assert.match(out, /model: grup\/model-01 · provider: satu/, 'ketik nomor 2 memilih, bukan chat');
@@ -121,13 +121,13 @@ test('pipa: /models ringkas bernomor + nomor memilih, /model asing ditolak + sar
   assert.match(out, /model: grup\/model-03 · provider: dua \(tersimpan di config\)/, 'bentuk provider/model memindah provider sekalian');
   assert.match(out, /Model tidak ditemukan: grup\/model-99/);
   assert.match(out, /Model tidak ditemukan: model-04 — mungkin maksudmu: dua\/grup\/model-04/);
-  assert.match(out, /Model aktif tidak berubah: grup\/model-03 · provider: dua/);
-  assert.match(out, /\[provider aktif: satu · model grup\/model-01 · tersimpan di config\]/);
+  assert.match(out, /Model active tidak berubah: grup\/model-03 · provider: dua/);
+  assert.match(out, /\[provider active: satu · model grup\/model-01 · tersimpan di config\]/);
   const cfg = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.strictEqual(cfg.providers.dua.model, 'grup/model-03', 'model provider dua tersimpan');
 });
 
-test('PTY: /models filter memilih, /provider panah, Esc batal — angka tidak bocor jadi chat', { timeout: 40000 }, async (t) => {
+test('PTY: /models filter memilih, /provider panah, Esc cancel — angka tidak bocor jadi chat', { timeout: 40000 }, async (t) => {
   if (spawnSync('python3', ['-c', 'import pty']).status !== 0) return t.skip('python3/pty tidak tersedia');
   const driver = `
 import os, pty, time, json, threading, tempfile, select, re, signal, fcntl, termios, struct
@@ -189,13 +189,13 @@ os.write(master, b'/models\\r'); drain(1.2)
 os.write(master, b'1'); drain(0.6)          # angka = filter, bukan chat/pilihan
 os.write(master, b'\\x7f'); drain(0.4)
 os.write(master, b'model-42'); drain(0.6)
-os.write(master, b'\\r'); drain(1.2)        # pilih grup/model-42
+os.write(master, b'\\r'); drain(1.2)        # select grup/model-42
 os.write(master, b'/provider\\r'); drain(1.0)
 os.write(master, b'\\x1b[B'); drain(0.5)    # turun ke provider dua
 os.write(master, b'\\r'); drain(1.2)        # model ikut provider: grup/model-07
 os.write(master, b'halo\\r'); drain(2.5)
 os.write(master, b'/model\\r'); drain(1.0)
-os.write(master, b'\\x1b'); drain(0.8)      # Esc batal, model tidak berubah
+os.write(master, b'\\x1b'); drain(0.8)      # Esc cancel, model tidak berubah
 os.write(master, b'cek lagi\\r'); drain(2.5)
 os.write(master, b'/exit\\r'); drain(1.0)
 try: os.kill(pid, signal.SIGKILL)
@@ -212,19 +212,19 @@ print('REQUESTS_JSON=' + json.dumps(requests))
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
   const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
-  assert.ok(flat.includes('Pilih model'), out);
-  assert.ok(flat.includes('posisi 1/134'), out);
-  assert.ok(flat.includes('• aktif grup/model-00'), out); // v0.50.0: penanda kolom kiri
-  assert.ok(flat.includes('Pilih model: satu · grup/model-42'), out);
-  assert.ok(flat.includes('Pilih provider: dua'), out);
+  assert.ok(flat.includes('Select model'), out);
+  assert.ok(flat.includes('1/134'), out);
+  assert.ok(flat.includes('• active grup/model-00'), out); // v0.50.0: penanda kolom kiri
+  assert.ok(flat.includes('Select model: satu · grup/model-42'), out);
+  assert.ok(flat.includes('Select provider: dua'), out);
   assert.ok((flat.match(/tersimpan di config/g) || []).length >= 2, 'pilihan model + provider terkonfirmasi tersimpan permanen:\n' + out);
-  assert.ok(flat.includes('Pilih model: (batal)'), out);
+  assert.ok(flat.includes('Select model: (cancel)'), out);
   const m = out.match(/REQUESTS_JSON=(\[.*\])/);
   assert.ok(m, out);
   const requests = JSON.parse(m[1]);
   assert.strictEqual(requests.length, 2, JSON.stringify(requests));
   assert.strictEqual(requests[0].model, 'grup/model-07', 'sesudah /provider, request memakai model provider dua');
-  assert.deepStrictEqual(requests[0].users, ['halo'], 'angka/filter menu tidak bocor jadi pesan chat');
+  assert.deepStrictEqual(requests[0].users, ['halo'], 'angka/filter menu tidak bocor jadi msgs chat');
   assert.strictEqual(requests[1].model, 'grup/model-07', 'Esc tidak mengubah model');
   assert.deepStrictEqual(requests[1].users, ['halo', 'cek lagi']);
 });
@@ -232,24 +232,24 @@ print('REQUESTS_JSON=' + json.dumps(requests))
 test('filterSelect berkelompok: kepala provider tampil, filter nama provider menyaring', async () => {
   const { session, send, output } = fakeIO();
   const items = [
-    { label: 'model-a1', value: { provider: 'satu', model: 'model-a1' }, group: 'satu', search: 'satu', active: true, hint: 'aktif', summaryLabel: 'satu · model-a1' },
+    { label: 'model-a1', value: { provider: 'satu', model: 'model-a1' }, group: 'satu', search: 'satu', active: true, hint: 'active', summaryLabel: 'satu · model-a1' },
     { label: 'model-b1', value: { provider: 'dua', model: 'model-b1' }, group: 'dua', search: 'dua', summaryLabel: 'dua · model-b1' },
     { label: 'model-b2', value: { provider: 'dua', model: 'model-b2' }, group: 'dua', search: 'dua', summaryLabel: 'dua · model-b2' },
   ];
-  const p = session.filterSelect({ title: 'Pilih model', items, initial: 0, allowManual: false });
+  const p = session.filterSelect({ title: 'Select model', items, initial: 0, allowManual: false });
   await new Promise(r => setTimeout(r, 10));
   let txt = output.text();
   assert.ok(txt.includes('satu') && txt.includes('dua'), 'kepala kelompok provider tampil:\n' + txt);
   send('dua');
   await new Promise(r => setTimeout(r, 10));
   txt = output.text();
-  assert.ok(txt.includes('posisi 1/2'), 'filter provider menyaring ke modelnya:\n' + txt);
+  assert.ok(txt.includes('1/2'), 'filter provider menyaring ke modelnya:\n' + txt);
   send(DOWN, ENTER);
   assert.deepStrictEqual(await p, { provider: 'dua', model: 'model-b2' });
   session.close();
 });
 
-test('pipa lintas provider: nomor model provider lain memindah, refresh gagal tetap bisa pilih', () => {
+test('pipa lintas provider: nomor model provider lain memindah, refresh failed tetap bisa select', () => {
   const home = tmp('keya-picker-home-');
   const proj = tmp('keya-picker-proj-');
   const dir = path.join(home, '.keya');
@@ -258,7 +258,7 @@ test('pipa lintas provider: nomor model provider lain memindah, refresh gagal te
     activeProvider: 'satu',
     providers: {
       satu: { baseURL: 'http://127.0.0.1:9/v1', apiKey: '', model: 'model-a1', models: ['model-a1', 'model-a2'] },
-      // dua tanpa cache + baseURL mati: refresh-nya gagal jujur.
+      // dua tanpa cache + baseURL mati: refresh-nya failed jujur.
       dua: { baseURL: 'http://127.0.0.1:9/v1', apiKey: '', model: 'model-b1' },
     },
     theme: 'default',
@@ -272,7 +272,7 @@ test('pipa lintas provider: nomor model provider lain memindah, refresh gagal te
     encoding: 'utf8', timeout: 30000,
   });
   const out = stripAnsi(r.stdout + r.stderr);
-  assert.match(out, /Pilih model \(3 model · 2 provider\)/);
+  assert.match(out, /Select model \(3 model · 2 provider\)/);
   assert.match(out, /dua\n\s+4\.\s+model-b1/);
   assert.match(out, /5\.\s+↻ Ambil daftar model dari provider \(belum ada daftar tersimpan\)/);
   assert.match(out, /Gagal ambil model dua:.*pilihan lain tetap bisa dipakai/s);
@@ -283,7 +283,7 @@ test('pipa lintas provider: nomor model provider lain memindah, refresh gagal te
   assert.strictEqual(cfg.providers.satu.model, 'model-a1', 'provider lain tidak tersentuh');
 });
 
-test('PTY lintas provider: filter nama provider, pilih modelnya, request pergi ke provider itu', { timeout: 40000 }, async (t) => {
+test('PTY lintas provider: filter nama provider, select modelnya, request pergi ke provider itu', { timeout: 40000 }, async (t) => {
   if (spawnSync('python3', ['-c', 'import pty']).status !== 0) return t.skip('python3/pty tidak tersedia');
   const driver = `
 import os, pty, time, json, threading, tempfile, select, re, signal, fcntl, termios, struct
@@ -356,7 +356,7 @@ print('CFG_JSON=' + open(cfg_path).read())
   child.stderr.on('data', d => { out += d; });
   await new Promise((res, rej) => { child.on('exit', res); child.on('error', rej); });
   const flat = out.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s+/g, ' ');
-  assert.ok(flat.includes('Pilih model: dua · model-b2'), out);
+  assert.ok(flat.includes('Select model: dua · model-b2'), out);
   assert.ok(flat.includes('provider dua · model model-b2 · tersimpan di config'), out);
   const hits = JSON.parse(out.match(/HITS_JSON=(\{.*\})/)[1]);
   assert.deepStrictEqual(hits, { satu: [], dua: ['model-b2'] }, 'request chat pergi ke provider dua');

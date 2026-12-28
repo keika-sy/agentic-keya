@@ -1,7 +1,7 @@
 'use strict';
 // v0.35.0 kelompok tampilan: ikon status provider (titik
 // hijau/kuning/merah/redup dari request nyata + probe hemat),
-// tema warna /theme (bawaan/mint/ungu/oranye/merah-muda + lama),
+// color theme /theme (bawaan/mint/ungu/oranye/merah-muda + lama),
 // header ringkas sesudah banner + /banner + /tampilan header.
 const fs = require('fs');
 const os = require('os');
@@ -38,9 +38,9 @@ test('tema v0.35.0: urutan picker, alias ramah, tema lama tetap valid', () => {
 });
 
 // Snapshot warna per tema: aksen yang sama mengalir ke label prompt,
-// kotak, header ringkas, kotak selesai (separator), gradasi banner,
+// kotak, header ringkas, kotak done (separator), gradasi banner,
 // dan keyword syntax. Dijalankan di subprocess TTY palsu supaya
-// warna aktif; NO_COLOR diuji terpisah di bawah.
+// warna active; NO_COLOR diuji terpisah di bawah.
 const SNAPSHOT = {
   default: { accent: '1;36', gradientFirst: '51', keyword: '1;38;5;81' },
   mint: { accent: '1;38;5;86', gradientFirst: '86', keyword: '1;38;5;86' },
@@ -58,14 +58,14 @@ test('snapshot warna per tema: aksen konsisten banner/kotak/tree picker/separato
     const out = {};
     for (const name of ui.THEMES) {
       ui.setTheme(name);
-      const info = { provider: 'prov', model: 'model-x', mode: 'ask', providerStatus: { state: 'ok', label: 'sehat' } };
+      const info = { provider: 'prov', model: 'model-x', mode: 'ask', providerStatus: { state: 'ok', label: 'ok' } };
       out[name] = {
         label: ui.assistantLabel(),
         gradient: ui.gradient('Agentic Keya'),
         boxTop: ui.boxTop('keya', 40),
         headerBox: ui.headerBox({ ...info, cwd: '~' }, 72),
         compact: ui.compactHeader(info, 72),
-        done: ui.turnDoneBox({ kind: 'selesai', durationMs: 1000, steps: 1, model: 'm', provider: 'p', messages: 2, total: 5 }, 72),
+        done: ui.turnDoneBox({ kind: 'done', durationMs: 1000, steps: 1, model: 'm', provider: 'p', messages: 2, total: 5 }, 72),
         diff: ui.miniDiffLines(['- const a = 1;', '+ const a = 2;'], 40, { path: 'x.js' }).join('\\n'),
         keyword: hl.createHighlighter('js', { theme: name, color: true, enabled: true }).line('const a = 1;'),
       };
@@ -84,12 +84,12 @@ test('snapshot warna per tema: aksen konsisten banner/kotak/tree picker/separato
     assert.ok(r.gradient.includes(`38;5;${snap.gradientFirst}`), `${name}/gradient: ${JSON.stringify(r.gradient)}`);
     assert.ok(r.keyword.includes(snap.keyword), `${name}/keyword: ${JSON.stringify(r.keyword)}`);
     // Diff tetap simbol +/− saja yang berwarna semantik, tanpa latar
-    // baris penuh, di semua tema.
+    // lines penuh, di semua tema.
     assert.ok(r.diff.includes('\x1b[1;38;5;203m−'), `${name}/diff minus: ${JSON.stringify(r.diff)}`);
     assert.ok(r.diff.includes('\x1b[1;38;5;82m+'), `${name}/diff plus: ${JSON.stringify(r.diff)}`);
     assert.ok(!r.diff.includes('48;5;'), `${name}/diff tanpa latar: ${JSON.stringify(r.diff)}`);
     // Titik status hijau semantik, tidak ikut aksen tema.
-    assert.ok(r.compact.includes('\x1b[38;5;82m●'), `${name}/titik sehat: ${JSON.stringify(r.compact)}`);
+    assert.ok(r.compact.includes('\x1b[38;5;82m●'), `${name}/titik ok: ${JSON.stringify(r.compact)}`);
   }
   // Mono: tanpa warna sama sekali, titik tetap terbaca dari label.
   assert.ok(!/\x1b\[(?:3[0-9]|38;5)/.test(out.mono.label + out.mono.compact.replace('\x1b[38;5;82m●', '')),
@@ -101,37 +101,37 @@ test('NO_COLOR dihormati: tema apa pun tanpa ANSI, status tetap berlabel', () =>
     Object.defineProperty(process.stdout, 'isTTY', { value: true });
     const ui = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'ui.js'))});
     ui.setTheme('mint');
-    const info = { provider: 'prov', model: 'model-x', mode: 'ask', providerStatus: { state: 'slow', label: 'lambat' } };
+    const info = { provider: 'prov', model: 'model-x', mode: 'ask', providerStatus: { state: 'slow', label: 'slow' } };
     process.stdout.write(ui.compactHeader(info, 72) + '\\n' + ui.banner({ version: '0.35.0', ...info, cwd: '~', width: 72 }));
   `;
   const out = execFileSync(process.execPath, ['-e', script],
     { env: { ...process.env, NO_COLOR: '1' }, encoding: 'utf8' });
   assert.ok(!out.includes('\x1b['), 'nol ANSI: ' + JSON.stringify(out));
-  assert.ok(out.includes('● lambat'), out);
+  assert.ok(out.includes('● slow'), out);
 });
 
 // ---------- Status provider: klasifikasi bukti ----------
-test('status provider: sehat/lambat/gagal/belum diketahui dari bukti nyata', () => {
+test('status provider: ok/slow/failed/unknown dari bukti nyata', () => {
   providerStatus.reset();
   assert.deepStrictEqual(
     (({ state, label }) => ({ state, label }))(providerStatus.getStatus('prov')),
-    { state: 'unknown', label: 'belum diketahui' });
+    { state: 'unknown', label: 'unknown' });
   providerStatus.recordSuccess('prov', { latencyMs: 300 });
   assert.strictEqual(providerStatus.getStatus('prov').state, 'ok');
   providerStatus.recordSuccess('prov', { latencyMs: providerStatus.SLOW_MS + 1 });
-  assert.strictEqual(providerStatus.getStatus('prov').state, 'slow', 'respons lambat = kuning');
+  assert.strictEqual(providerStatus.getStatus('prov').state, 'slow', 'respons slow = kuning');
   providerStatus.recordHttp('prov', 429, { latencyMs: 100 });
   assert.strictEqual(providerStatus.getStatus('prov').state, 'slow', '429 terdegradasi = kuning');
   providerStatus.recordHttp('prov', 401, { latencyMs: 100 });
-  assert.strictEqual(providerStatus.getStatus('prov').state, 'down', '401 ditolak = merah, bukan hijau palsu');
+  assert.strictEqual(providerStatus.getStatus('prov').state, 'down', '401 denied = merah, bukan hijau palsu');
   providerStatus.recordFailure('prov', new Error('ECONNREFUSED'));
   assert.strictEqual(providerStatus.getStatus('prov').state, 'down');
   // Ctrl+C user bukan bukti provider mati.
   providerStatus.recordSuccess('prov', { latencyMs: 100 });
-  const abort = new Error('batal'); abort.name = 'AbortError';
+  const abort = new Error('cancel'); abort.name = 'AbortError';
   providerStatus.recordFailure('prov', abort);
   assert.strictEqual(providerStatus.getStatus('prov').state, 'ok');
-  // Bukti basi = kembali belum diketahui, jujur.
+  // Bukti basi = kembali unknown, jujur.
   const stale = providerStatus.getStatus('prov', Date.now() + providerStatus.STALE_MS + 1);
   assert.strictEqual(stale.state, 'unknown');
   assert.strictEqual(stale.stale, true);
@@ -209,16 +209,16 @@ test('request chat nyata: sukses hijau, 429-then-sukses kuning, 500 merah', asyn
 });
 
 // ---------- Header ringkas + banner ----------
-test('header ringkas: satu baris terpusat model · provider · status · mode', () => {
-  const info = { provider: 'prov', model: 'model-x', mode: 'ask', providerStatus: { state: 'ok', label: 'sehat' } };
+test('header ringkas: satu lines terpusat model · provider · status · mode', () => {
+  const info = { provider: 'prov', model: 'model-x', mode: 'ask', providerStatus: { state: 'ok', label: 'ok' } };
   const line = ui.strip(ui.compactHeader(info, 72));
-  assert.strictEqual(line.trim(), 'model-x · prov · ● sehat · mode ask');
+  assert.strictEqual(line.trim(), 'model-x · prov · ● ok · mode ask');
   const padL = line.length - line.trimStart().length;
   assert.ok(Math.abs(padL - (72 - padL - ui.visLen(line.trim()))) <= 1, 'terpusat: ' + line);
   // Belum diketahui: titik redup + keterangan, bukan hijau palsu.
   const unknown = ui.strip(ui.compactHeader({ provider: 'prov', model: 'model-x', mode: 'plan' }, 72));
-  assert.strictEqual(unknown.trim(), 'model-x · prov · ○ belum diketahui · mode plan');
-  // Sempit: tetap satu baris muat, label menyusut jadi titik.
+  assert.strictEqual(unknown.trim(), 'model-x · prov · ○ unknown · mode plan');
+  // Sempit: tetap satu lines muat, label menyusut jadi titik.
   for (const w of [30, 40, 50]) {
     const narrow = ui.strip(ui.compactHeader(info, w));
     assert.ok(!narrow.includes('\n') && ui.visLen(narrow) <= w, `lebar ${w}: ${narrow}`);
@@ -226,14 +226,14 @@ test('header ringkas: satu baris terpusat model · provider · status · mode', 
   }
   // Banner startup memuat titik status di judul kotak.
   const banner = ui.strip(ui.banner({ version: '0.35.0', ...info, cwd: '~', width: 72 }));
-  assert.ok(banner.includes('model-x · prov · ● sehat · mode ask'), banner);
+  assert.ok(banner.includes('model-x · prov · ● ok · mode ask'), banner);
   const bannerUnknown = ui.strip(ui.banner({
     version: '0.35.0', provider: 'prov', model: 'model-x', mode: 'ask', cwd: '~', width: 72,
   }));
-  assert.ok(bannerUnknown.includes('○ belum diketahui'), bannerUnknown);
+  assert.ok(bannerUnknown.includes('○ unknown'), bannerUnknown);
   // Status bar ikut memuat titik + label.
   const bar = ui.fitStatusLine({ ...info, messages: 2, total: 100 }, 100);
-  assert.ok(bar.includes('prov · ● sehat · mode ask'), bar);
+  assert.ok(bar.includes('prov · ● ok · mode ask'), bar);
 });
 
 // ---------- Slash /theme /banner /tampilan header ----------
@@ -242,7 +242,7 @@ test('slash: /theme alias tersimpan, /banner besar, /tampilan header ringkas', a
   const prevHome = process.env.HOME;
   process.env.HOME = home;
   try {
-    // Config ditulis manual; modul config membaca HOME saat load,
+    // Config ditulis manual; modul config reading HOME saat load,
     // jadi uji lewat subprocess supaya HOME baru berlaku.
     const script = `
       const fs = require('fs'); const path = require('path');
@@ -286,9 +286,9 @@ test('slash: /theme alias tersimpan, /banner besar, /tampilan header ringkas', a
     assert.strictEqual(out.activeTheme, 'merah-muda');
     assert.strictEqual(out.bannerFlag, true);
     assert.ok(out.banner.includes('Agentic Keya v'), out.banner);
-    assert.ok(out.banner.includes('○ belum diketahui'), out.banner);
+    assert.ok(out.banner.includes('○ unknown'), out.banner);
     assert.strictEqual(out.headerFlag, true);
-    assert.strictEqual(out.header.trim(), 'model-x · prov · ○ belum diketahui · mode ask');
+    assert.strictEqual(out.header.trim(), 'model-x · prov · ○ unknown · mode ask');
     assert.ok(out.bad.includes('Tema tidak dikenal'), out.bad);
   } finally {
     if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;

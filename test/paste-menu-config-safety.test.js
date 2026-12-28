@@ -1,7 +1,7 @@
 'use strict';
 // Test audit fase 3b (temuan 12-14): menu raw-mode CRLF + bracketed paste
 // bocor, paste tanpa penanda akhir menelan Ctrl+C di transformer REPL,
-// config bukan-objek ditimpa + field tak dikenal hilang saat simpan.
+// config bukan-objek ditimpa + field tak dikenal hilang saat save.
 // HOME temp diset SEBELUM require lib/config (path dibaca saat load).
 const fs = require('fs');
 const os = require('os');
@@ -41,12 +41,12 @@ function fakeIO(opts = {}) {
 }
 
 // ---------- 12: CRLF = satu Enter di menu ----------
-test('12: CRLF satu Enter — selectList tidak menjawab dua kali', async () => {
+test('12: CRLF satu Enter — selectList tidak answering dua kali', async () => {
   const { session, send } = fakeIO();
-  const p = session.selectList({ title: 'Pilihan', items: ['a', 'b', 'c'] });
+  const p = session.selectList({ title: 'Selectan', items: ['a', 'b', 'c'] });
   send('\r\n'); // pasangan CRLF terminal: SATU Enter
   assert.strictEqual(await p, 'a');
-  const p2 = session.selectList({ title: 'Pilihan', items: ['a', 'b', 'c'] });
+  const p2 = session.selectList({ title: 'Selectan', items: ['a', 'b', 'c'] });
   send(DOWN, '\r\n');
   assert.strictEqual(await p2, 'b', 'LF sisa CRLF tidak memilih a duluan');
   session.close();
@@ -70,7 +70,7 @@ test('12: "a\\r\\nb" — b masuk field berikut, bukan Enter kedua', async () => 
   session.close();
 });
 
-test('paste tanpa penanda di field: newline tidak submit, satu baris utuh', async () => {
+test('paste tanpa penanda di field: newline tidak submit, satu lines utuh', async () => {
   const { session, send } = fakeIO();
   let done = false;
   const p = session.textInput({ label: 'Satu' }).then(v => { done = true; return v; });
@@ -88,8 +88,8 @@ test('12: paste berisi "y\\n" tidak memilih menu', async () => {
   const { session, send } = fakeIO();
   const p = session.selectList({ title: 'Yakin?', items: ['ya', 'tidak'], initial: 1 });
   send(PS + 'y\n' + PE);
-  const hasil = await Promise.race([p.then(v => 'pilih:' + v), sleep(40).then(() => 'masih menunggu')]);
-  assert.strictEqual(hasil, 'masih menunggu', 'isi paste tidak menjawab menu');
+  const hasil = await Promise.race([p.then(v => 'select:' + v), sleep(40).then(() => 'masih waiting')]);
+  assert.strictEqual(hasil, 'masih waiting', 'isi paste tidak answering menu');
   send(ENTER);
   assert.strictEqual(await p, 'tidak');
   session.close();
@@ -98,23 +98,23 @@ test('12: paste berisi "y\\n" tidak memilih menu', async () => {
 test('12: paste sesudah field sensitif (apiKey) tidak bocor ke field berikut', async () => {
   const { session, send, output } = fakeIO();
   const p = session.textInput({ label: 'apiKey', mask: true });
-  send(PS + 'rahasia-paste\nmodel-bocor\n' + PE); // tempelan multi-baris dibuang utuh
+  send(PS + 'rahasia-paste\nmodel-bocor\n' + PE); // tempelan multi-lines dibuang utuh
   send('kunci-asli', ENTER);
   assert.strictEqual(await p, 'kunci-asli');
   const p2 = session.textInput({ label: 'Model' });
   send('model-asli', ENTER);
-  assert.strictEqual(await p2, 'model-asli', 'sisa paste tidak menjawab field model');
+  assert.strictEqual(await p2, 'model-asli', 'sisa paste tidak answering field model');
   assert.ok(!output.text().includes('rahasia-paste'), 'isi paste tidak tampil');
-  assert.ok(!output.text().includes('model-bocor'), 'baris kedua paste tidak tampil');
+  assert.ok(!output.text().includes('model-bocor'), 'lines kedua paste tidak tampil');
   session.close();
 });
 
 test('12: penanda paste terpotong antar chunk tetap dibuang utuh', async () => {
   const { session, send } = fakeIO();
-  const p = session.selectList({ title: 'Pilihan', items: ['a', 'b'], initial: 1 });
+  const p = session.selectList({ title: 'Selectan', items: ['a', 'b'], initial: 1 });
   send('\x1b[20', '0~y\n', '\x1b[20', '1~');
-  const hasil = await Promise.race([p.then(v => 'pilih:' + v), sleep(40).then(() => 'masih menunggu')]);
-  assert.strictEqual(hasil, 'masih menunggu');
+  const hasil = await Promise.race([p.then(v => 'select:' + v), sleep(40).then(() => 'masih waiting')]);
+  assert.strictEqual(hasil, 'masih waiting');
   send(ENTER);
   assert.strictEqual(await p, 'b');
   session.close();
@@ -122,21 +122,21 @@ test('12: penanda paste terpotong antar chunk tetap dibuang utuh', async () => {
 
 test('12: ANSI di dalam paste menu tidak membatalkan', async () => {
   const { session, send } = fakeIO();
-  const p = session.selectList({ title: 'Pilihan', items: ['a', 'b'] });
+  const p = session.selectList({ title: 'Selectan', items: ['a', 'b'] });
   send(PS + '\x1b[31mmerah\x1b[0m\n' + PE, ENTER);
   assert.strictEqual(await p, 'a');
   session.close();
 });
 
-test('12: paste tanpa penanda akhir — Ctrl+C dan Esc jadi jalan keluar', async () => {
+test('12: paste tanpa penanda akhir — Ctrl+C dan Esc jadi jalan quit', async () => {
   const a = fakeIO();
-  const p = a.session.selectList({ title: 'Pilihan', items: ['a', 'b'] });
+  const p = a.session.selectList({ title: 'Selectan', items: ['a', 'b'] });
   a.send(PS + 'y\ntanpa akhir', CTRLC);
   await assert.rejects(p, (e) => e instanceof CancelError && e.ctrlC === true);
   a.session.close();
 
   const b = fakeIO();
-  const p2 = b.session.selectList({ title: 'Pilihan', items: ['a', 'b'] });
+  const p2 = b.session.selectList({ title: 'Selectan', items: ['a', 'b'] });
   b.send(PS + 'y\ntanpa akhir', ESC + 'x'); // Esc lepas di dalam paste
   await assert.rejects(p2, (e) => e instanceof CancelError && e.ctrlC === false);
   b.session.close();
@@ -144,14 +144,14 @@ test('12: paste tanpa penanda akhir — Ctrl+C dan Esc jadi jalan keluar', async
 
 test('12: paste tanpa penanda akhir tidak menggantung — batas ukuran + durasi', async () => {
   const a = fakeIO({ pasteMaxChars: 4 });
-  const p = a.session.selectList({ title: 'Pilihan', items: ['a', 'b'] });
+  const p = a.session.selectList({ title: 'Selectan', items: ['a', 'b'] });
   a.send(PS + 'abcd'); // tepat di batas, masih mode paste
   a.send(ENTER); // melewati batas: mode paste ditutup, Enter bekerja lagi
   assert.strictEqual(await p, 'a');
   a.session.close();
 
   const b = fakeIO({ pasteTimeoutMs: 40 });
-  const p2 = b.session.selectList({ title: 'Pilihan', items: ['a', 'b'] });
+  const p2 = b.session.selectList({ title: 'Selectan', items: ['a', 'b'] });
   b.send(PS + 'y\ntanpa akhir');
   await sleep(90); // batas durasi lewat: mode paste ditutup sendiri
   b.send(ENTER);
@@ -160,22 +160,22 @@ test('12: paste tanpa penanda akhir tidak menggantung — batas ukuran + durasi'
 });
 
 // ---------- 13: transformer paste tanpa penanda akhir ----------
-test('13: paste tak tertutup + Ctrl+C — keluar paste, sinyal diteruskan', () => {
+test('13: paste tak tertutup + Ctrl+C — quit paste, sinyal diteruskan', () => {
   const tr = new InputTransformer();
-  assert.strictEqual(tr.feed(PS + 'halo\nbaris kedua'), '');
+  assert.strictEqual(tr.feed(PS + 'halo\nlines kedua'), '');
   assert.strictEqual(tr.feed(CTRLC), CTRLC, 'Ctrl+C diteruskan ke readline (SIGINT)');
   assert.strictEqual(tr.inPaste, false);
   assert.strictEqual(tr.feed('x\r'), 'x\r', 'input berikutnya normal, tidak tertelan');
 });
 
-test('13: paste tak tertutup + Esc — keluar paste, Esc diteruskan', async () => {
+test('13: paste tak tertutup + Esc — quit paste, Esc diteruskan', async () => {
   const tr = new InputTransformer();
   tr.feed(PS + 'halo');
   assert.strictEqual(tr.feed(ESC + 'z'), ESC + 'z');
   assert.strictEqual(tr.inPaste, false);
   assert.strictEqual(tr.feed('lagi\r'), 'lagi\r');
 
-  // Esc sendirian di ekor chunk: sesudah jeda singkat tetap jalan keluar.
+  // Esc sendirian di ekor chunk: sesudah jeda singkat tetap jalan quit.
   const flushed = [];
   const tr2 = new InputTransformer({ onFlush: (s) => flushed.push(s) });
   assert.strictEqual(tr2.feed(PS + 'halo' + ESC), '');
@@ -203,13 +203,13 @@ test('13: paste raksasa terpotong jujur, memori terbatas', () => {
 test('13: paste tak tertutup melewati batas durasi ditutup dengan penanda', async () => {
   const flushed = [];
   const tr = new InputTransformer({ pasteTimeoutMs: 40, onFlush: (s) => flushed.push(s) });
-  assert.strictEqual(tr.feed(PS + 'halo\nbaris kedua'), '');
+  assert.strictEqual(tr.feed(PS + 'halo\nlines kedua'), '');
   await sleep(90);
   assert.strictEqual(tr.inPaste, false);
   assert.strictEqual(flushed.length, 1);
   assert.strictEqual(
     tr.restore(flushed[0]),
-    'halo\nbaris kedua\n[tempelan tidak tertutup: dipotong sesudah batas waktu]');
+    'halo\nlines kedua\n[tempelan tidak tertutup: dipotong sesudah batas waktu]');
   assert.strictEqual(tr.feed('x\r'), 'x\r', 'input berikutnya tidak tertelan');
 });
 
@@ -223,7 +223,7 @@ test('13: paste normal tertutup tetap utuh (regresi) + ANSI tidak mengeluarkan',
   assert.strictEqual(tr2.restore(out2), 'merah\nkedua');
 });
 
-test('13: Ctrl+C di paste saat menu lain aktif tetap keluar dari mode paste', () => {
+test('13: Ctrl+C di paste saat menu lain active tetap quit dari mode paste', () => {
   const tr = new InputTransformer();
   tr.enabled = false;
   assert.strictEqual(tr.feed(PS + 'tempelan'), '');
@@ -241,7 +241,7 @@ function writeCfg(txt) {
 }
 const readCfg = () => fs.readFileSync(cfgPath, 'utf8');
 
-test('14: config "halo" — baca error, simpan model menolak, file utuh', () => {
+test('14: config "halo" — baca error, save model menolak, file utuh', () => {
   writeCfg('"halo"');
   assert.throws(() => cfgLib.loadStore(false), /harus objek JSON, bukan string/);
   const r = cfgLib.persistProviderModel('default', 'model-baru');
@@ -250,10 +250,10 @@ test('14: config "halo" — baca error, simpan model menolak, file utuh', () => 
   assert.throws(
     () => cfgLib.saveStore({ activeProvider: 'x', providers: { x: { model: 'm' } }, theme: 'default' }),
     cfgLib.ConfigError);
-  assert.strictEqual(readCfg(), '"halo"', 'file tidak ditimpa simpan apa pun');
+  assert.strictEqual(readCfg(), '"halo"', 'file tidak ditimpa save apa pun');
 });
 
-test('14: config "halo" — loadConfig berhenti dengan pesan jelas (child)', () => {
+test('14: config "halo" — loadConfig stopped dengan msgs jelas (child)', () => {
   writeCfg('"halo"');
   let status = 0, stderr = '';
   try {
@@ -287,7 +287,7 @@ test('14: array/angka/null/providers rusak — semua error jujur, file utuh', ()
   }
 });
 
-test('14: field masa depan dipertahankan saat simpan tema + model', () => {
+test('14: field masa depan dipertahankan saat save tema + model', () => {
   writeCfg(JSON.stringify({
     activeProvider: 'a',
     providers: { a: { baseURL: 'https://api.example.com/v1', apiKey: 'k', model: 'm1' } },

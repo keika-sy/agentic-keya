@@ -1,7 +1,7 @@
 'use strict';
 // Ketahanan jaringan (v0.33.0): failover provider otomatis, antre
 // prompt saat offline + lanjut giliran tanpa mengulang tool, dan
-// budget token sesi (mode hemat kuota).
+// budget token session (mode hemat kuota).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -61,7 +61,7 @@ function twoProviderCfg(primaryBase, fallbackBase, extra = {}) {
 }
 
 // --- 1. Failover provider -------------------------------------------------
-test('failover: 429 sesudah retry habis pindah ke cadangan (model+kunci cadangan), catatan jujur, provider aktif tidak berubah', async () => {
+test('failover: 429 sesudah retry habis pindah ke cadangan (model+kunci cadangan), catatan jujur, provider active tidak berubah', async () => {
   let primaryHits = 0;
   const bad = await mockServer(async (req, res) => {
     await readBody(req); primaryHits++;
@@ -89,14 +89,14 @@ test('failover: 429 sesudah retry habis pindah ke cadangan (model+kunci cadangan
     assert.strictEqual(messages[messages.length - 1].content, 'dari cadangan');
     assert.ok(r.notes.some(n => /failover/i.test(n) && n.includes('utama') && n.includes('cadangan')),
       'catatan pindah terlihat: ' + r.notes.join(' | '));
-    assert.strictEqual(cfg.provider, 'utama', 'provider aktif di cfg tidak ditimpa');
+    assert.strictEqual(cfg.provider, 'utama', 'provider active di cfg tidak ditimpa');
     assert.strictEqual(cfg.activeProvider, 'utama');
     assert.ok(stats.byKey['cadangan|model-cadangan'], 'biaya tercatat ke provider yang melayani');
     assert.strictEqual(r.usageCfg.provider, 'cadangan', 'separator jujur soal provider yang melayani');
   } finally { bad.srv.close(); good.srv.close(); }
 });
 
-test('failover: error permanen 401 tidak failover, berhenti jujur', async () => {
+test('failover: error permanen 401 tidak failover, stopped jujur', async () => {
   const bad = await mockServer(async (req, res) => {
     await readBody(req);
     res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -130,7 +130,7 @@ test('failover di tengah giliran: tool yang sudah jalan tidak diulang, riwayat t
     }
   });
   let fbBody = null;
-  const good = await mockServer(async (req, res) => { fbBody = await readBody(req); sseText(res, 'selesai dari cadangan'); });
+  const good = await mockServer(async (req, res) => { fbBody = await readBody(req); sseText(res, 'done dari cadangan'); });
   try {
     const { runTurn } = require('../lib/agent');
     const cfg = twoProviderCfg(bad.base, good.base, { retryMax: 0 });
@@ -143,7 +143,7 @@ test('failover di tengah giliran: tool yang sudah jalan tidak diulang, riwayat t
     assert.strictEqual(toolMsgs[0].tool_call_id, 'c1');
     assert.ok(fbBody.messages.some(m => m.role === 'tool' && m.tool_call_id === 'c1'),
       'cadangan menerima hasil tool yang berpasangan');
-    assert.strictEqual(messages[messages.length - 1].content, 'selesai dari cadangan');
+    assert.strictEqual(messages[messages.length - 1].content, 'done dari cadangan');
   } finally { bad.srv.close(); good.srv.close(); }
 });
 
@@ -180,7 +180,7 @@ test('config: fallbackProviders/tokenBudget/offlineQueue dibaca, env menang, nam
 });
 
 // --- 2. Antre offline + lanjut giliran ------------------------------------
-test('antre offline: persisten antar restart, bisa batal, cap + file rusak jujur', () => {
+test('antre offline: persisten antar restart, bisa cancel, cap + file rusak jujur', () => {
   const resilience = require('../lib/resilience');
   const dir = tmp('keya-q-');
   const file = path.join(dir, 'queue.json');
@@ -204,7 +204,7 @@ test('antre offline: persisten antar restart, bisa batal, cap + file rusak jujur
   assert.deepStrictEqual(loaded.items, []);
 });
 
-test('probe + tunggu online: backoff berlipat terbatas, respons HTTP apa pun = online', async () => {
+test('probe + wait online: backoff berlipat terbatas, respons HTTP apa pun = online', async () => {
   const resilience = require('../lib/resilience');
   const srv = await mockServer((req, res) => { res.writeHead(401); res.end('{}'); });
   try {
@@ -225,7 +225,7 @@ test('probe + tunggu online: backoff berlipat terbatas, respons HTTP apa pun = o
 test('lanjut giliran terputus: hasil tool tercatat tidak dieksekusi ulang', async () => {
   const proj = tmp('keya-resume-proj-');
   let body = null;
-  const good = await mockServer(async (req, res) => { body = await readBody(req); sseText(res, 'lanjut selesai'); });
+  const good = await mockServer(async (req, res) => { body = await readBody(req); sseText(res, 'lanjut done'); });
   try {
     const resilience = require('../lib/resilience');
     const messages = [
@@ -242,7 +242,7 @@ test('lanjut giliran terputus: hasil tool tercatat tidak dieksekusi ulang', asyn
       { cwd: proj, gate: GATE_YOLO, renderer: new FakeRenderer(), home: tmp('keya-resume-home-') });
     assert.strictEqual(fs.existsSync(path.join(proj, 'hasil.txt')), false, 'write_file tidak diulang');
     assert.ok(body.messages.some(m => m.role === 'tool' && m.tool_call_id === 'c1'));
-    assert.strictEqual(messages[messages.length - 1].content, 'lanjut selesai');
+    assert.strictEqual(messages[messages.length - 1].content, 'lanjut done');
     assert.strictEqual(resilience.analyzePendingTurn(messages).state, 'complete');
   } finally { good.srv.close(); }
 });
@@ -316,7 +316,7 @@ test('REPL: prompt saat offline diantre terlihat, terkirim otomatis saat koneksi
   }
 });
 
-// --- 3. Budget token sesi ---------------------------------------------------
+// --- 3. Budget token session ---------------------------------------------------
 function longHistory() {
   const msgs = [{ role: 'system', content: 's' }];
   for (let i = 0; i < 4; i++) {
@@ -363,25 +363,25 @@ test('budget: peringatan 80% sekali + kompresi agresif saat menipis', async () =
       cwd: tmp('keya-b-proj-'), gate: GATE_YOLO, renderer: r2,
       home: tmp('keya-b-home-'), sessionStats: stats,
     });
-    assert.ok(!r2.notes.some(n => /peringatan budget/i.test(n)), 'peringatan 80% sekali per sesi');
+    assert.ok(!r2.notes.some(n => /peringatan budget/i.test(n)), 'peringatan 80% sekali per session');
   } finally { good.srv.close(); }
 });
 
-test('budget habis: berhenti jujur tanpa request; ditanya bila interaktif, lanjut hanya atas izin', async () => {
+test('budget habis: stopped jujur tanpa request; ditanya bila interactive, lanjut hanya atas izin', async () => {
   let hits = 0;
   const good = await mockServer(async (req, res) => { await readBody(req); hits++; sseText(res, 'jalan terus'); });
   try {
     const { runTurn } = require('../lib/agent');
     const cfg = { baseURL: good.base, apiKey: '', model: 'mock', provider: 'mock', retryBaseMs: 1, tokenBudget: 1000 };
     const base = () => [{ role: 'system', content: 's' }, { role: 'user', content: 'halo' }];
-    // Non-interaktif: berhenti, tidak diam-diam lanjut boros.
+    // Non-interactive: stopped, tidak diam-diam lanjut boros.
     await assert.rejects(
       runTurn(cfg, base(), {
         cwd: tmp('keya-b-proj-'), gate: GATE_YOLO, renderer: new FakeRenderer(),
         home: tmp('keya-b-home-'), sessionStats: { total: 1000, byKey: {} },
       }), /budget/i);
     assert.strictEqual(hits, 0, 'tidak ada request sesudah budget habis');
-    // Interaktif menolak: tetap berhenti.
+    // Interactive menolak: tetap stopped.
     await assert.rejects(
       runTurn(cfg, base(), {
         cwd: tmp('keya-b-proj-'), gate: GATE_YOLO, renderer: new FakeRenderer(),
@@ -389,7 +389,7 @@ test('budget habis: berhenti jujur tanpa request; ditanya bila interaktif, lanju
         askBudgetContinue: async () => false,
       }), /budget/i);
     assert.strictEqual(hits, 0);
-    // Interaktif mengizinkan: lanjut giliran ini.
+    // Interactive mengizinkan: lanjut giliran ini.
     const messages = base();
     await runTurn(cfg, messages, {
       cwd: tmp('keya-b-proj-'), gate: GATE_YOLO, renderer: new FakeRenderer(),
@@ -408,14 +408,14 @@ test('budget habis: berhenti jujur tanpa request; ditanya bila interaktif, lanju
   } finally { good.srv.close(); }
 });
 
-test('separator/status menampilkan sisa budget; /cost ikut menyebutnya', () => {
+test('separator/status menampilkan budget left; /cost ikut menyebutnya', () => {
   const ui = require('../lib/ui');
   const box = stripAnsi(ui.turnDoneBox(
-    { kind: 'selesai', durationMs: 1000, steps: 1, model: 'm', provider: 'p', messages: 2, total: 850, budgetRemaining: 150 }, 72));
-  assert.match(box, /sisa budget 150/);
+    { kind: 'done', durationMs: 1000, steps: 1, model: 'm', provider: 'p', messages: 2, total: 850, budgetRemaining: 150 }, 72));
+  assert.match(box, /budget left 150/);
   const line = ui.fitStatusLine(
     { model: 'm', provider: 'p', mode: 'ask', messages: 2, total: 850, budgetRemaining: 150 }, 100);
-  assert.match(line, /sisa budget 150/);
+  assert.match(line, /budget left 150/);
   const cost = require('../lib/cost');
   const text = cost.formatCost({ total: 850, byKey: {} }, { tokenBudget: 1000 });
   assert.match(text, /budget/i);
@@ -446,5 +446,5 @@ test('slash /budget /fallback /queue: tampil, atur, tersimpan config', () => {
   assert.match(out, /antre.*kosong|tidak ada prompt antre/i);
   const saved = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.deepStrictEqual(saved.fallbackProviders, ['cadangan'], 'urutan cadangan tersimpan');
-  assert.ok(!saved.tokenBudget, '/budget off menghapus budget dari config');
+  assert.ok(!saved.tokenBudget, '/budget off mengdelete budget dari config');
 });

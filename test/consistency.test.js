@@ -58,7 +58,7 @@ const FORBIDDEN = [
   new RegExp('kei' + 'kanasy' + 'gor', 'i'),
   // Nama model/provider pribadi berbentuk id berprefix (v0.53.0
   // temuan 34): pola generik prefix/nama-vX.Y…free — contoh model
-  // pribadi di komentar kode tertangkap tanpa menulis namanya di sini.
+  // pribadi di komentar kode tertangkap tanpa writing namanya di sini.
   /\b[a-z]{2,}\/[a-z][a-z0-9]*-v\d+(?:\.\d+)+[a-z0-9-]*free\b/i,
   new RegExp('\\b' + 'deep' + 'seek' + '\\b', 'i'),
   new RegExp('\\b' + 'qw' + 'en' + '\\b', 'i'),
@@ -88,7 +88,7 @@ test('42: guard brand/domain memindai semua file tracked, satu daftar terlarang'
 test('43: slash README <-> SLASH_HELP dua arah sama persis', () => {
   const helpBlock = binSrc.split('const SLASH_HELP = [')[1].split('];')[0];
   const code = new Set([...helpBlock.matchAll(/\['\/([a-z]+)/g)].map(m => m[1]));
-  const sec = docs['docs/mulai-cepat.md'].split('### Slash command di REPL')[1].split('## Konfigurasi')[0];
+  const sec = docs['docs/mulai-cepat.md'].split('### Slash command di REPL')[1].split('## Config')[0];
   const doc = new Set();
   for (const line of sec.split('\n')) {
     if (!line.startsWith('| `/')) continue;
@@ -126,7 +126,7 @@ test('44+46+47: CLI + signature slash terdokumentasi di README dan HELP', () => 
     assert.ok(help.includes(s), 'HELP memuat ' + s);
   }
   for (const s of ['`keya provider list`', '`keya skill`', '`keya -h`', '`keya -v`',
-    '/checkpoint hapus <nomor\\|id>', '/theme [nama\\|nomor]',
+    '/checkpoint delete <nomor\\|id>', '/theme [nama\\|nomor]',
     '/trust [matikan\\|nyalakan\\|ketat\\|bawaan\\|semua\\|<jenis>/<nama>]', '/revert <nomor\\|path>', '/quit']) {
     assert.ok(allDocs.includes(s), 'README/docs memuat ' + s);
   }
@@ -137,13 +137,13 @@ test('45: --help/--version/-h/-v hanya argumen pertama', () => {
   const home = tmp('keya-cons-home-');
   const env = { ...process.env, HOME: home };
   const run = (args) => spawnSync('node', [BIN, ...args], { env, encoding: 'utf8', timeout: 20000 });
-  assert.match(run(['--help']).stdout, /Pakai:/);
-  assert.match(run(['-h']).stdout, /Pakai:/);
+  assert.match(run(['--help']).stdout, /Usage:/);
+  assert.match(run(['-h']).stdout, /Usage:/);
   assert.match(run(['--version']).stdout.trim(), /^\d+\.\d+\.\d+$/);
   assert.match(run(['-v']).stdout.trim(), /^\d+\.\d+\.\d+$/);
   // Posisi bukan pertama = argumen perintah, bukan bantuan/versi.
   const p = run(['provider', '--help']);
-  assert.ok(!p.stdout.includes('Pakai:'), 'provider --help tidak membuka bantuan');
+  assert.ok(!p.stdout.includes('Usage:'), 'provider --help tidak opening bantuan');
   assert.match(p.stderr, /✗ Sub-perintah provider tidak dikenal: --help/);
   const v = run(['skill', '-v']);
   assert.match(v.stderr, /✗ Sub-perintah skill tidak dikenal: -v/);
@@ -158,7 +158,7 @@ test('48+49+50: semua tool, file arsitektur, dan path state terdokumentasi', () 
   for (const f of fs.readdirSync(path.join(ROOT, 'lib'))) {
     if (f.endsWith('.js')) assert.ok(arch.includes('lib/' + f), 'arsitektur memuat lib/' + f);
   }
-  const cfg = docs['docs/mulai-cepat.md'].split('## Konfigurasi')[1].split('### Environment variable')[0];
+  const cfg = docs['docs/mulai-cepat.md'].split('## Config')[1].split('### Environment variable')[0];
   for (const p of ['~/.keya/config.json', '~/.keya/sessions/', '.cost', '~/.keya/backups/',
     '~/.keya/undo/', '~/.keya/checkpoints/', '~/.keya/history', '~/.keya/skills/',
     '.keya/skills/', '~/.keya/commands/', '.keya/commands/', '~/.keya/rules/',
@@ -170,22 +170,22 @@ test('48+49+50: semua tool, file arsitektur, dan path state terdokumentasi', () 
 });
 
 test('40: klaim data dibatasi, pengecualian web/clone disebut', () => {
-  assert.ok(!allDocs.includes('yang\n  dikirim keluar hanya request ke provider'));
+  assert.ok(!allDocs.includes('yang\n  dikirim quit hanya request ke provider'));
   assert.match(allDocs, /Pengecualian[\s\S]{0,200}web_search[\s\S]{0,200}install_skill[\s\S]{0,120}clone/);
 });
 
-test('52+53: contoh tampilan hasil renderer + istilah tokens/sesi seragam', () => {
-  const contoh = readme.split('## 🖥️ Tampilan')[1].split('## ✨ Fitur')[0];
+test('52+53: contoh tampilan hasil renderer + istilah tokens/session seragam', () => {
+  const contoh = readme.split('## 🖥️ UI')[1].split('## ✨ Features')[0];
   assert.match(contoh, /dihasilkan renderer aslinya/);
   assert.match(contoh, /assets\/demo\.svg/, 'demo visual asli ditampilkan di README');
   const demo = fs.readFileSync(path.join(ROOT, 'assets/demo.svg'), 'utf8');
-  assert.match(demo, /sesi 6 pesan · total 12\.345 tokens/, 'demo memakai teks renderer asli');
-  assert.match(demo, /selesai · 3,2 dtk · 3 langkah/);
+  assert.match(demo, /session 6 msgs · total 12\.345 tokens/, 'demo memakai teks renderer asli');
+  assert.match(demo, /done · 3,2s · 3 steps/);
   assert.match(demo, /prefers-reduced-motion/, 'demo hormat reduced-motion');
   assert.ok(!readme.includes('↑ Kembali ke atas'), 'README tanpa tombol kembali ke atas (vonis user)');
   assert.match(readme, /\btokens\b/, 'README memakai "tokens" (pilihan eksplisit user)');
   assert.ok(!/total [\d.]+ token\b/.test(allDocs), 'docs tanpa "total N token" singular');
-  assert.ok(!/ON —|OFF —/.test(binSrc), 'status aktif/mati, bukan ON/OFF');
+  assert.ok(!/ON —|OFF —/.test(binSrc), 'status active/mati, bukan ON/OFF');
 });
 
 function writeConfig(home) {
@@ -207,7 +207,7 @@ function runPipe(home, proj, input, extraEnv = {}, args = []) {
   return stripAnsi(r.stdout + r.stderr);
 }
 
-test('41: theme/swarm/markdown/syntax/treediff tersimpan; gagal tulis = peringatan jujur', () => {
+test('41: theme/swarm/markdown/syntax/treediff tersimpan; failed tulis = peringatan jujur', () => {
   const home = tmp('keya-cons-home-');
   const proj = tmp('keya-cons-proj-');
   writeConfig(home);
@@ -222,18 +222,18 @@ test('41: theme/swarm/markdown/syntax/treediff tersimpan; gagal tulis = peringat
   assert.strictEqual(cfg.treeDiff, false);
 
   // Gagal rename config.json disuntik (root mengabaikan chmod).
-  const preload = path.join(proj, 'gagal-tulis.js');
+  const preload = path.join(proj, 'failed-tulis.js');
   fs.writeFileSync(preload, `'use strict';
 const fs = require('fs');
 const orig = fs.renameSync;
 fs.renameSync = (a, b) => {
-  if (String(b).endsWith('config.json')) throw Object.assign(new Error('izin ditolak uji'), { code: 'EACCES' });
+  if (String(b).endsWith('config.json')) throw Object.assign(new Error('izin denied uji'), { code: 'EACCES' });
   return orig(a, b);
 };
 `);
-  const gagal = runPipe(home, proj, input, {}, ['-r', preload]);
-  assert.strictEqual((gagal.match(/⚠ tidak tersimpan ke config \(izin ditolak uji \(kode EACCES\)\) — berlaku sesi ini saja/g) || []).length, 5, gagal);
-  assert.ok(!/— tersimpan di config/.test(gagal), 'tidak mengklaim tersimpan saat gagal: ' + gagal);
+  const failed = runPipe(home, proj, input, {}, ['-r', preload]);
+  assert.strictEqual((failed.match(/⚠ tidak tersimpan ke config \(izin denied uji \(kode EACCES\)\) — berlaku session ini saja/g) || []).length, 5, failed);
+  assert.ok(!/— tersimpan di config/.test(failed), 'tidak mengklaim tersimpan saat failed: ' + failed);
 });
 
 test('51: env boolean nilai selain 0/1 diabaikan, catatan env jujur', () => {
@@ -241,7 +241,7 @@ test('51: env boolean nilai selain 0/1 diabaikan, catatan env jujur', () => {
   const proj = tmp('keya-cons-proj-');
   writeConfig(home);
   const aneh = runPipe(home, proj, '/tampilan\n/exit\n', { KEYA_MARKDOWN: 'banana' });
-  assert.match(aneh, /markdown — render markdown penuh di jawaban terminal: aktif \(on\)/);
+  assert.match(aneh, /markdown — render markdown penuh di jawaban terminal: active \(on\)/);
   assert.ok(!aneh.includes('(dari env KEYA_MARKDOWN)'), aneh);
   const nol = runPipe(home, proj, '/tampilan\n/exit\n', { KEYA_MARKDOWN: '0' });
   assert.match(nol, /markdown — render markdown penuh di jawaban terminal: mati \(off\) \(dari env KEYA_MARKDOWN\)/);
@@ -252,15 +252,15 @@ test('54: error tampil pengguna berawalan ✗ Bahasa Indonesia', () => {
   const env = { ...process.env, HOME: home };
   const run = (args) => spawnSync('node', [BIN, ...args], { env, encoding: 'utf8', timeout: 20000 });
   assert.match(run(['provider', 'ngawur']).stderr, /^✗ Sub-perintah provider tidak dikenal: ngawur/m);
-  assert.match(run(['skill', 'show']).stderr, /^✗ Pakai: keya skill show <nama>/m);
-  assert.match(run(['ngawur']).stderr, /^✗ Perintah tidak dikenal/m);
+  assert.match(run(['skill', 'show']).stderr, /^✗ Usage: keya skill show <nama>/m);
+  assert.match(run(['ngawur']).stderr, /^✗ Unknown command/m);
   for (const f of ['bin/keya.js', 'lib/cli-help.js', 'lib/tui.js', 'lib/jobs.js', 'lib/agent.js']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
     assert.ok(!src.includes("'Error: '"), f + ' tanpa prefix Error:');
   }
 });
 
-test('README landing ringkas: <=250 baris, tautan docs/changelog ada', () => {
+test('README landing ringkas: <=250 lines, tautan docs/changelog ada', () => {
   assert.ok(readme.split('\n').length <= 250, 'README landing page, bukan ensiklopedia');
   for (const m of readme.matchAll(/\]\((docs\/[a-z-]+\.md|CHANGELOG\.md)(#[^)]+)?\)/g)) {
     assert.ok(fs.existsSync(path.join(ROOT, m[1])), 'tautan docs ada: ' + m[1]);
@@ -282,7 +282,7 @@ test('README npm beda dari GitHub; npm pack menukar lalu memulihkan', () => {
   assert.strictEqual(pkg.scripts.postpack, 'node scripts/pack-readme.js restore');
 
   // Pack sungguhan di salinan temp (menukar README di ROOT bisa
-  // balapan dengan test lain yang membaca README): tarball berisi
+  // balapan dengan test lain yang reading README): tarball berisi
   // README versi npm, salinan pulih utuh sesudahnya.
   const salin = tmp('keya-pack-src-');
   for (const f of ['package.json', 'README.md', 'README.npm.md', 'LICENSE']) {
@@ -313,7 +313,7 @@ test('README npm beda dari GitHub; npm pack menukar lalu memulihkan', () => {
   if (npmMajor >= 7) {
     assert.strictEqual(isi.stdout, npmReadme, 'README di tarball = versi npm');
   } else {
-    // npm 6 (bawaan Node 13) tidak menjalankan prepack saat pack;
+    // npm 6 (bawaan Node 13) tidak running prepack saat pack;
     // tarball dari registry tetap versi npm karena diterbitkan
     // dengan npm modern. Di sini mekanisme tukarnya dibuktikan
     // langsung lewat script-nya.

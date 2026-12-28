@@ -16,27 +16,27 @@ const { InputTransformer } = require('../lib/multiline');
 
 test('2: auto eksplisit cakupan+durasi; sekali-jalan tanpa [a]', () => {
   assert.strictEqual(copy.autoScopeText('tulis'),
-    '— [a] auto sesi ini: kategori tulis saja (menulis/mengedit file) tanpa tanya lagi sampai keya keluar; kategori lain tetap ditanya');
+    '— [a] auto this session: tulis only (writing/editing file); others still asked');
   assert.strictEqual(copy.autoScopeText('bash'),
-    '— [a] auto sesi ini: kategori bash (shell penuh (tool bash, /bg, dan cek /goal) — bisa membaca file rahasia, menulis di luar project, dan mengubah hook/config) tanpa tanya lagi sampai keya keluar; kategori lain tetap ditanya, tapi shell penuh bisa menembusnya');
+    '— [a] auto this session: bash (full shell (bash, /bg, /goal check) — can read secret files, write outside project, edit hook/config); others still asked, shell can bypass');
   assert.strictEqual(copy.onceOnlyText(),
-    '— izin sekali ini saja; tidak ada auto untuk konfirmasi ini');
+    '— once only; no auto for this prompt');
   assert.strictEqual(copy.permissionPromptText({ width: 80, allowAuto: false }),
-    'Izinkan? [y] ya sekali ini · [n] tidak › ');
+    'Allow? [y] once · [n] no › ');
   assert.strictEqual(copy.permissionPromptText({ width: 80, allowAuto: true }),
-    'Izinkan? [y] ya sekali ini · [n] tidak · [a] auto sesi ini › ');
+    'Allow? [y] once · [n] no · [a] auto this session › ');
   assert.strictEqual(copy.permissionResultText('a', { autoCategory: 'tulis' }),
-    '✓ auto sesi ini aktif: kategori tulis saja; kategori lain tetap ditanya');
-  assert.strictEqual(copy.permissionResultText('y', {}), '✓ diizinkan sekali ini');
+    '✓ auto tulis this session; others still asked');
+  assert.strictEqual(copy.permissionResultText('y', {}), '✓ allowed once');
   assert.strictEqual(copy.permissionResultText('n', { aborted: true }),
-    '✗ ditolak (Ctrl+C/Esc) — tidak dijalankan');
+    '✗ denied (Ctrl+C/Esc) — not run');
 });
 
 test('14: parser jawaban izin menerima yes/ok, menolak typo/Enter/a sekali-jalan', () => {
   for (const v of ['y', 'ya', 'yes', 'ok', 'oke', ' Y ']) {
     assert.strictEqual(copy.parsePermissionAnswer(v, { allowAuto: false }), 'y', v);
   }
-  for (const v of ['n', 'no', 'tidak', 'batal', 'nggak']) {
+  for (const v of ['n', 'no', 'tidak', 'cancel', 'nggak']) {
     assert.strictEqual(copy.parsePermissionAnswer(v, { allowAuto: true }), 'n', v);
   }
   assert.strictEqual(copy.parsePermissionAnswer('a', { allowAuto: true }), 'a');
@@ -54,13 +54,13 @@ test('14: Esc tunggal di mode izin = jawaban n, Alt+Enter tetap submit', async (
   const flushed = [];
   const t = new InputTransformer({ onFlush: (s) => flushed.push(s) });
   t.multiline = false;
-  assert.strictEqual(t.feed('y\x1b\r'), 'y\r'); // Alt+Enter menjawab y
+  assert.strictEqual(t.feed('y\x1b\r'), 'y\r'); // Alt+Enter answering y
   t.feed('\x1b');
   await new Promise(r => setTimeout(r, 60));
   assert.deepStrictEqual(flushed, ['\x15n\r']);
 });
 
-test('3: placeholder provider tidak tampil sebagai provider aktif', () => {
+test('3: placeholder provider tidak tampil sebagai provider active', () => {
   const store = { activeProvider: 'default', providers: { default: { ...config.DEFAULTS } } };
   assert.strictEqual(config.isPlaceholderProvider('default', store.providers.default), true);
   assert.deepStrictEqual(config.configuredProviderNames(store), []);
@@ -81,7 +81,7 @@ test('3: placeholder provider tidak tampil sebagai provider aktif', () => {
     { baseURL: 'https://api.example.com/v1', apiKey: 'k', model: 'nama-model' }), false);
 });
 
-test('18: provider pertama lewat pipa langsung aktif, placeholder dibuang', () => {
+test('18: provider pertama lewat pipa langsung active, placeholder dibuang', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'keya-micro-'));
   const bin = path.join(__dirname, '..', 'bin', 'keya.js');
   const env = { ...process.env, HOME: home };
@@ -91,16 +91,16 @@ test('18: provider pertama lewat pipa langsung aktif, placeholder dibuang', () =
   out = execFileSync(process.execPath, [bin, 'provider', 'add',
     '--name', 'satu', '--base-url', 'https://api.example.net/v1', '--model', 'model-satu'],
   { env, encoding: 'utf8' });
-  assert.ok(out.includes('tersimpan dan langsung aktif (provider pertama)'), out);
+  assert.ok(out.includes('tersimpan dan langsung active (provider pertama)'), out);
   const cfg = JSON.parse(fs.readFileSync(path.join(home, '.keya', 'config.json'), 'utf8'));
   assert.strictEqual(cfg.activeProvider, 'satu');
   assert.deepStrictEqual(Object.keys(cfg.providers), ['satu']);
   out = execFileSync(process.execPath, [bin, 'provider', 'add',
     '--name', 'dua', '--base-url', 'https://api.example.org/v1', '--model', 'model-dua'],
   { env, encoding: 'utf8' });
-  assert.ok(out.includes('tersimpan, belum aktif'), out);
+  assert.ok(out.includes('tersimpan, belum active'), out);
   assert.ok(out.includes('keya provider use dua'), out);
-  // 16: hapus non-TTY tanpa --force ditolak dengan detail.
+  // 16: delete non-TTY tanpa --force denied dengan detail.
   const r = spawnSync(process.execPath, [bin, 'provider', 'remove', 'dua'],
     { env, encoding: 'utf8' });
   assert.strictEqual(r.status, 1);
@@ -109,50 +109,50 @@ test('18: provider pertama lewat pipa langsung aktif, placeholder dibuang', () =
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-test('19: error provider dipetakan + langkah berikut + detail ringkas', () => {
+test('19: error provider dipetakan + steps berikut + detail ringkas', () => {
   assert.match(copy.providerErrorText(401, 'bad key', { model: 'm' }),
-    /menolak kunci API \(HTTP 401\).*Periksa kunci API.*Detail provider: bad key/);
+    /menolak API key \(HTTP 401\).*Periksa API key.*Detail provider: bad key/);
   assert.match(copy.providerErrorText(403, ''), /melarang akses \(HTTP 403\)/);
   assert.match(copy.providerErrorText(404, ''), /tidak menemukan alamat\/model.*HTTP 404.*\/models/);
   assert.match(copy.providerErrorText(429, ''), /membatasi laju.*HTTP 429.*Tunggu/);
   assert.match(copy.providerErrorText(503, ''), /bermasalah \(HTTP 503\).*Coba lagi/);
   assert.match(copy.providerNetworkText('https://api.example.net/v1', 'ECONNREFUSED'),
-    /Tidak bisa menghubungi provider.*periksa koneksi internet dan alamat API/);
+    /Tidak bisa contacting provider.*periksa koneksi internet dan API URL/);
 });
 
-test('15+44: dashboard diff tersembunyi + status gagal tidak berlabel selesai', async () => {
+test('15+44: dashboard diff tersembunyi + status failed tidak berlabel done', async () => {
   const tui = new Tui({
     version: '0.0.0', cfg: { provider: 'p', model: 'm' }, cwd: process.cwd(),
     getMode: () => 'ask', onLine: async () => {},
   });
   tui.draw = () => {};
   tui.toolStart('write_file', { path: 'a.txt', content: 'x' }, {});
-  const diff = Array.from({ length: 15 }, (_, i) => `+ baris ${i}`).join('\n');
+  const diff = Array.from({ length: 15 }, (_, i) => `+ lines ${i}`).join('\n');
   const p = tui.waitPermission(`write_file: a.txt\n${diff}\n${copy.onceOnlyText()}`,
     null, { autoCategory: null });
   const lines = ui.strip(tui.execLines(90).join('\n'));
-  assert.ok(lines.includes('5 baris diff tersembunyi'), lines);
+  assert.ok(lines.includes('5 lines diff tersembunyi'), lines);
   assert.ok(lines.includes('/expand'), lines);
   assert.ok(lines.includes('Tolak bila kamu perlu meninjau'), lines);
-  assert.ok(lines.includes('[y] ya sekali ini'), lines);
+  assert.ok(lines.includes('[y] once'), lines);
   assert.ok(!lines.includes('[a] auto'), lines);
-  assert.ok(lines.includes('menunggu izin'), lines);
+  assert.ok(lines.includes('waiting izin'), lines);
   // Typo ditanya ulang, lalu yes diterima sebagai y.
   tui.input = 'yess'; tui.submit();
   assert.ok(ui.strip(tui.execLines(90).join('\n')).includes('Jawaban tidak dikenal'));
   tui.input = 'yes'; tui.submit();
   assert.strictEqual(await p, 'y');
-  tui.toolResult('write_file', 'gagal total', true, { path: 'a.txt' }, {});
+  tui.toolResult('write_file', 'failed total', true, { path: 'a.txt' }, {});
   const after = ui.strip(tui.execLines(90).join('\n'));
-  assert.ok(after.includes('✗ gagal'), after);
-  assert.ok(!after.includes('✗ selesai'), after);
-  assert.ok(after.includes('Tulis file'), after);
+  assert.ok(after.includes('✗ failed'), after);
+  assert.ok(!after.includes('✗ done'), after);
+  assert.ok(after.includes('Write file'), after);
 });
 
 test('20+47: HELP berkelompok muat HP; slash tak dikenal memberi saran', () => {
   const bin = path.join(__dirname, '..', 'bin', 'keya.js');
   const help = execFileSync(process.execPath, [bin, '--help'], { encoding: 'utf8' });
-  for (const cat of ['Pakai:', 'Contoh:', 'Provider dan model:', 'Skill:', 'Mode dan opsi sesi:', 'Config dan env:']) {
+  for (const cat of ['Usage:', 'Examples:', 'Provider & model:', 'Skill:', 'Modes & options:', 'Config & env:']) {
     assert.ok(help.includes(cat), cat);
   }
   assert.ok(help.includes('belum ada provider terkonfigurasi') || help.includes('Belum ada provider'), help);
@@ -164,7 +164,7 @@ test('20+47: HELP berkelompok muat HP; slash tak dikenal memberi saran', () => {
 
 test('21+48: gloss mode/trust tidak bertabrakan', () => {
   assert.strictEqual(copy.modeLabel('ask'), 'mode ask (tanya dulu sebelum aksi yang mengubah sesuatu)');
-  assert.strictEqual(copy.modeLabel('plan'), 'mode plan (project tidak diubah; web + baca file rahasia minta izin, todo ditolak)');
+  assert.strictEqual(copy.modeLabel('plan'), 'mode plan (project tidak diubah; web + baca file rahasia minta izin, todo denied)');
   assert.strictEqual(copy.modeLabel('yolo'), 'mode yolo (tanpa izin, shell penuh)');
   assert.match(copy.trustStatusText(false), /mode bawaan.*hash \(sidik isi/);
   assert.match(copy.trustStatusText(true), /mode ketat/);
@@ -173,14 +173,14 @@ test('21+48: gloss mode/trust tidak bertabrakan', () => {
 
 test('41-46: istilah, angka Indonesia, footer, picker, nama tool', () => {
   assert.strictEqual(copy.fmtInt(1234567), '1.234.567');
-  assert.strictEqual(copy.fmtDurationMs(1900), '1,9 dtk');
+  assert.strictEqual(copy.fmtDurationMs(1900), '1,9s');
   assert.strictEqual(copy.fmtBytes(12500), '12,2 KB');
   assert.strictEqual(copy.fmtTokens(4179), '4.179 tokens');
-  assert.strictEqual(copy.ACTIVE_MARK, '• aktif');
+  assert.strictEqual(copy.ACTIVE_MARK, '• active');
   assert.ok(copy.PICKER_HINT.includes('PgUp/PgDn') && copy.PICKER_HINT.includes('Ctrl+C'));
   assert.ok(copy.FILTER_PICKER_HINT.includes('Ctrl+U'));
-  assert.strictEqual(copy.toolHumanName('write_file'), 'Tulis file');
-  assert.strictEqual(copy.toolHumanName('bash'), 'Jalankan perintah');
+  assert.strictEqual(copy.toolHumanName('write_file'), 'Write file');
+  assert.strictEqual(copy.toolHumanName('bash'), 'Run command');
   assert.strictEqual(copy.toolHumanName('mcp__srv__tool'), 'Tool MCP srv/tool');
   const line = ui.fitStatusLine(
     { provider: 'prov', model: 'model-x', mode: 'ask', messages: 2, total: 4179 }, 40);

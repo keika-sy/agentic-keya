@@ -1,5 +1,5 @@
 'use strict';
-// Test prompt interaktif v0.13.0: selectList/filterSelect/textInput dengan
+// Test prompt interactive v0.13.0: selectList/filterSelect/textInput dengan
 // stream palsu (panah, j/k, jendela scroll, filter, mask, Esc/Ctrl+C +
 // terminal dipulihkan), wizard provider end-to-end mock, dan wizard teks
 // lama via pipa (non-TTY tidak berubah).
@@ -36,10 +36,10 @@ const DOWN = '\x1b[B', UP = '\x1b[A', ENTER = '\r', ESC = '\x1b', CTRLC = '\x03'
 
 test('selectList: panah bawah/atas + Enter memilih; j/k juga jalan', async () => {
   const { session, send } = fakeIO();
-  const p = session.selectList({ title: 'Pilihan', items: ['a', 'b', 'c'] });
+  const p = session.selectList({ title: 'Selectan', items: ['a', 'b', 'c'] });
   send(DOWN, DOWN, UP, ENTER);
   assert.strictEqual(await p, 'b');
-  const p2 = session.selectList({ title: 'Pilihan', items: ['a', 'b', 'c'] });
+  const p2 = session.selectList({ title: 'Selectan', items: ['a', 'b', 'c'] });
   send('j', 'j', 'k', ENTER);
   assert.strictEqual(await p2, 'b');
   session.close();
@@ -69,7 +69,7 @@ test('selectList: daftar 71 item = jendela scroll + indikator posisi', async () 
 
 test('selectList: Esc membatalkan + raw mode dipulihkan + kursor tampil', async () => {
   const { session, send, input, output } = fakeIO();
-  const p = session.selectList({ title: 'Pilihan', items: ['a', 'b'] });
+  const p = session.selectList({ title: 'Selectan', items: ['a', 'b'] });
   send(ESC);
   await assert.rejects(p, (e) => e instanceof CancelError && e.ctrlC === false);
   session.close();
@@ -79,7 +79,7 @@ test('selectList: Esc membatalkan + raw mode dipulihkan + kursor tampil', async 
 
 test('selectList: Ctrl+C membatalkan dengan ctrlC=true', async () => {
   const { session, send, input } = fakeIO();
-  const p = session.selectList({ title: 'Pilihan', items: ['a', 'b'] });
+  const p = session.selectList({ title: 'Selectan', items: ['a', 'b'] });
   send(CTRLC);
   await assert.rejects(p, (e) => e instanceof CancelError && e.ctrlC === true);
   session.close();
@@ -88,7 +88,7 @@ test('selectList: Ctrl+C membatalkan dengan ctrlC=true', async () => {
 
 test('filterSelect: ketik menyaring live, panah + Enter memilih hasil', async () => {
   const { session, send } = fakeIO();
-  const p = session.filterSelect({ title: 'Pilih model', items: ['model-a', 'model-beta', 'model-gamma', 'model-delta'] });
+  const p = session.filterSelect({ title: 'Select model', items: ['model-a', 'model-beta', 'model-gamma', 'model-delta'] });
   send('gamma', ENTER);
   assert.strictEqual(await p, 'model-gamma');
   session.close();
@@ -96,7 +96,7 @@ test('filterSelect: ketik menyaring live, panah + Enter memilih hasil', async ()
 
 test('filterSelect: hasil kosong + Enter = teks filter jadi nilai manual', async () => {
   const { session, send } = fakeIO();
-  const p = session.filterSelect({ title: 'Pilih model', items: ['model-a', 'model-b'] });
+  const p = session.filterSelect({ title: 'Select model', items: ['model-a', 'model-b'] });
   send('model-manual', ENTER);
   assert.strictEqual(await p, 'model-manual');
   session.close();
@@ -104,7 +104,7 @@ test('filterSelect: hasil kosong + Enter = teks filter jadi nilai manual', async
 
 test('filterSelect: backspace melonggarkan filter lagi', async () => {
   const { session, send } = fakeIO();
-  const p = session.filterSelect({ title: 'Pilih model', items: ['model-a', 'model-b'] });
+  const p = session.filterSelect({ title: 'Select model', items: ['model-a', 'model-b'] });
   send('model-ax', '\x7f', ENTER); // hasil kosong -> backspace -> cocok model-a
   assert.strictEqual(await p, 'model-a');
   session.close();
@@ -133,7 +133,7 @@ test('textInput mask: karakter asli tidak pernah tampil, ringkasan ***', async (
   session.close();
 });
 
-test('textInput validate: kosong ditolak dengan pesan, lalu diterima', async () => {
+test('textInput validate: kosong denied dengan msgs, lalu diterima', async () => {
   const { session, send, output } = fakeIO();
   const p = session.textInput({ label: 'Nama', validate: v => (v.trim() ? null : 'nama tidak boleh kosong') });
   send(ENTER, 'x', ENTER);
@@ -152,8 +152,8 @@ test('interactiveEnabled: hanya TTY dua sisi + TERM bukan dumb', () => {
 });
 
 // Wizard end-to-end dengan tombol terskrip dalam SATU kiriman (antrean
-// tombol sesi harus menyalurkan sisa ketikan ke langkah berikutnya).
-test('wizard interaktif e2e: nama→baseURL langsung→key→fetch→filter→simpan, tanpa preset', async () => {
+// tombol session harus menyalurkan sisa ketikan ke steps berikutnya).
+test('wizard interactive e2e: nama→baseURL langsung→key→fetch→filter→save, tanpa preset', async () => {
   const { session, send, output } = fakeIO();
   const store = { activeProvider: null, providers: {}, theme: 'default' };
   const fetchModels = async ({ baseURL, apiKey }) => {
@@ -168,10 +168,10 @@ test('wizard interaktif e2e: nama→baseURL langsung→key→fetch→filter→si
     'kunci-123', ENTER,             // apiKey mask
     ENTER,                          // Model: ambil daftar dari provider
   );
-  // fetch async: tunggu filterSelect aktif sebelum kirim filter
+  // fetch async: wait filterSelect active sebelum kirim filter
   await new Promise(r => setTimeout(r, 20));
   send('beta', ENTER,               // filter -> model-beta
-    ENTER);                         // Ringkasan: Simpan
+    ENTER);                         // Overview: Simpan
   const hasil = await p;
   session.close();
   assert.deepStrictEqual(hasil, {
@@ -182,18 +182,18 @@ test('wizard interaktif e2e: nama→baseURL langsung→key→fetch→filter→si
     fetchedModels: ['model-alpha', 'model-beta', 'model-gamma'],
   });
   assert.ok(!output.text().includes('kunci-123'), 'apiKey tidak tampil di layar wizard');
-  assert.ok(!/preset/i.test(output.text()), 'langkah preset tidak tampil');
+  assert.ok(!/preset/i.test(output.text()), 'steps preset tidak tampil');
 });
 
-test('wizard interaktif: baseURL tidak valid ditolak, lalu URL valid diterima', async () => {
+test('wizard interactive: baseURL tidak valid denied, lalu URL valid diterima', async () => {
   const { session, send, output } = fakeIO();
   const store = { activeProvider: null, providers: {}, theme: 'default' };
   const p = providerAddInteractive(store, {}, { session, fetchModels: async () => [], log: () => {} });
   send(
     'provider-contoh', ENTER,
-    'bukan-url', ENTER,              // ditolak dengan pesan validasi
+    'bukan-url', ENTER,              // denied dengan msgs validasi
     '\x15',                          // Ctrl+U: bersihkan isian salah
-    'ftp://api.example.com/v1', ENTER, // skema selain http/https juga ditolak
+    'ftp://api.example.com/v1', ENTER, // skema selain http/https juga denied
     '\x15',
     'https://api.example.com/v1', ENTER,
     ENTER,                           // apiKey kosong
@@ -205,10 +205,10 @@ test('wizard interaktif: baseURL tidak valid ditolak, lalu URL valid diterima', 
   session.close();
   assert.strictEqual(hasil.baseURL, 'https://api.example.com/v1');
   assert.ok(output.text().includes('Alamat API harus URL http:// atau https:// yang valid'), output.text());
-  assert.ok(!/preset/i.test(output.text()), 'langkah preset tidak tampil');
+  assert.ok(!/preset/i.test(output.text()), 'steps preset tidak tampil');
 });
 
-test('wizard interaktif: nama sudah ada -> pilih tidak = batal, tidak ada nilai', async () => {
+test('wizard interactive: nama sudah ada -> select tidak = cancel, tidak ada nilai', async () => {
   const { session, send } = fakeIO();
   const store = {
     activeProvider: 'provider-contoh',
@@ -221,7 +221,7 @@ test('wizard interaktif: nama sudah ada -> pilih tidak = batal, tidak ada nilai'
   session.close();
 });
 
-test('wizard interaktif: fetch gagal -> manual; Ubah model mengulang langkah model', async () => {
+test('wizard interactive: fetch failed -> manual; Ubah model mengulang steps model', async () => {
   const { session, send } = fakeIO();
   const store = { activeProvider: null, providers: {}, theme: 'default' };
   const fetchModels = async () => { throw new Error('HTTP 401'); };
@@ -229,10 +229,10 @@ test('wizard interaktif: fetch gagal -> manual; Ubah model mengulang langkah mod
   const p = providerAddInteractive(store, {}, { session, fetchModels, log: (s) => logs.push(ui.strip(s)) });
   send('provider-lain', ENTER,
     'https://api.example.net/v1', ENTER, ENTER, // baseURL langsung, apiKey kosong
-    ENTER); // ambil daftar -> gagal
+    ENTER); // ambil daftar -> failed
   await new Promise(r => setTimeout(r, 20));
-  send('model-salah', ENTER,   // manual (sesudah fetch gagal)
-    DOWN, DOWN, DOWN, DOWN, ENTER, // Ringkasan: Ubah model (lewat nama/alamat/kunci)
+  send('model-salah', ENTER,   // manual (sesudah fetch failed)
+    DOWN, DOWN, DOWN, DOWN, ENTER, // Overview: Ubah model (lewat nama/alamat/kunci)
     DOWN, ENTER,               // Model: ketik manual
     'model-benar', ENTER,
     ENTER);                    // Simpan
@@ -244,18 +244,18 @@ test('wizard interaktif: fetch gagal -> manual; Ubah model mengulang langkah mod
   assert.ok(logs.some(l => l.includes('Gagal ambil daftar model: HTTP 401')));
 });
 
-test('wizard interaktif: Ctrl+C di tengah melempar CancelError, store utuh', async () => {
+test('wizard interactive: Ctrl+C di tengah melempar CancelError, store utuh', async () => {
   const { session, send } = fakeIO();
   const store = { activeProvider: null, providers: {}, theme: 'default' };
   const p = providerAddInteractive(store, {}, { session, fetchModels: async () => [], log: () => {} });
-  send('provider-contoh', ENTER, CTRLC); // batal di langkah baseURL
+  send('provider-contoh', ENTER, CTRLC); // cancel di steps baseURL
   await assert.rejects(p, (e) => e instanceof CancelError && e.ctrlC === true);
   session.close();
   assert.deepStrictEqual(store.providers, {});
 });
 
 // Non-TTY: wizard teks langsung isi baseURL (pipa stdin), config 0600.
-test('pipa: wizard teks tanpa preset + baseURL invalid ditolak lalu diperbaiki', () => {
+test('pipa: wizard teks tanpa preset + baseURL invalid denied lalu diperbaiki', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'keya-wiz-'));
   const input = ['pipaprovider', 'bukan-url', 'https://api.example.com/v1', 'kunci-pipa', 'n', 'model-pipa', 's', ''].join('\n');
   const out = execFileSync(process.execPath, [path.join(__dirname, '..', 'bin', 'keya.js'), 'provider', 'add'], {
@@ -265,7 +265,7 @@ test('pipa: wizard teks tanpa preset + baseURL invalid ditolak lalu diperbaiki',
   assert.ok(out.includes('Alamat API / baseURL (mis. https://api.example.com/v1):'), out);
   assert.ok(out.includes('Alamat API harus URL http:// atau https:// yang valid'), out);
   assert.ok(!/preset/i.test(out), out);
-  assert.ok(out.includes('Provider "pipaprovider" tersimpan dan langsung aktif (provider pertama)'), out);
+  assert.ok(out.includes('Provider "pipaprovider" tersimpan dan langsung active (provider pertama)'), out);
   const cfgPath = path.join(home, '.keya', 'config.json');
   const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
   assert.strictEqual(cfg.providers.pipaprovider.baseURL, 'https://api.example.com/v1');

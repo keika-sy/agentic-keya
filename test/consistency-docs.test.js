@@ -62,7 +62,7 @@ test('22+53: contoh custom command docs tidak bentrok builtin dan benar-benar ja
   for (const m of allDocs.matchAll(/commands\/([a-z][a-z0-9_-]*)\.md/g)) {
     assert.ok(!builtins.includes(m[1]), 'contoh command /' + m[1] + ' bukan builtin');
   }
-  // Contoh persis dari docs/fitur.md diekstrak lalu dijalankan.
+  // Examples persis dari docs/fitur.md diekstrak lalu dijalankan.
   const block = fitur.match(/<!-- \.keya\/commands\/([a-z-]+)\.md -->\n([\s\S]*?)```/);
   assert.ok(block, 'contoh command ada di fitur.md');
   const [, name, body] = block;
@@ -85,14 +85,14 @@ test('23+53: install.sh menerima Node >= engines, shebang Termux+Linux, contoh u
   const sh = read('install.sh');
   const minNode = pkg.engines.node.replace(/[^0-9]/g, '');
   assert.strictEqual(sh.split('\n')[0], '#!/usr/bin/env sh', 'shebang env: Linux + Termux (termux-exec)');
-  assert.ok(sh.includes('-lt ' + minNode), 'cek mayor Node < ' + minNode + ' ditolak');
+  assert.ok(sh.includes('-lt ' + minNode), 'cek mayor Node < ' + minNode + ' denied');
   assert.ok(!/>=\s*18|≥\s*18/.test(sh), 'tidak ada klaim Node >= 18');
   assert.ok(!allDocs.includes('Node.js >= 18') && !allDocs.includes('Node.js ≥ 18'));
   for (const doc of [readme, mulai]) {
     assert.ok(doc.includes('git pull && ./install.sh'), 'contoh update sama');
     assert.ok(doc.includes('install.sh` jalan di Termux dan Linux'), 'install.sh dua platform disebut');
   }
-  // Jalankan sungguhan dengan node/npm stub: Node 13 diterima, 12 ditolak.
+  // Jalankan sungguhan dengan node/npm stub: Node 13 diterima, 12 denied.
   const dir = tmp('keya-v0312-install-');
   fs.copyFileSync(path.join(ROOT, 'install.sh'), path.join(dir, 'install.sh'));
   const stub = path.join(dir, 'stub');
@@ -117,7 +117,7 @@ test('23+53: install.sh menerima Node >= engines, shebang Termux+Linux, contoh u
 
 test('52+53: kunci config docs = kode (KNOWN_FIELDS + per provider), dan benar-benar dibaca', () => {
   const { KNOWN_FIELDS } = require('../lib/config');
-  const sec = mulai.split('## Konfigurasi')[1].split('### Environment variable')[0];
+  const sec = mulai.split('## Config')[1].split('### Environment variable')[0];
   for (const key of KNOWN_FIELDS) {
     assert.ok(sec.includes('`' + key + '`'), 'kunci config terdokumentasi: ' + key);
   }
@@ -157,7 +157,7 @@ test('52+53: kunci config docs = kode (KNOWN_FIELDS + per provider), dan benar-b
 });
 
 test('49: tabel keamanan lengkap — trust eksekusi, env tersaring, jalur eksekusi', () => {
-  const table = keamanan.split('## Perlindungan per jalur')[1].split('\n## ')[0];
+  const table = keamanan.split('## Per-path protection')[1].split('\n## ')[0];
   for (const s of ['Hook project', 'Server MCP project', 'izin terpisah sekali per hash',
     'environment proses anak disaring', 'KEYA_ENV_ALLOW', 'bash', 'job background',
     'cek `/goal`', 'Item prompt project', 'Subagent', 'Web', 'Config', '/doctor']) {
@@ -189,7 +189,7 @@ test('50: panduan test menyebut runner Node 13; scripts/ terdaftar di arsitektur
 
 test('51+rendah: klaim config/doctor berkualifikasi; cakupan doctor sama antar docs', () => {
   assert.ok(!allDocs.includes('tidak tersentuh update'), 'klaim mutlak config hilang');
-  assert.match(allDocs, /Update tidak menghapus atau menimpa config/);
+  assert.match(allDocs, /Update tidak mengdelete atau menimpa config/);
   // CHANGELOG adalah sejarah, bukan klaim saat ini — dikecualikan.
   const currentDocs = allDocs.replace(changelog, '');
   assert.ok(!/doctor[^\n]*read-only/i.test(currentDocs), 'doctor tidak lagi diklaim read-only mutlak');
@@ -199,7 +199,7 @@ test('51+rendah: klaim config/doctor berkualifikasi; cakupan doctor sama antar d
     assert.ok(doc.includes(scope), 'cakupan doctor sama di ' + name);
   }
   assert.ok(binSrc.includes(scope), 'cakupan doctor sama di bantuan CLI');
-  assert.match(fitur, /menghubungi provider/);
+  assert.match(fitur, /contacting provider/);
 });
 
 test('57: lint zero-deps sebagai npm script + CONTRIBUTING ada dan tertaut', () => {
@@ -225,7 +225,7 @@ test('58: kriteria sunset Node 13 tertulis di roadmap + pengembangan', () => {
 
 test('rendah: slogan izin terkualifikasi, alias trust longgar, state path lengkap, diagram trust benar', () => {
   assert.match(readme, /izin terpisah per hash khusus eksekusi/);
-  assert.match(readme, /item prompt project aktif bawaan/);
+  assert.match(readme, /item prompt project active bawaan/);
   assert.match(fitur, /\/trust longgar` adalah alias lama `\/trust bawaan`/);
   assert.match(mulai, /alias lama `longgar`/);
   for (const p of ['~/.keya/config.json.lock', '~/.keya/checkpoints/<id>/',
@@ -240,7 +240,7 @@ test('rendah: slogan izin terkualifikasi, alias trust longgar, state path lengka
   assert.match(arsitektur, /Gate itu tidak\nmelindungi pemuatan ekstensi/);
 });
 
-test('rendah: empty state menyebut langkah berikut', () => {
+test('rendah: empty state menyebut steps berikut', () => {
   const home = tmp('keya-v0312-home-');
   const proj = tmp('keya-v0312-proj-');
   fs.mkdirSync(path.join(home, '.keya'), { recursive: true });
@@ -254,9 +254,9 @@ test('rendah: empty state menyebut langkah berikut', () => {
     encoding: 'utf8', timeout: 30000,
   });
   const out = stripAnsi(r.stdout + r.stderr);
-  for (const s of ['kirim pesan dulu, lalu /copy', 'ubah file lewat keya dulu, lalu /diff',
-    'mulai chat dulu, lalu /resume', 'daftar perubahan sesi ini: /diff',
+  for (const s of ['kirim msgs dulu, lalu /copy', 'ubah file lewat keya dulu, lalu /diff',
+    'mulai chat dulu, lalu /resume', 'daftar perubahan session ini: /diff',
     'Mulai: /goal <kondisi>', 'Tidak ada command/rule/agent/hook/skill/instruksi/server MCP project']) {
-    assert.ok(out.includes(s), 'empty state langkah berikut: ' + s + '\n' + out.slice(-2000));
+    assert.ok(out.includes(s), 'empty state steps berikut: ' + s + '\n' + out.slice(-2000));
   }
 });

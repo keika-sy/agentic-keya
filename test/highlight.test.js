@@ -1,6 +1,6 @@
 'use strict';
 // Test v0.20.0 — syntax highlighting penuh (lib/highlight.js): tokenizer
-// per bahasa, state lintas baris, palet tema, diff simbol berwarna, toggle
+// per bahasa, state lintas lines, palet tema, diff simbol berwarna, toggle
 // KEYA_SYNTAX//syntax, performa, PTY jawaban blok python+js.
 const fs = require('fs');
 const os = require('os');
@@ -102,7 +102,7 @@ test('round-trip: strip ANSI = teks asli persis, semua bahasa', () => {
     go: 'm := map[string]int{"a": 1}\nfor k, v := range m { _ = k; _ = v }',
     rust: 'impl<T: Clone> Kotak<T> { fn ambil(&self) -> &T { &self.isi } }',
     php: '<?php foreach ($xs as $x) { echo $x->nama ?? "anon"; }',
-    sql: "INSERT INTO t (a, b) VALUES ('x''y', 42); -- selesai",
+    sql: "INSERT INTO t (a, b) VALUES ('x''y', 42); -- done",
     yaml: 'daftar:\n  - nama: satu\n    nilai: [1, 2]\n  - nama: dua',
     toml: '[paket]\nnama = "keya"\nversi = "0.20.0"\ndeps = []',
     markdown: '## Sub\n\n- **tebal** `kode` [x](https://a.b) ~~coret~~',
@@ -117,11 +117,11 @@ test('round-trip: strip ANSI = teks asli persis, semua bahasa', () => {
   }
 });
 
-test('state lintas baris: komentar blok, template, triple-quote, heredoc, script HTML', () => {
+test('state lintas lines: komentar blok, template, triple-quote, heredoc, script HTML', () => {
   const h1 = hl.createHighlighter('js');
   assert.ok(h1.line('/* mulai').includes(hl.PALETTES.default.comment));
   assert.ok(h1.line('tengah komentar').includes(hl.PALETTES.default.comment));
-  assert.ok(h1.line('selesai */ const a = 1;').includes(hl.PALETTES.default.keyword));
+  assert.ok(h1.line('done */ const a = 1;').includes(hl.PALETTES.default.keyword));
   const h2 = hl.createHighlighter('js');
   h2.line('const s = `satu ${x}');
   assert.ok(h2.line('dua ${y} tiga`;').includes(hl.PALETTES.default.string));
@@ -185,7 +185,7 @@ test('markdown fence python/js ter-highlight di kotak; asing + syntax off polos'
 test('diff izin: hanya simbol −/+ berwarna tanpa latar, stack + side, mono, syntax off', () => {
   const summary = 'write_file: src/app.py (90 char)\n  import os\n- def halo(nama):\n-     return "halo " + nama\n+ def halo(nama: str) -> str:\n+     return f"halo {nama}!"';
   const stack = ui.permissionBox(summary, 64, { color: true, syntax: true });
-  assert.ok(!stack.includes('48;'), 'nol latar baris penuh: ' + JSON.stringify(stack));
+  assert.ok(!stack.includes('48;'), 'nol latar lines penuh: ' + JSON.stringify(stack));
   assert.ok(stack.includes('\x1b[1;38;5;203m−\x1b[0m '), 'simbol − merah terang tebal saja');
   assert.ok(stack.includes('\x1b[1;38;5;82m+\x1b[0m '), 'simbol + hijau terang tebal saja');
   assert.ok(stack.includes(hl.PALETTES.default.keyword), 'token keyword tetap ter-highlight');
@@ -212,7 +212,7 @@ test('diff izin: hanya simbol −/+ berwarna tanpa latar, stack + side, mono, sy
   assert.ok(!mono.join('').includes('48;') && !mono.join('').includes('38;5'));
   assert.ok(mono[0].includes('\x1b[1m−\x1b[0m '), 'mono simbol − tebal saja');
   assert.ok(mono[1].includes('\x1b[1m+\x1b[0m '), 'mono simbol + tebal saja');
-  // Wrap baris diff panjang: lanjutan menjorok sejajar isi kode
+  // Wrap lines diff panjang: lanjutan menjorok sejajar isi kode
   // (hanging indent sesudah simbol), nol latar, lebar tetap rapi.
   const long = ui.diffStackLines(['+     req = urllib.request.Request(url, data=data, headers=headers, method=method)'], 48, { lang: 'py', color: true, syntax: true });
   assert.ok(long.length > 1);
@@ -221,14 +221,14 @@ test('diff izin: hanya simbol −/+ berwarna tanpa latar, stack + side, mono, sy
   assert.match(strip(long[1]), /^ {6}\S/, 'lanjutan sejajar isi kode: ' + JSON.stringify(strip(long[1])));
 });
 
-test('performa: blok 500 baris ter-highlight cepat', () => {
+test('performa: blok 500 lines ter-highlight cepat', () => {
   const code = Array.from({ length: 500 }, (_, i) =>
-    `function f${i}(x) { const s = "nilai ${i}"; return x + ${i}; } // baris ${i}`).join('\n');
+    `function f${i}(x) { const s = "nilai ${i}"; return x + ${i}; } // lines ${i}`).join('\n');
   const t0 = Date.now();
   const out = hl.highlightBlock(code, 'js');
   const ms = Date.now() - t0;
   assert.strictEqual(strip(out), code);
-  assert.ok(ms < 1000, `500 baris butuh ${ms}ms`);
+  assert.ok(ms < 1000, `500 lines butuh ${ms}ms`);
 });
 
 test('PTY: jawaban blok python + js tampil ter-highlight di kotak', { timeout: 30000 }, async (t) => {
@@ -242,7 +242,7 @@ class H(BaseHTTPRequestHandler):
         self.rfile.read(int(self.headers.get('Content-Length', 0)))
         self.send_response(200); self.send_header('Content-Type', 'text/event-stream'); self.end_headers()
         def ev(d): return ('data: ' + json.dumps(d) + '\\n\\n').encode()
-        content = 'Contoh:\\n\\n\`\`\`python\\ndef halo(nama):\\n    return f"halo {nama}"\\n\`\`\`\\n\\n\`\`\`js\\nconst pesan = halo("keya");\\n\`\`\`\\n'
+        content = 'Examples:\\n\\n\`\`\`python\\ndef halo(nama):\\n    return f"halo {nama}"\\n\`\`\`\\n\\n\`\`\`js\\nconst msgs = halo("keya");\\n\`\`\`\\n'
         self.wfile.write(ev({'choices': [{'delta': {'content': content}}]}))
         self.wfile.write(ev({'choices': [], 'usage': {'total_tokens': 5}}))
         self.wfile.write(b'data: [DONE]\\n\\n'); self.wfile.flush()
@@ -291,5 +291,5 @@ print(re.sub(r'\\x1b\\[[0-9;?]*[A-Za-z]', '', raw))
   assert.ok(out.includes('RAW_HAS_KEYWORD'), out);
   assert.ok(out.includes('RAW_HAS_STRING'), out);
   assert.ok(out.includes('def halo(nama):'), out);
-  assert.ok(out.includes('const pesan = halo("keya");'), out);
+  assert.ok(out.includes('const msgs = halo("keya");'), out);
 });

@@ -7,7 +7,7 @@ const path = require('path');
 const { diffText, diffOps } = require('../lib/diff');
 const { expandAtFiles } = require('../lib/atfile');
 
-test('diff: contoh kecil — baris berubah jadi - dan +', () => {
+test('diff: contoh kecil — lines berubah jadi - dan +', () => {
   const out = diffText('satu\ndua\ntiga', 'satu\nDUA\ntiga');
   assert.match(out, /^- dua$/m);
   assert.match(out, /^\+ DUA$/m);

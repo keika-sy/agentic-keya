@@ -1,6 +1,6 @@
 'use strict';
 // Test v0.24.8 — pilihan model/provider tersimpan permanen ke config.
-// Bug: picker /model hanya mengubah memori sesi; keluar-masuk keya
+// Bug: picker /model hanya mengubah memori session; quit-masuk keya
 // model balik ke lama dan banner menampilkan nama basi.
 const fs = require('fs');
 const os = require('os');
@@ -61,16 +61,16 @@ test('pipa: picker nomor + /model <nama> + /provider tersimpan, field lain utuh,
 
   out = runPipe(home, proj, '/provider\n2\n/exit\n');
   assert.match(out, /grup\/model-03 · satu/, 'banner sebelum ganti provider konsisten');
-  assert.match(out, /\[provider aktif: dua · model grup\/model-07 · tersimpan di config\]/);
+  assert.match(out, /\[provider active: dua · model grup\/model-07 · tersimpan di config\]/);
   cfg = readConfig(home);
-  assert.strictEqual(cfg.activeProvider, 'dua', 'provider aktif tertulis ke config');
+  assert.strictEqual(cfg.activeProvider, 'dua', 'provider active tertulis ke config');
   assert.strictEqual(cfg.providers.satu.model, 'grup/model-03', 'model provider lama tidak ikut berubah');
 
   out = runPipe(home, proj, '/exit\n');
   assert.match(out, /grup\/model-07 · dua/, 'banner restart memakai provider + model tersimpan');
 });
 
-test('restart: request chat memakai model hasil pilihan sesi sebelumnya', async () => {
+test('restart: request chat memakai model hasil pilihan session sebelumnya', async () => {
   const requests = [];
   const srv = http.createServer((req, res) => {
     let body = '';
@@ -112,7 +112,7 @@ test('restart: request chat memakai model hasil pilihan sesi sebelumnya', async 
       child.on('exit', () => { clearInterval(timer); resolve(stripAnsi(buf)); });
       child.stdin.write('halo\n');
     });
-    assert.match(out, /grup\/model-04 · satu/, 'banner sesi baru model pilihan');
+    assert.match(out, /grup\/model-04 · satu/, 'banner session baru model pilihan');
     assert.strictEqual(requests.length, 1);
     assert.strictEqual(requests[0].model, 'grup/model-04', 'request memakai model tersimpan');
   } finally {
@@ -120,27 +120,27 @@ test('restart: request chat memakai model hasil pilihan sesi sebelumnya', async 
   }
 });
 
-test('gagal menulis config: peringatan jujur, sesi tetap model baru, config lama utuh', () => {
+test('failed writing config: peringatan jujur, session tetap model baru, config lama utuh', () => {
   const home = tmp('keya-persist-fail-home-');
   const proj = tmp('keya-persist-fail-proj-');
   writeConfig(home);
   // Root mengabaikan chmod read-only, jadi kegagalan rename disuntik
   // lewat preload yang hanya menggagalkan penulisan config.json.
-  const preload = path.join(proj, 'gagal-tulis.js');
+  const preload = path.join(proj, 'failed-tulis.js');
   fs.writeFileSync(preload, `'use strict';
 const fs = require('fs');
 const orig = fs.renameSync;
 fs.renameSync = (a, b) => {
-  if (String(b).endsWith('config.json')) throw Object.assign(new Error('izin ditolak uji'), { code: 'EACCES' });
+  if (String(b).endsWith('config.json')) throw Object.assign(new Error('izin denied uji'), { code: 'EACCES' });
   return orig(a, b);
 };
 `);
   const out = runPipe(home, proj, '/model satu/grup/model-03\n/models\nq\n/exit\n', {}, ['-r', preload]);
-  assert.match(out, /model: grup\/model-03 · provider: satu \(⚠ tidak tersimpan ke config \(izin ditolak uji \(kode EACCES\)\) — berlaku sesi ini saja\)/);
-  assert.match(out, /• aktif grup\/model-03/, 'sesi tetap memakai model baru walau gagal simpan');
+  assert.match(out, /model: grup\/model-03 · provider: satu \(⚠ tidak tersimpan ke config \(izin denied uji \(kode EACCES\)\) — berlaku session ini saja\)/);
+  assert.match(out, /• active grup\/model-03/, 'session tetap memakai model baru walau failed save');
   const cfg = readConfig(home);
   assert.strictEqual(cfg.providers.satu.model, 'grup/model-00', 'config lama tidak rusak/setengah tertulis');
   assert.strictEqual(cfg.providers.satu.apiKey, 'kunci-uji-rahasia');
   const sisa = fs.readdirSync(path.join(home, '.keya')).filter(n => n.includes('.tmp-'));
-  assert.deepStrictEqual(sisa, [], 'file sementara dibersihkan saat gagal');
+  assert.deepStrictEqual(sisa, [], 'file sementara dibersihkan saat failed');
 });

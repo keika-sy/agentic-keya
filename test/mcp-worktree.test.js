@@ -1,5 +1,5 @@
 'use strict';
-// Perilaku trust lama kini mode ketat (bawaan v0.29.11 percaya).
+// Behavior trust lama kini mode ketat (bawaan v0.29.11 percaya).
 process.env.KEYA_TRUST_PROJECT = '0';
 // Test v0.29.0 — Fase 4: MCP client stdio (.keya/mcp.json + ~/.keya/mcp.json,
 // trust project, gate izin, timeout/error jujur) + worktree
@@ -99,7 +99,7 @@ test('mcp discover: global+project, project menang, entri rusak dilewati, timeou
   assert.strictEqual(byName.bersama.command, 'cmd-project');
   assert.ok(byName.bersama.timeout <= 300, 'timeout dibatasi maks 300: ' + byName.bersama.timeout);
   assert.strictEqual(byName.proyek.timeout, 5);
-  assert.strictEqual(byName.proyek.trusted, false, 'server project belum dipercaya');
+  assert.strictEqual(byName.proyek.trusted, false, 'server project untrusted');
   assert.ok(!byName.rusak && !byName['nama aneh!'], 'entri rusak tidak jadi server');
   assert.ok(r.problems.length >= 2, 'masalah dilaporkan: ' + JSON.stringify(r.problems));
   assert.ok(r.overridden.some(o => o.name === 'bersama'));
@@ -180,7 +180,7 @@ test('mcp project belum trust: tidak di-start, sesudah trust jalan; config berub
   } finally { await mgr.closeAll(); }
 });
 
-test('mcp timeout + server mati: error jujur, sesi lanjut, restart panggilan berikut', async () => {
+test('mcp timeout + server mati: error jujur, session lanjut, restart panggilan berikut', async () => {
   const { createMcpManager } = require('../lib/mcp');
   const home = tmp('keya-v029-home-');
   const proj = tmp('keya-v029-proj-');
@@ -190,7 +190,7 @@ test('mcp timeout + server mati: error jujur, sesi lanjut, restart panggilan ber
     await mgr.toolDefs();
     await assert.rejects(() => mgr.callTool('mcp__dummy__lambat', {}), /timeout/i);
     assert.strictEqual(await mgr.callTool('mcp__dummy__sapa', { nama: 'B' }), 'halo B', 'sesudah timeout server tetap bisa dipanggil');
-    await assert.rejects(() => mgr.callTool('mcp__dummy__mati', {}), /mati|keluar|putus/i);
+    await assert.rejects(() => mgr.callTool('mcp__dummy__mati', {}), /mati|quit|putus/i);
     assert.strictEqual(await mgr.callTool('mcp__dummy__sapa', { nama: 'C' }), 'halo C', 'server di-restart panggilan berikut');
   } finally { await mgr.closeAll(); }
 });
@@ -211,7 +211,7 @@ test('mcp command tidak ada: status error jujur, toolDefs kosong, tidak throw', 
 });
 
 // ---------- MCP: gate izin ----------
-test('mcp gate: plan menolak, ask prompt, yolo lolos, non-interaktif menolak', async () => {
+test('mcp gate: plan menolak, ask prompt, yolo lolos, non-interactive menolak', async () => {
   const { checkPermission } = require('../lib/agent');
   const name = 'mcp__dummy__sapa';
   const plan = await checkPermission({ mode: 'plan', interactive: true, ask: async () => 'y' }, name, { nama: 'A' }, '/tmp');
@@ -220,17 +220,17 @@ test('mcp gate: plan menolak, ask prompt, yolo lolos, non-interaktif menolak', a
   const askNo = await checkPermission(
     { mode: 'ask', interactive: true, auto: false, ask: async (s) => { summary = s; return 'n'; } },
     name, { nama: 'A' }, '/tmp');
-  assert.match(String(askNo), /Ditolak/);
+  assert.match(String(askNo), /Denied/);
   assert.match(summary, /mcp__dummy__sapa/, 'prompt izin menyebut tool MCP: ' + summary);
   assert.strictEqual(await checkPermission(
     { mode: 'ask', interactive: true, auto: false, ask: async () => 'y' }, name, {}, '/tmp'), true);
   assert.strictEqual(await checkPermission(gateYolo(), name, {}, '/tmp'), true);
   const nonInt = await checkPermission(
     { mode: 'ask', interactive: false, auto: false, ask: async () => 'y' }, name, {}, '/tmp');
-  assert.match(String(nonInt), /Ditolak.*--yolo/);
+  assert.match(String(nonInt), /Denied.*--yolo/);
 });
 
-test('mcp runTurn: tool terekspos ke model, hasil balik; plan ditolak tanpa memanggil server', async () => {
+test('mcp runTurn: tool terekspos ke model, hasil balik; plan denied tanpa memanggil server', async () => {
   const { runTurn } = require('../lib/agent');
   const { createMcpManager } = require('../lib/mcp');
   const home = tmp('keya-v029-home-');
@@ -251,14 +251,14 @@ test('mcp runTurn: tool terekspos ke model, hasil balik; plan ditolak tanpa mema
     await runTurn(cfg, messages, { cwd: proj, home, gate: gateYolo(), out: outSink(), mcp: mgr });
     assert.ok(requests[0].tools.some(t => t.function.name === 'mcp__dummy__sapa'), 'tool MCP ditawarkan ke model');
     assert.match(messages.find(m => m.role === 'tool').content, /halo Pengguna/);
-    // Mode plan: tool tetap ditawarkan tapi eksekusi ditolak gate, server tidak dipanggil lagi.
+    // Mode plan: tool tetap ditawarkan tapi eksekusi denied gate, server tidak dipanggil lagi.
     const callsBefore = fs.readFileSync(logFile, 'utf8').split('tools/call').length;
     const messages2 = [{ role: 'system', content: 'sys' }, { role: 'user', content: 'sapa lagi' }];
     await runTurn(cfg, messages2, {
       cwd: proj, home, out: outSink(), mcp: mgr,
       gate: { mode: 'plan', interactive: false, auto: false, ask: async () => 'n' },
     });
-    assert.match(messages2.find(m => m.role === 'tool').content, /Ditolak: mode plan/);
+    assert.match(messages2.find(m => m.role === 'tool').content, /Denied: mode plan/);
     assert.strictEqual(fs.readFileSync(logFile, 'utf8').split('tools/call').length, callsBefore,
       'plan: tools/call tidak sampai ke server');
   } finally { await mgr.closeAll(); srv.close(); }
@@ -272,7 +272,7 @@ test('pipa: /mcp belum trust -> /trust mcp/dummy -> /mcp daftar tool; doctor men
   writeMcp(proj, '.keya/mcp.json', { dummy: dummyServer() });
   const r = runPipe(home, proj, '/mcp\n/trust mcp/dummy\n/mcp\n/doctor\n/exit\n');
   assert.match(r.out, /dummy/, r.out);
-  assert.match(r.out, /belum dipercaya/, 'status trust tampil: ' + r.out);
+  assert.match(r.out, /untrusted/, 'status trust tampil: ' + r.out);
   assert.match(r.out, /\/trust mcp\/dummy/, 'petunjuk trust mcp: ' + r.out);
   assert.match(r.out, /mcp__dummy__sapa/, 'sesudah trust daftar tool tampil: ' + r.out);
   assert.match(r.out, /MCP/i, 'doctor memeriksa MCP: ' + r.out);
@@ -290,13 +290,13 @@ test('doctor: config MCP rusak + belum trust dilaporkan tanpa men-start server',
   try {
     const r = await runDoctor({ cfg: { provider: 'satu', baseURL: 'http://127.0.0.1:9/v1', apiKey: 'x', model: 'm' }, cwd: proj, home });
     assert.match(r.text, /MCP/, r.text);
-    assert.match(r.text, /belum dipercaya.*dummy|dummy.*belum dipercaya/s, r.text);
+    assert.match(r.text, /untrusted.*dummy|dummy.*untrusted/s, r.text);
     assert.ok(!fs.existsSync(logFile), 'doctor tidak men-start server');
   } finally { process.env.HOME = oldHome; }
 });
 
 // ---------- Worktree ----------
-test('worktree: new/list/rm, duplikat ditolak, branch dipertahankan tanpa --branch', () => {
+test('worktree: new/list/rm, duplikat denied, branch dipertahankan tanpa --branch', () => {
   const { createWorktree, listWorktrees, removeWorktree } = require('../lib/worktree');
   const { proj, git } = gitRepo();
   const wt = createWorktree({ cwd: proj, name: 'fitur-a' });
@@ -307,7 +307,7 @@ test('worktree: new/list/rm, duplikat ditolak, branch dipertahankan tanpa --bran
   const list = listWorktrees({ cwd: proj });
   assert.ok(list.some(w => w.name === 'fitur-a' && w.branch === 'keya/fitur-a' && !w.dirty), JSON.stringify(list));
   const rm = removeWorktree({ cwd: proj, name: 'fitur-a' });
-  assert.ok(!fs.existsSync(wt.path), 'worktree terhapus');
+  assert.ok(!fs.existsSync(wt.path), 'worktree terdelete');
   assert.match(git('branch', '--list', 'keya/fitur-a'), /keya\/fitur-a/, 'branch dipertahankan tanpa --branch');
   assert.match(rm.text, /branch.*dipertahankan|dipertahankan.*branch/i);
   // Buat lagi nama sama sesudah rm: branch lama masih ada -> tolak jujur.
@@ -315,23 +315,23 @@ test('worktree: new/list/rm, duplikat ditolak, branch dipertahankan tanpa --bran
   git('branch', '-D', 'keya/fitur-a');
   createWorktree({ cwd: proj, name: 'fitur-b' });
   const rm2 = removeWorktree({ cwd: proj, name: 'fitur-b', branch: true });
-  assert.strictEqual(git('branch', '--list', 'keya/fitur-b').trim(), '', '--branch menghapus branch');
-  assert.match(rm2.text, /branch.*dihapus|dihapus.*branch/i);
+  assert.strictEqual(git('branch', '--list', 'keya/fitur-b').trim(), '', '--branch mengdelete branch');
+  assert.match(rm2.text, /branch.*didelete|didelete.*branch/i);
 });
 
-test('worktree: kotor ditolak tanpa --force, --force menghapus', () => {
+test('worktree: kotor denied tanpa --force, --force mengdelete', () => {
   const { createWorktree, removeWorktree, listWorktrees } = require('../lib/worktree');
   const { proj } = gitRepo();
   const wt = createWorktree({ cwd: proj, name: 'kotor' });
   writeFile(wt.path, 'baru.txt', 'belum commit\n');
   assert.ok(listWorktrees({ cwd: proj }).find(w => w.name === 'kotor').dirty, 'status kotor terdeteksi');
   assert.throws(() => removeWorktree({ cwd: proj, name: 'kotor' }), /kotor|belum.*commit|--force/i);
-  assert.ok(fs.existsSync(wt.path), 'ditolak = tidak terhapus');
+  assert.ok(fs.existsSync(wt.path), 'denied = tidak terdelete');
   removeWorktree({ cwd: proj, name: 'kotor', force: true });
   assert.ok(!fs.existsSync(wt.path));
 });
 
-test('worktree: nama invalid + bukan repo git ditolak jujur', () => {
+test('worktree: nama invalid + bukan repo git denied jujur', () => {
   const { createWorktree, listWorktrees, validateWorktreeName } = require('../lib/worktree');
   const { proj } = gitRepo();
   for (const bad of ['../x', 'a b', '', '-x', 'a..b', 'a/b', '.tersembunyi', 'x'.repeat(100)]) {
@@ -352,7 +352,7 @@ test('pipa: /worktree new/list/rm + /help memuat /mcp dan /worktree', () => {
   assert.match(r.out, /\/worktree/, r.out);
   assert.match(r.out, /keya\/coba/, r.out);
   assert.match(r.out, /\.keya\/worktrees\/coba/, r.out);
-  assert.ok(!fs.existsSync(path.join(proj, '.keya', 'worktrees', 'coba')), 'rm lewat pipa menghapus');
+  assert.ok(!fs.existsSync(path.join(proj, '.keya', 'worktrees', 'coba')), 'rm lewat pipa mengdelete');
   const bukan = tmp('keya-v029-bukan-git-');
   const r2 = runPipe(home, bukan, '/worktree list\n/mcp\n/exit\n');
   assert.match(r2.out, /bukan repo git/i, r2.out);
@@ -360,12 +360,12 @@ test('pipa: /worktree new/list/rm + /help memuat /mcp dan /worktree', () => {
 });
 
 // ---------- spawn_agent isolation worktree ----------
-test('spawn_agent isolation worktree: anak menulis di worktree, induk utuh, laporan path+branch', async () => {
+test('spawn_agent isolation worktree: anak writing di worktree, induk utuh, laporan path+branch', async () => {
   const { runTurn } = require('../lib/agent');
   const home = tmp('keya-v029-home-');
   const { proj } = gitRepo();
   writeFile(home, '.keya/agents/penulis.md',
-    '---\ndescription: Menulis file\ntools: [write_file, read_file]\n---\nKAMU-PENULIS-UNIK. Tulis file yang diminta.\n');
+    '---\ndescription: Menulis file\ntools: [write_file, read_file]\n---\nKAMU-PENULIS-UNIK. Write file yang diminta.\n');
   const requests = [];
   const { srv, base } = await mockServer((req, res) => bodyOf(req, (body) => {
     requests.push(body);
@@ -375,7 +375,7 @@ test('spawn_agent isolation worktree: anak menulis di worktree, induk utuh, lapo
       if (last.role === 'tool') return sse(res, [textEv('LAPORAN-ANAK: hasil.txt ditulis.')]);
       return sse(res, [toolEv('write_file', { path: 'hasil.txt', content: 'dari anak\n' }, 'c-anak')]);
     }
-    if (last.role === 'tool') return sse(res, [textEv('Induk selesai.')]);
+    if (last.role === 'tool') return sse(res, [textEv('Induk done.')]);
     return sse(res, [toolEv('spawn_agent',
       { agent: 'penulis', task: 'Tulis hasil.txt', isolation: 'worktree' }, 'c-induk')]);
   }));
@@ -400,7 +400,7 @@ test('spawn_agent isolation worktree: anak menulis di worktree, induk utuh, lapo
   } finally { srv.close(); }
 });
 
-test('spawn_agent isolation: plan menolak, nilai asing ditolak, tool def memuat isolation', async () => {
+test('spawn_agent isolation: plan menolak, nilai asing denied, tool def memuat isolation', async () => {
   const { spawnSubagent } = require('../lib/agent');
   const { TOOL_DEFS, summarize } = require('../lib/tools');
   const home = tmp('keya-v029-home-');
@@ -412,7 +412,7 @@ test('spawn_agent isolation: plan menolak, nilai asing ditolak, tool def memuat 
     /mode plan \(project tidak diubah\)/, 'plan menolak membuat worktree');
   await assert.rejects(
     () => spawnSubagent({ cfg, cwd: proj, home, task: 'x', isolation: 'kotak-pasir', gate: gateYolo() }),
-    /isolation/, 'nilai isolation asing ditolak jujur');
+    /isolation/, 'nilai isolation asing denied jujur');
   const def = TOOL_DEFS.find(t => t.function.name === 'spawn_agent');
   assert.ok(def.function.parameters.properties.isolation, 'parameter isolation di skema spawn_agent');
   assert.match(summarize('spawn_agent', { task: 't', isolation: 'worktree' }, proj), /worktree/);

@@ -78,7 +78,7 @@ async function main(argv) {
     }
     return require('../lib/cli-run').cmdRun(prompt, cfg, flags, cwd);
   }
-  if (rest.length) { console.error(ui.wrapBlock(C.red('✗ Perintah tidak dikenal. Lihat keya --help'))); process.exitCode = 1; return; }
+  if (rest.length) { console.error(ui.wrapBlock(C.red('✗ Unknown command. See keya --help'))); process.exitCode = 1; return; }
   // v0.4.0 "Simpel": default = REPL linear simpel. Dashboard opt-in saja.
   if (flags.dashboard && process.stdout.isTTY && process.stdin.isTTY) {
     return require('../lib/cli-dashboard').replTui(cfg, flags, cwd);

@@ -13,18 +13,18 @@ test('tree: satu item -> cabang ╰─ saja', () => {
 
 test('tree: blok multi-tool -> ├─ ... ╰─, anak ikut prefix kolom yang benar', () => {
   const lines = formatTree([
-    { label: '⚙ edit_file a.txt', mark: '✓', dur: '0.2s', child: '+2 −1 baris' },
+    { label: '⚙ edit_file a.txt', mark: '✓', dur: '0.2s', child: '+2 −1 lines' },
     { label: '⚙ bash echo ok', mark: '✓', dur: '0.0s', child: 'ok' },
   ]);
   assert.deepStrictEqual(lines, [
     '├─ ⚙ edit_file a.txt ✓ 0.2s',
-    '│    ╰─ +2 −1 baris',
+    '│    ╰─ +2 −1 lines',
     '╰─ ⚙ bash echo ok ✓ 0.0s',
     '     ╰─ ok',
   ]);
 });
 
-test('tree: item tanpa mark/dur/child tetap rapi; item gagal pakai ✗', () => {
+test('tree: item tanpa mark/dur/child tetap rapi; item failed pakai ✗', () => {
   const lines = formatTree([
     { label: '⚙ bash exit 1', mark: '✗', dur: null, child: 'exit 1' },
     { label: '⚙ read_file b.txt', mark: null, dur: null, child: null },
@@ -36,14 +36,14 @@ test('tree: item tanpa mark/dur/child tetap rapi; item gagal pakai ✗', () => {
   ]);
 });
 
-test('tree: blok kosong -> tidak ada baris', () => {
+test('tree: blok kosong -> tidak ada lines', () => {
   assert.deepStrictEqual(formatTree([]), []);
 });
 
 test('diffStat: hitung +/- persis, konten sama -> 0/0', () => {
   assert.deepStrictEqual(diffStat('a\nb\nc', 'a\nx\nc\nd'), { add: 2, del: 1 });
   assert.deepStrictEqual(diffStat('sama\npersis', 'sama\npersis'), { add: 0, del: 0 });
-  assert.deepStrictEqual(diffStat('', 'satu'), { add: 1, del: 0 }); // '' = 0 baris (v0.32.1, tanpa baris hantu)
+  assert.deepStrictEqual(diffStat('', 'satu'), { add: 1, del: 0 }); // '' = 0 lines (v0.32.1, tanpa lines hantu)
 });
 
 test('bashExit: baca penanda [exit] di akhir output', () => {
@@ -57,11 +57,11 @@ test('bashExit: baca penanda [exit] di akhir output', () => {
 test('child write_file: file baru -> +N −0; timpa -> diff terhadap isi lama', () => {
   assert.strictEqual(
     toolChild('write_file', { path: 'x.txt', content: 'satu\ndua\ntiga' }, 'OK', false, { oldContent: null }),
-    '+3 −0 baris'
+    '+3 −0 lines'
   );
   assert.strictEqual(
     toolChild('write_file', { path: 'x.txt', content: 'a\nx\nc' }, 'OK', false, { oldContent: 'a\nb\nc' }),
-    '+1 −1 baris'
+    '+1 −1 lines'
   );
 });
 
@@ -69,29 +69,29 @@ test('child edit_file: diff isi penuh via oldContent; fallback potongan string',
   const old = 'satu\ndua\ntiga';
   assert.strictEqual(
     toolChild('edit_file', { path: 'x', old_string: 'dua', new_string: 'dua ubah\nsisip' }, 'OK', false, { oldContent: old }),
-    '+2 −1 baris'
+    '+2 −1 lines'
   );
   assert.strictEqual(
     toolChild('edit_file', { path: 'x', old_string: 'lama', new_string: 'baru\nbaru2' }, 'OK', false, {}),
-    '+2 −1 baris'
+    '+2 −1 lines'
   );
 });
 
-test('child bash: sukses -> baris output terakhir; tanpa output -> null', () => {
+test('child bash: sukses -> lines output terakhir; tanpa output -> null', () => {
   assert.strictEqual(toolChild('bash', { command: 'echo hai' }, 'hai', false), 'hai');
   assert.strictEqual(toolChild('bash', { command: 'true' }, '(tidak ada output)', false), null);
   assert.strictEqual(toolChild('bash', { command: 'x' }, 'satu\ndua\n[exit] 0', false), 'dua');
 });
 
-test('child bash gagal: exit != 0 -> anak memuat info exit', () => {
-  assert.strictEqual(toolChild('bash', { command: 'exit 1' }, '[exit] 1', false), 'kode keluar 1');
-  const c = toolChild('bash', { command: 'echo gagal; exit 3' }, 'gagal\n[exit] 3', false);
-  assert.match(c, /kode keluar 3/);
-  assert.match(c, /gagal/);
+test('child bash failed: exit != 0 -> anak memuat info exit', () => {
+  assert.strictEqual(toolChild('bash', { command: 'exit 1' }, '[exit] 1', false), 'kode quit 1');
+  const c = toolChild('bash', { command: 'echo failed; exit 3' }, 'failed\n[exit] 3', false);
+  assert.match(c, /kode quit 3/);
+  assert.match(c, /failed/);
 });
 
 test('child read_file/grep/glob/list_dir: hitungan dari hasil', () => {
-  assert.strictEqual(toolChild('read_file', { path: 'a' }, '1\tx\n2\ty\n3\tz', false), '3 baris');
+  assert.strictEqual(toolChild('read_file', { path: 'a' }, '1\tx\n2\ty\n3\tz', false), '3 lines');
   assert.strictEqual(toolChild('grep_search', { pattern: 'x' }, '(tidak ditemukan)', false), '0 cocok');
   assert.strictEqual(toolChild('grep_search', { pattern: 'x' }, 'a.js:1: x\nb.js:2: x', false), '2 cocok');
   assert.strictEqual(toolChild('glob', { pattern: '*.js' }, '(tidak ada yang cocok)', false), '0 item');
@@ -110,12 +110,12 @@ test('child git: status bersih/kotor, diff hitung file', () => {
   assert.strictEqual(toolChild('git_diff', {}, '(tidak ada output)', false), null);
 });
 
-test('child error: baris pertama pesan error; hasil kosong -> null', () => {
+test('child error: lines pertama msgs error; hasil kosong -> null', () => {
   assert.strictEqual(
     toolChild('read_file', { path: 'x' }, 'Error: ENOENT: tidak ada file\nstack panjang', true),
     'Error: ENOENT: tidak ada file'
   );
-  assert.strictEqual(toolChild('edit_file', { path: 'x' }, 'Ditolak oleh user.', true), 'Ditolak oleh user.');
+  assert.strictEqual(toolChild('edit_file', { path: 'x' }, 'Denied oleh user.', true), 'Denied oleh user.');
   assert.strictEqual(toolChild('read_file', { path: 'x' }, '', true), null);
 });
 

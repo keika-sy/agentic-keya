@@ -33,7 +33,7 @@ function longHome() {
     path.join(home, '.keya', 'skills', 'skill-nama-sangat-panjang-sekali-untuk-uji', 'SKILL.md'),
     '---\nname: skill-nama-sangat-panjang-sekali-untuk-uji\n' +
     'description: Deskripsi skill yang sangat panjang untuk menguji pembungkusan ' +
-    'baris di terminal telepon yang sempit sekali\n---\nIsi skill.\n');
+    'lines di terminal telepon yang sempit sekali\n---\nIsi skill.\n');
   return home;
 }
 
@@ -48,7 +48,7 @@ function runCli(home, args, { columns = 40, input = '', cwd = home, env = {} } =
 function assertWidth(text, w, label) {
   for (const line of ui.strip(text).split('\n')) {
     assert.ok(ui.visLen(line) <= w,
-      `${label} lebar ${w}: baris ${ui.visLen(line)} kolom: ${JSON.stringify(line)}`);
+      `${label} lebar ${w}: lines ${ui.visLen(line)} kolom: ${JSON.stringify(line)}`);
   }
 }
 
@@ -61,14 +61,14 @@ test('audit3-9: provider/skill list, doctor, error models terbungkus 40/50 kolom
     const list = runCli(home, ['provider', 'list'], { columns: w });
     assert.strictEqual(list.status, 0, list.out);
     assertWidth(list.out, w, 'provider list');
-    assert.match(ui.strip(list.out), /• aktif/);
+    assert.match(ui.strip(list.out), /• active/);
     assert.ok(!list.out.includes('\x1b['), 'pipa tanpa ANSI');
 
     const skills = runCli(home, ['skill', 'list'], { columns: w });
     assert.strictEqual(skills.status, 0, skills.out);
     assertWidth(skills.out, w, 'skill list');
 
-    // Doctor tanpa provider: tidak ada fetch jaringan, baris tetap panjang.
+    // Doctor tanpa provider: tidak ada fetch jaringan, lines tetap panjang.
     const doctor = runCli(empty, ['doctor'], { columns: w, cwd: proj });
     assertWidth(doctor.out, w, 'doctor');
     assert.match(ui.strip(doctor.out), /provider belum\s+terkonfigurasi/);
@@ -113,13 +113,13 @@ test('audit3-9: wrapBlock sanitasi escape tak tepercaya (pipa tanpa ANSI), JSON 
   assert.ok(parsed.providers || parsed.provider, 'config tetap JSON valid');
 });
 
-test('audit3-10: picker filter — penanda aktif kolom kiri, elipsis, hint Enter/Esc terlihat', () => {
+test('audit3-10: picker filter — penanda active kolom kiri, elipsis, hint Enter/Esc terlihat', () => {
   const { createFilterState, filterLines } = require('../lib/prompt');
   for (const w of [36, 46]) { // konten di dalam frame terminal 40/50
     const state = createFilterState({
-      title: 'Pilih model · provider-dengan-nama-sangat-panjang',
+      title: 'Select model · provider-dengan-nama-sangat-panjang',
       items: [
-        { label: 'model-dengan-nama-sangat-panjang-sekali-varian', value: 1, active: true, hint: 'aktif' },
+        { label: 'model-dengan-nama-sangat-panjang-sekali-varian', value: 1, active: true, hint: 'active' },
         { label: 'model-lain-yang-juga-sangat-panjang-sekali', value: 2, hint: 'deskripsi hint yang panjang sekali' },
       ],
       initial: 0,
@@ -127,9 +127,9 @@ test('audit3-10: picker filter — penanda aktif kolom kiri, elipsis, hint Enter
     const lines = filterLines(state, w);
     for (const l of lines) assert.ok(ui.visLen(l) <= w, `lebar ${w}: ${ui.strip(l)}`);
     const text = ui.strip(lines.join('\n'));
-    assert.match(text, /❯ • aktif model-.*…/, 'penanda aktif kiri + nama elipsis:\n' + text);
-    assert.match(text, /Enter pilih · Esc batal/, 'hint Enter/Esc terlihat:\n' + text);
-    assert.match(text, /posisi 1\/2/, 'posisi tetap terlihat');
+    assert.match(text, /❯ • active model-.*…/, 'penanda active kiri + nama elipsis:\n' + text);
+    assert.match(text, /Enter select · Esc cancel/, 'hint Enter/Esc terlihat:\n' + text);
+    assert.match(text, /1\/2/, 'pos tetap terlihat');
   }
 });
 
@@ -143,7 +143,7 @@ test('audit3-10: selectList + picker dashboard di 40 kolom — penanda, elipsis,
   const output = { isTTY: true, columns: 40, rows: 24, write(s) { chunks.push(String(s)); } };
   const session = new PromptSession({ input, output });
   const p = session.selectList({
-    title: 'Pilih provider',
+    title: 'Select provider',
     items: [
       { label: 'provider-dengan-nama-sangat-panjang-sekali', value: 'a', active: true, hint: 'model-sangat-panjang' },
       { label: 'provider-lain-yang-juga-sangat-panjang', value: 'b' },
@@ -151,10 +151,10 @@ test('audit3-10: selectList + picker dashboard di 40 kolom — penanda, elipsis,
   });
   await new Promise(r => setTimeout(r, 10));
   const text = ui.strip(chunks.join('')).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
-  assert.match(text, /• aktif provider-.*…/, 'penanda + elipsis:\n' + text);
-  assert.match(text, /Enter pilih · Esc batal/, 'hint terlihat:\n' + text);
+  assert.match(text, /• active provider-.*…/, 'penanda + elipsis:\n' + text);
+  assert.match(text, /Enter select · Esc cancel/, 'hint terlihat:\n' + text);
   for (const line of text.split('\n')) {
-    assert.ok(ui.visLen(line.replace(/\r/g, '')) <= 40, 'baris picker <= 40: ' + JSON.stringify(line));
+    assert.ok(ui.visLen(line.replace(/\r/g, '')) <= 40, 'lines picker <= 40: ' + JSON.stringify(line));
   }
   input.emit('data', Buffer.from('\x1b'));
   await assert.rejects(p, /dibatalkan/);
@@ -167,15 +167,15 @@ test('audit3-10: selectList + picker dashboard di 40 kolom — penanda, elipsis,
   });
   tui.draw = () => {};
   const pick = tui.waitFilterPicker({
-    title: 'Pilih model',
+    title: 'Select model',
     items: [{ label: 'model-dengan-nama-sangat-panjang-sekali', value: 'm', active: true }],
     initial: 0, allowManual: false,
   });
   const lines = tui.execLines(38);
   for (const l of lines) assert.ok(ui.visLen(l) <= 38, 'panel picker <= 38: ' + ui.strip(l));
   const panel = ui.strip(lines.join('\n'));
-  assert.match(panel, /• aktif model-.*…/, panel);
-  assert.match(panel, /Enter pilih · Esc batal/, panel);
+  assert.match(panel, /• active model-.*…/, panel);
+  assert.match(panel, /Enter select · Esc cancel/, panel);
   tui.handleData(Buffer.from('\x1b'));
   assert.deepStrictEqual(await pick, { cancelled: true, ctrlC: false });
 });
@@ -206,7 +206,7 @@ test('audit3-11: header dashboard 40/50 — status/mode/yolo/swarm tidak hilang,
     providerStatus: { state: 'ok' },
   }, 78));
   assert.strictEqual(wide.trim(),
-    'Agentic Keya v0.50.0 ─ model-x · satu · ● sehat · mode ask');
+    'Agentic Keya v0.50.0 ─ model-x · satu · ● ok · mode ask');
 
   // Panel monitoring sempit: label status + mode + swarm utuh.
   const tui = new Tui({
@@ -223,9 +223,9 @@ test('audit3-11: header dashboard 40/50 — status/mode/yolo/swarm tidak hilang,
     assert.ok(ui.visLen(l) <= 37, 'monitoring <= 37: ' + ui.strip(l));
   }
   const monText = ui.strip(mon.join('\n'));
-  assert.match(monText, /belum diketahui/, monText);
+  assert.match(monText, /unknown/, monText);
   assert.match(monText, /mode: yolo ⚠ tanpa izin/, monText);
-  assert.match(monText, /swarm: aktif/, monText);
+  assert.match(monText, /swarm: active/, monText);
 });
 
 test('audit3-12: contoh --help ter-parse sesuai urutan flag nyata', () => {
@@ -285,7 +285,7 @@ test('audit3-12: contoh --help ter-parse sesuai urutan flag nyata', () => {
   }
   assert.ok(checked >= 20, 'contoh help tersapu: ' + checked);
 
-  // Contoh yolo spesifik: flag terbaca, prompt utuh.
+  // Examples yolo spesifik: flag terbaca, prompt utuh.
   const contoh = HELP_SECTIONS.flatMap(([, e]) => e)
     .find(([, desc]) => /tanpa tanya izin/.test(desc));
   assert.ok(contoh, 'contoh yolo ada');

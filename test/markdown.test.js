@@ -56,7 +56,7 @@ test('blok: heading, hr, kutipan bersarang, daftar bersarang/checkbox/nomor/lanj
     '---',
     '> kutipan satu', '>> kutipan dalam',
     '- item **satu**', '- [x] beres', '- [ ] belum', '  - anak item',
-    '  lanjutan anak yang cukup panjang untuk diwrap ke baris berikut',
+    '  lanjutan anak yang cukup panjang untuk diwrap ke lines berikut',
     '1. pertama', '2. kedua',
   ].join('\n'), 44);
   assert.strictEqual(lines[0], 'Judul');
@@ -75,7 +75,7 @@ test('blok: heading, hr, kutipan bersarang, daftar bersarang/checkbox/nomor/lanj
   for (const l of lines) assert.ok(ui.visLen(l) <= 44, l);
 });
 
-test('blok kode: pagar berlabel, highlight, tak tertutup tetap rapi, baris panjang diwrap keras', () => {
+test('blok kode: pagar berlabel, highlight, tak tertutup tetap rapi, lines panjang diwrap keras', () => {
   const lines = renderMarkdown('```js\nconst x = 42; // jawaban\n```\nsesudah', { width: 40, color: true });
   const p = plain(lines);
   assert.match(p[0], /^┌─ js ─+┐$/);
@@ -86,7 +86,7 @@ test('blok kode: pagar berlabel, highlight, tak tertutup tetap rapi, baris panja
   assert.match(p[2], /^└─+┘$/);
   assert.strictEqual(ui.visLen(p[2]), 39);
   assert.strictEqual(p[3], 'sesudah');
-  // Tanpa pagar penutup (stream berhenti): pagar bawah tetap lahir.
+  // Tanpa pagar penutup (stream stopped): pagar bawah tetap lahir.
   const open = md('```py\nprint("halo")', 40);
   assert.match(open[0], /^┌─ py ─+┐$/);
   assert.match(open[1], /^│ print\("halo"\)\s+│$/);
@@ -118,7 +118,7 @@ test('blok kode v0.24.1: fence inset 1 kolom, sudut kanan sejajar di semua lebar
     assert.match(ui.strip(rendered[0]), /^┌─ bash ─+┐$/);
     assert.ok(rendered.some(l => /^┌─ code ─+┐$/.test(ui.strip(l))), rendered.map(ui.strip).join('\n'));
     // Di dalam kotak luar (mode simpel + /resume): border fence kanan
-    // berhenti 2 spasi sebelum border luar, tidak menyentuh/mepet.
+    // stopped 2 spasi sebelum border luar, tidak menyentuh/mepet.
     const boxed = rendered.flatMap(l => ui.boxContentLines(l, outer)).map(l => ui.strip(l));
     for (const line of boxed) {
       assert.strictEqual(ui.visLen(line), outer, line);
@@ -213,9 +213,9 @@ test('streaming: chunk terpotong di penanda/pagar/tabel = hasil sama dengan utuh
     out += s.flush();
     assert.strictEqual(out, expected, 'chunk ' + size);
   }
-  // Kandidat tabel yang ternyata bukan tabel: baris pipa jadi paragraf.
-  const notTable = md('pilihan a | b saja\nbaris berikut', 48);
-  assert.deepStrictEqual(notTable, ['pilihan a | b saja', 'baris berikut']);
+  // Kandidat tabel yang ternyata bukan tabel: lines pipa jadi paragraf.
+  const notTable = md('pilihan a | b saja\nlines berikut', 48);
+  assert.deepStrictEqual(notTable, ['pilihan a | b saja', 'lines berikut']);
 });
 
 test('HTML mentah tampil sebagai teks; blank beruntun diciutkan', () => {
@@ -226,7 +226,7 @@ test('HTML mentah tampil sebagai teks; blank beruntun diciutkan', () => {
 test('integrasi kotak: jawaban markdown kaya, nol penanda mentah, lebar + ANSI seimbang', async () => {
   const out = fakeOut(64);
   const r = new LinearRenderer(out, null, { env: {} });
-  r.setStatus('berpikir');
+  r.setStatus('thinking');
   r.beginResponse();
   r.text('# Hasil Audit\n\nDitemukan **3 masalah** di `bottme.py`:\n\n- item *satu*\n- [ ] tindak lanjut\n\n| File | Baris |\n|---|---:|\n| bottme.py | 3475 |\n\n```py\nprint("cek")\n```\n');
   r.endResponse();
@@ -240,7 +240,7 @@ test('integrasi kotak: jawaban markdown kaya, nol penanda mentah, lebar + ANSI s
   assert.ok(text.includes('┌─ py'), text);
   assert.ok(!text.includes('**') && !text.includes('# Hasil') && !text.includes('```'), text);
   for (const l of text.split('\n').filter(Boolean)) assert.ok(ui.visLen(l) <= 64, l);
-  // ANSI seimbang per baris: kode terakhir tiap baris adalah reset.
+  // ANSI seimbang per lines: kode terakhir tiap lines adalah reset.
   for (const l of out.raw().split('\n')) {
     const codes = l.match(/\x1b\[[0-9;]*m/g) || [];
     if (codes.length) assert.strictEqual(codes[codes.length - 1], '\x1b[0m', JSON.stringify(l));
@@ -258,7 +258,7 @@ test('dashboard: panel chat merender markdown assistant, user tetap polos, cache
   assert.ok(lines.some(l => l.includes('keya: Judul')), lines.join('\n'));
   assert.ok(lines.some(l => l.includes('• item satu')), lines.join('\n'));
   assert.ok(!lines.some(l => l.includes('# Judul') || l.includes('**item**')), lines.join('\n'));
-  // Cache: panggil lagi lebar sama -> baris sama; markdown off -> mentah.
+  // Cache: panggil lagi lebar sama -> lines sama; markdown off -> mentah.
   assert.deepStrictEqual(plain(tui.chatLines(50)), lines);
   tui.cfg.markdown = false;
   const raw = plain(tui.chatLines(50));

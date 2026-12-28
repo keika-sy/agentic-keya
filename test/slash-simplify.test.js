@@ -58,7 +58,7 @@ test('/tampilan pipa: daftar status + cara ubah argumen', async () => {
   writeConfig({});
   const ctx = makeCtx();
   const r = await processSlash('/tampilan', ctx);
-  assert.match(r.output, /markdown.*(aktif|on)/i);
+  assert.match(r.output, /markdown.*(active|on)/i);
   assert.match(r.output, /syntax/i);
   assert.match(r.output, /treediff/i);
   assert.match(r.output, /notify|notifikasi/i);
@@ -84,7 +84,7 @@ test('/tampilan <toggle> on|off menyimpan config yang sama seperti sebelumnya', 
   r = await processSlash('/tampilan notify on', ctx);
   assert.strictEqual(readConfig().notify, true);
   r = await processSlash('/tampilan markdown ngawur', ctx);
-  assert.match(r.output, /Pakai: \/tampilan/);
+  assert.match(r.output, /Usage: \/tampilan/);
   assert.strictEqual(ctx.cfg.markdown, false, 'argumen ngawur tidak mengubah');
 });
 
@@ -109,7 +109,7 @@ test('slash lama tidak dikenal lagi', async () => {
   }
 });
 
-test('/skills <nama> memuat skill manual (pengganti /skill <nama>)', async () => {
+test('/skills <nama> loading skill manual (pengganti /skill <nama>)', async () => {
   writeConfig({});
   const dir = path.join(tmpHome, '.keya', 'skills', 'contoh-skill');
   fs.mkdirSync(dir, { recursive: true });
@@ -144,8 +144,8 @@ test('/checkpoint daftar mengganti /checkpoints', async () => {
   const r = await processSlash('/checkpoint daftar', ctx);
   assert.match(r.output, /checkpoint/i);
   assert.doesNotMatch(r.output, /Slash tidak dikenal/);
-  const hapus = await processSlash('/checkpoint hapus', ctx);
-  assert.doesNotMatch(hapus.output, /\/checkpoints/);
+  const delRes = await processSlash('/checkpoint delete', ctx);
+  assert.doesNotMatch(delRes.output, /\/checkpoints/);
 });
 
 test('/compact memuat saran advisor; /compact advisor on|off mengatur', async () => {
@@ -187,7 +187,7 @@ test('/queue lanjut mengganti /lanjut', async () => {
 
 test('picker /tampilan: Enter toggle menyimpan, Esc tutup', async () => {
   writeConfig({});
-  const { chooseTampilanInteractive } = require('../lib/cli-picker');
+  const { chooseUIInteractive } = require('../lib/cli-picker');
   const ctx = makeCtx();
   const picks = [
     { value: { kind: 'tampilan', key: 'markdown' } },
@@ -195,7 +195,7 @@ test('picker /tampilan: Enter toggle menyimpan, Esc tutup', async () => {
   ];
   const seen = [];
   const pick = async (opts) => { seen.push(opts); return picks.shift(); };
-  const r = await chooseTampilanInteractive(ctx, pick);
+  const r = await chooseUIInteractive(ctx, pick);
   assert.strictEqual(ctx.cfg.markdown, false);
   assert.strictEqual(readConfig().markdown, false);
   assert.match(r.output, /markdown/);
@@ -237,7 +237,7 @@ test('gelombang 2: /summary /learn /steps /advisor /branch dicabut, total 46', a
   for (const old of ['/summary', '/summary on', '/learn pelajaran', '/steps', '/steps 10', '/advisor kenapa', '/branch coba']) {
     const r = await processSlash(old, ctx);
     assert.match(r.output, /Slash tidak dikenal/, old);
-    assert.ok(!r.runAdvisor, old + ' tidak menjalankan advisor');
+    assert.ok(!r.runAdvisor, old + ' tidak running advisor');
   }
 });
 
@@ -249,7 +249,7 @@ test('steps tak terbatas: tanpa maxSteps loop melewati batas lama 50', async () 
   const server = http.createServer((req, res) => {
     n++;
     if (n <= 55) sseTool(res, 'c' + n);
-    else sseText(res, 'selesai sesudah ' + n);
+    else sseText(res, 'done sesudah ' + n);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   try {
@@ -261,13 +261,13 @@ test('steps tak terbatas: tanpa maxSteps loop melewati batas lama 50', async () 
       [{ role: 'system', content: 's' }, { role: 'user', content: 'baca terus' }],
       { cwd, gate: { mode: 'yolo', interactive: false, ask: async () => 'n' }, renderer: r,
         askContinue: async () => { asks++; return false; } });
-    assert.strictEqual(n, 56, '55 langkah tool + 1 jawaban teks, tanpa berhenti di 50');
+    assert.strictEqual(n, 56, '55 steps tool + 1 jawaban teks, tanpa stopped di 50');
     assert.strictEqual(asks, 0, 'tidak pernah ditanya lanjut');
-    assert.doesNotMatch(r.notes.join('\n'), /Batas \d+ langkah tercapai/);
+    assert.doesNotMatch(r.notes.join('\n'), /Limits \d+ steps tercapai/);
   } finally { server.close(); }
 });
 
-test('steps terisi sendiri: maxSteps config tetap berhenti + tawaran lanjut', async () => {
+test('steps terisi sendiri: maxSteps config tetap stopped + tawaran lanjut', async () => {
   const { runTurn } = require('../lib/agent');
   const cwd = tmp('keya-simplify-steps2-');
   fs.writeFileSync(path.join(cwd, 't.txt'), 'isi\n');
@@ -285,7 +285,7 @@ test('steps terisi sendiri: maxSteps config tetap berhenti + tawaran lanjut', as
         askContinue: async () => { asks++; return asks === 1; } });
     assert.strictEqual(asks, 2, 'ditanya lanjut tiap mentok');
     assert.strictEqual(n, 7, '3 + jatah 3 + 1 penutup');
-    assert.match(r.notes.join('\n'), /Batas 3 langkah tercapai/);
+    assert.match(r.notes.join('\n'), /Limits 3 steps tercapai/);
   } finally { server.close(); }
 });
 

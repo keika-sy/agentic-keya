@@ -1,6 +1,6 @@
 'use strict';
 // Test fitur v0.9.0: helper murni (parse models, compact, grouping diff,
-// resolusi notify). HOME temp diset SEBELUM require modul yang membaca
+// resolusi notify). HOME temp diset SEBELUM require modul yang reading
 // os.homedir() saat load (undo.js) — file test ini proses sendiri.
 const fs = require('fs');
 const os = require('os');
@@ -30,7 +30,7 @@ function convo(turns) {
   return msgs;
 }
 
-test('compact: sesi <= 2 giliran -> null (tidak diringkas)', () => {
+test('compact: session <= 2 giliran -> null (tidak diringkas)', () => {
   assert.strictEqual(splitForCompact(convo(1)), null);
   assert.strictEqual(splitForCompact(convo(2)), null);
 });
@@ -54,7 +54,7 @@ test('compact: buildCompacted = system + ringkasan gabung tail, tanpa ack karang
   assert.strictEqual(out.length, 1 + 4);
 });
 
-test('compact: potongan tidak mengyatimkan pesan tool (batas di pesan user)', () => {
+test('compact: potongan tidak mengyatimkan msgs tool (batas di msgs user)', () => {
   const msgs = [
     { role: 'system', content: 'sys' },
     { role: 'user', content: 'u1' },
@@ -71,7 +71,7 @@ test('compact: potongan tidak mengyatimkan pesan tool (batas di pesan user)', ()
   assert.strictEqual(split.head[split.head.length - 1].content, 'a1');
 });
 
-test('compact: historyStats hitung pesan non-system + estimasi token', () => {
+test('compact: historyStats hitung msgs non-system + estimasi token', () => {
   const s = historyStats(convo(2));
   assert.strictEqual(s.count, 4);
   assert.ok(s.tokens > 0);

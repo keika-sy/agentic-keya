@@ -1,5 +1,5 @@
 'use strict';
-// v0.62.0 — combo models: fallback (error transien / lambat token
+// v0.62.0 — combo models: fallback (error transien / slow token
 // pertama / model hilang 404 pindah anggota), rotasi bergiliran
 // antar giliran, vote mayoritas jawaban teks singkat tanpa tool
 // + biaya disebut sebelum jalan + akuntansi per anggota, combo di
@@ -66,7 +66,7 @@ function mockServer(behaviors, calls = []) {
         res.write(sse({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_1', function: { name: b.tool, arguments: JSON.stringify(b.toolArgs || {}) } }] } }] }));
       }
       if (b.text) res.write(sse({ choices: [{ delta: { content: b.text } }] }));
-      else if (b.tool && toolDone) res.write(sse({ choices: [{ delta: { content: 'selesai' } }] }));
+      else if (b.tool && toolDone) res.write(sse({ choices: [{ delta: { content: 'done' } }] }));
       res.write(sse({
         choices: [{ delta: {}, finish_reason: b.tool ? 'tool_calls' : 'stop' }],
         usage: { prompt_tokens: 100, completion_tokens: 10, total_tokens: 110 },
@@ -145,7 +145,7 @@ test('combo fallback: error transien anggota pertama -> anggota berikut, kunci p
   } finally { srv.close(); }
 });
 
-test('combo fallback: lambat token pertama -> anggota berikut walau interaktif menahan failover biasa', async () => {
+test('combo fallback: slow token pertama -> anggota berikut walau interactive menahan failover biasa', async () => {
   const { srv, base } = await mockServer({
     'model-a': { reasoningForever: true }, 'model-c': { text: 'cepat' },
   });
@@ -172,29 +172,29 @@ test('combo fallback: model hilang 404 -> anggota berikut; tanpa combo 404 tetap
   } finally { srv.close(); }
 });
 
-test('combo: anggota provider terhapus/model hilang dilewati + dilaporkan; semua hilang error jujur', async () => {
+test('combo: anggota provider terdelete/model hilang dilewati + dilaporkan; semua hilang error jujur', async () => {
   const { srv, base } = await mockServer({ 'model-c': { text: 'masih jalan' } });
   try {
     const cfg = comboCfg(base);
     cfg.combos.hemat.members = [
-      { provider: 'sudah-hapus', model: 'model-z' },
+      { provider: 'sudah-delete', model: 'model-z' },
       { provider: 'satu', model: 'model-hilang' },
       { provider: 'dua', model: 'model-c' },
     ];
     const problems = comboLib.comboProblems(cfg, 'hemat');
-    assert.ok(problems.some(p => /sudah-hapus.*dilewati/.test(p)), problems.join(';'));
+    assert.ok(problems.some(p => /sudah-delete.*dilewati/.test(p)), problems.join(';'));
     assert.ok(problems.some(p => /model-hilang.*dilewati/.test(p)), problems.join(';'));
     const res = await streamChat(cfg, [{ role: 'user', content: 'x' }], {});
     assert.strictEqual(res.content, 'masih jalan');
 
     const dead = comboCfg(base);
-    dead.combos.hemat.members = [{ provider: 'sudah-hapus', model: 'model-z' }];
+    dead.combos.hemat.members = [{ provider: 'sudah-delete', model: 'model-z' }];
     await assert.rejects(streamChat(dead, [{ role: 'user', content: 'x' }], {}),
       (e) => e.code === 'KEYA_COMBO_NO_MEMBER' && /tidak punya anggota/.test(e.message));
   } finally { srv.close(); }
 });
 
-test('combo rotasi: bergiliran antar giliran, mulai anggota pertama, giliran gagal tidak mengacaukan urutan', async () => {
+test('combo rotasi: bergiliran antar giliran, mulai anggota pertama, giliran failed tidak mengacaukan urutan', async () => {
   const calls = [];
   const { srv, base } = await mockServer({
     'model-a': { text: 'A' }, 'model-c': { status: 500 },
@@ -214,7 +214,7 @@ test('combo rotasi: bergiliran antar giliran, mulai anggota pertama, giliran gag
     };
     cfg.activeCombo = 'gilir';
     const stats = costLib.newCostStats();
-    // Giliran 1: model-a. Giliran 2: mulai model-c (gagal 500 ->
+    // Giliran 1: model-a. Giliran 2: mulai model-c (failed 500 ->
     // lanjut melingkar ke model-b di giliran yang sama).
     // Giliran 3: model-b. Giliran 4: kembali model-a.
     const answers = [];
@@ -260,7 +260,7 @@ test('combo vote: mayoritas menang, biaya disebut sebelum jalan, akuntansi per a
     assert.match(notes, /vote: jawaban teks singkat — menanyakan ke 2 model lain juga \(total 3 model, biaya tokens kira-kira 3×/);
     assert.match(notes, /mayoritas 2\/3 suara: satu\/model-a/);
     assert.ok(events.includes('text:jawaban sama'));
-    assert.ok(!events.some(e => e.startsWith('toolStart')), 'tool dari vote tidak dijalankan');
+    assert.ok(!events.some(e => e.startsWith('toolStart')), 'tool dari vote not run');
     // Anggota tambahan ditanya TANPA tool.
     const extraCalls = calls.slice(1);
     assert.strictEqual(extraCalls.length, 2);
@@ -301,14 +301,14 @@ test('combo vote: giliran butuh tool tidak divote; budget habis vote tambahan ti
     const stats = costLib.newCostStats();
     stats.total = 5000; // budget sudah habis sebelum giliran
     const events = [];
-    // checkBudget di awal langkah akan menolak giliran; untuk
+    // checkBudget di awal steps akan menolak giliran; untuk
     // menguji penjaga vote, budget dibuat habis tepat sesudah
     // cek awal: total 0 tapi reservasi request membuat habis.
     stats.total = 0;
     cfg.tokenBudget = 10;
     await turn(cfg, 'halo', events, stats);
     assert.strictEqual(calls2.length, 1, 'vote tambahan tidak dikirim saat budget habis');
-    assert.match(events.join('\n'), /budget tokens sesi habis — vote tambahan tidak dikirim/);
+    assert.match(events.join('\n'), /budget tokens session habis — vote tambahan tidak dikirim/);
     assert.ok(events.includes('text:sendiri saja'));
   } finally { second.srv.close(); }
 });
@@ -357,7 +357,7 @@ test('combo di /models: entri ditandai combo+strategi, memilihnya mengaktifkan +
     assert.match(item.label, /combo hemat \[rotasi\]/);
     return { value: item.value, summarized: true };
   });
-  assert.match(result.output, /combo aktif: hemat \[rotasi\]/);
+  assert.match(result.output, /combo active: hemat \[rotasi\]/);
   assert.strictEqual(ctx.cfg.activeCombo, 'hemat');
   const saved = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
   assert.strictEqual(saved.activeCombo, 'hemat');
@@ -369,12 +369,12 @@ test('combo di /models: entri ditandai combo+strategi, memilihnya mengaktifkan +
     'satu', 'model-a', 20, comboPickerList(ctx));
   ctx.picker = { type: 'model', items: pipe.entries, overrides: {} };
   const out = await resolvePicker(ctx, '1');
-  assert.match(out, /combo aktif: hemat/);
+  assert.match(out, /combo active: hemat/);
   assert.strictEqual(ctx.cfg.activeCombo, 'hemat');
   assert.ok(seenItems.length >= 3);
 });
 
-test('header combo: combo + strategi + model aktif muat 40 kolom dengan elipsis', () => {
+test('header combo: combo + strategi + model active muat 40 kolom dengan elipsis', () => {
   const info = {
     provider: 'satu', model: 'model-a', mode: 'ask',
     combo: { name: 'hemat-cepat-sekali', strategy: 'rotasi', model: 'model-dengan-nama-sangat-panjang' },
@@ -417,7 +417,7 @@ test('config lama aman + combo tersimpan terbaca; env model menang atas combo', 
   assert.strictEqual(r.status, 0, r.stderr);
   assert.deepStrictEqual(JSON.parse(r.stdout.trim()),
     { provider: 'satu', model: 'model-a', activeCombo: null, blocked: null, combos: [] });
-  // Combo aktif: provider/model efektif anggota pertama yang bisa dipakai.
+  // Combo active: provider/model efektif anggota pertama yang bisa dipakai.
   fs.writeFileSync(path.join(home, '.keya', 'config.json'), JSON.stringify({
     activeProvider: 'satu',
     providers: {
@@ -448,7 +448,7 @@ test('config lama aman + combo tersimpan terbaca; env model menang atas combo', 
   assert.strictEqual(got.blocked, 'hemat');
 });
 
-test('slash pipa /combo: buat/daftar/pakai/strategi/hapus + vote diperingatkan', async () => {
+test('slash pipa /combo: buat/daftar/pakai/strategi/delete + vote diperingatkan', async () => {
   const home = path.join(tmpHome, '.keya');
   fs.mkdirSync(home, { recursive: true });
   fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({
@@ -476,7 +476,7 @@ test('slash pipa /combo: buat/daftar/pakai/strategi/hapus + vote diperingatkan',
   assert.match(r.output, /suara \[vote\]/);
   assert.match(r.output, /1\. satu\/model-a/);
   r = await processSlash('/combo pakai suara', ctx);
-  assert.match(r.output, /combo aktif: suara \[vote\]/);
+  assert.match(r.output, /combo active: suara \[vote\]/);
   assert.match(r.output, /biaya tokens kira-kira 2×/);
   assert.strictEqual(ctx.cfg.activeCombo, 'suara');
   r = await processSlash('/combo strategi suara rotasi', ctx);
@@ -484,8 +484,8 @@ test('slash pipa /combo: buat/daftar/pakai/strategi/hapus + vote diperingatkan',
   r = await processSlash('/combo pakai off', ctx);
   assert.match(r.output, /dimatikan/);
   assert.strictEqual(ctx.cfg.activeCombo, null);
-  r = await processSlash('/combo hapus suara', ctx);
-  assert.match(r.output, /combo "suara" dihapus/);
+  r = await processSlash('/combo delete suara', ctx);
+  assert.match(r.output, /combo "suara" didelete/);
   r = await processSlash('/combo daftar', ctx);
   assert.match(r.output, /belum ada combo/);
   const saved = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
@@ -525,12 +525,12 @@ test('picker /combo: buat (nama+strategi+anggota) lalu pakai, muat 40 kolom', as
     const lines = filterLines(createFilterState(opts), 40).map(l => ui.strip(l));
     for (const l of lines) assert.ok(ui.visLen(l) <= 40, 'muat 40: ' + l);
     const item = script[step++](opts);
-    assert.ok(item, 'langkah picker ' + step + ': ' + opts.title);
+    assert.ok(item, 'steps picker ' + step + ': ' + opts.title);
     return { value: item.value, summarized: true };
   };
   const askText = async () => ({ value: 'gilir' });
   const result = await chooseComboInteractive(ctx, pick, askText);
-  assert.match(result.output, /combo aktif: gilir \[rotasi\]/);
+  assert.match(result.output, /combo active: gilir \[rotasi\]/);
   assert.strictEqual(ctx.cfg.activeCombo, 'gilir');
   const saved = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
   assert.strictEqual(saved.activeCombo, 'gilir');

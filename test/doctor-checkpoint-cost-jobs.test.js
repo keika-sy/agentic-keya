@@ -31,7 +31,7 @@ function runPipe(home, proj, input, args = []) {
   return stripAnsi(r.stdout + r.stderr);
 }
 // Async: wajib untuk test dengan mock server seproses (spawnSync
-// memblokir event loop, server tidak bisa menjawab).
+// memblokir event loop, server tidak bisa answering).
 function runPipeAsync(home, proj, input, args = []) {
   return new Promise((resolve, reject) => {
     const child = spawn('node', [BIN, ...args], {
@@ -43,8 +43,8 @@ function runPipeAsync(home, proj, input, args = []) {
     child.stderr.on('data', d => { out += d; });
     child.on('error', reject);
     child.on('close', () => resolve(stripAnsi(out)));
-    // stdin ditahan terbuka: EOF langsung membuat REPL keluar sebelum
-    // giliran async selesai. Tulis per baris, tunggu output hening,
+    // stdin ditahan terbuka: EOF langsung membuat REPL quit sebelum
+    // giliran async done. Tulis per lines, wait output hening,
     // baru tutup.
     (async () => {
       for (const line of input.split('\n')) {
@@ -86,13 +86,13 @@ test('doctor: config/provider/skills/node/git, apiKey tidak tercetak, offline = 
     let r = await runDoctor({ cfg, cwd: proj, fetchModelsImpl: async () => ['grup/model-00', 'grup/model-01'] });
     assert.match(r.text, /✓ config terbaca/);
     assert.match(r.text, /✓ provider bisa dihubungi — 2 model/);
-    assert.match(r.text, /✓ model aktif "grup\/model-00" ada/);
-    assert.match(r.text, /✓ kunci API terisi/);
+    assert.match(r.text, /✓ model active "grup\/model-00" ada/);
+    assert.match(r.text, /✓ API key terisi/);
     assert.match(r.text, /folder skills terbaca/);
     assert.match(r.text, /Node \d+/);
     assert.ok(!r.text.includes('kunci-uji-rahasia'), 'apiKey tidak pernah dicetak');
 
-    r = await runDoctor({ cfg, cwd: proj, fetchModelsImpl: async () => { throw new Error('Tidak bisa menghubungi'); } });
+    r = await runDoctor({ cfg, cwd: proj, fetchModelsImpl: async () => { throw new Error('Tidak bisa contacting'); } });
     assert.match(r.text, /⚠ provider tidak terhubungi/, 'offline = peringatan jujur, bukan ✗');
     assert.strictEqual(r.bad, 0);
   } finally { process.env.HOME = oldHome; }
@@ -104,7 +104,7 @@ test('doctor: config/provider/skills/node/git, apiKey tidak tercetak, offline = 
 });
 
 // ---------- 4) checkpoint ----------
-test('checkpoint: snapshot, rollback pulihkan + hapus file baru, hapus, retensi', async () => {
+test('checkpoint: snapshot, rollback pulihkan + delete file baru, delete, retensi', async () => {
   const home = tmp('keya-cp-home-');
   const proj = tmp('keya-cp-proj-');
   const oldHome = process.env.HOME;
@@ -121,10 +121,10 @@ test('checkpoint: snapshot, rollback pulihkan + hapus file baru, hapus, retensi'
     fs.writeFileSync(path.join(proj, 'baru.txt'), 'dibuat sesudah\n');
     const r = cp.rollbackCheckpoint(proj, manifest.id);
     assert.strictEqual(fs.readFileSync(path.join(proj, 'a.txt'), 'utf8'), 'isi awal\n');
-    assert.ok(!fs.existsSync(path.join(proj, 'baru.txt')), 'file dibuat sesudah checkpoint dihapus');
-    assert.match(r.actions.join('\n'), /dihapus \(dibuat sesudah checkpoint\)/);
+    assert.ok(!fs.existsSync(path.join(proj, 'baru.txt')), 'file dibuat sesudah checkpoint didelete');
+    assert.match(r.actions.join('\n'), /didelete \(dibuat sesudah checkpoint\)/);
 
-    // cwd lain ditolak
+    // cwd lain denied
     const lain = tmp('keya-cp-lain-');
     assert.match(cp.rollbackCheckpoint(lain, manifest.id).error, /project lain/);
 
@@ -133,7 +133,7 @@ test('checkpoint: snapshot, rollback pulihkan + hapus file baru, hapus, retensi'
     assert.ok(cp.listCheckpoints().length <= 20, 'retensi 20');
 
     const m = cp.deleteCheckpoint(1);
-    assert.ok(m && !cp.findCheckpoint(m.id), 'hapus checkpoint');
+    assert.ok(m && !cp.findCheckpoint(m.id), 'delete checkpoint');
   } finally { process.env.HOME = oldHome; }
 });
 
@@ -154,7 +154,7 @@ test('slash checkpoint/rollback lewat pipa (mode yolo tanpa konfirmasi)', () => 
 // ---------- 6) gambar ----------
 const PNG_1PX = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082', 'hex');
 
-test('atfile gambar: valid jadi lampiran, palsu/raksasa ditolak jujur', () => {
+test('atfile gambar: valid jadi lampiran, palsu/raksasa denied jujur', () => {
   const { expandAtFiles, userContent } = require('../lib/atfile');
   const proj = tmp('keya-img-proj-');
   fs.writeFileSync(path.join(proj, 'layar.png'), PNG_1PX);
@@ -197,11 +197,11 @@ test('gambar terkirim sebagai image_url, riwayat bersih base64, penolakan vision
     const second = requests[1].messages.filter(m => m.role === 'user')[0];
     assert.strictEqual(typeof second.content, 'string', 'giliran berikut gambar tidak dikirim ulang');
     assert.match(second.content, /gambar terlampir/);
-    // file sesi bebas base64
+    // file session bebas base64
     const sessDir = path.join(home, '.keya', 'sessions');
     const sess = fs.readdirSync(sessDir).filter(f => f.endsWith('.json'))
       .map(f => fs.readFileSync(path.join(sessDir, f), 'utf8')).join('');
-    assert.ok(!sess.includes('base64,'), 'base64 tidak masuk file sesi');
+    assert.ok(!sess.includes('base64,'), 'base64 tidak masuk file session');
 
     mode = 'reject';
     out = await runPipeAsync(home, proj, 'lihat @layar.png\n/exit\n');
@@ -217,8 +217,8 @@ test('cost: rincian per model+provider, perkiraan ditandai, tanpa harga', async 
   cost.recordCost(stats, { provider: 'satu', model: 'grup/model-00' }, null, { input: 400, output: 100 });
   cost.recordCost(stats, { provider: 'dua', model: 'grup/model-07' }, { prompt_tokens: 500, completion_tokens: 50, total_tokens: 550 });
   const txt = cost.formatCost(stats);
-  assert.match(txt, /grup\/model-00 · satu — 2× request · masuk 1\.400 · keluar 300 · total 1\.700 \(termasuk 1× perkiraan\)/);
-  assert.match(txt, /TOTAL sesi: 2\.250 tokens/);
+  assert.match(txt, /grup\/model-00 · satu — 2× request · masuk 1\.400 · quit 300 · total 1\.700 \(termasuk 1× perkiraan\)/);
+  assert.match(txt, /TOTAL session: 2\.250 tokens/);
   assert.match(txt, /tanpa harga uang/);
 });
 
@@ -232,41 +232,41 @@ test('/cost sesudah chat + persisten lewat resume', async () => {
     const proj = tmp('keya-cost-proj-');
     writeConfig(home, base);
     let out = await runPipeAsync(home, proj, 'halo\n/cost\n/exit\n');
-    assert.match(out, /grup\/model-00 · satu — 1× request · masuk 1\.234 · keluar 56 · total 1\.290/);
+    assert.match(out, /grup\/model-00 · satu — 1× request · masuk 1\.234 · quit 56 · total 1\.290/);
     out = await runPipeAsync(home, proj, '/resume\n1\n/cost\n/exit\n');
-    assert.match(out, /total 1\.290/, 'rincian cost ikut sesi yang di-resume');
+    assert.match(out, /total 1\.290/, 'rincian cost ikut session yang di-resume');
   } finally { srv.close(); }
 });
 
 // ---------- 10) background ----------
-test('jobs: jalan, selesai, output, stop, killAll', async () => {
+test('jobs: jalan, done, output, stop, killAll', async () => {
   const { JobManager, formatJobs, formatJob } = require('../lib/jobs');
   const proj = tmp('keya-jobs-proj-');
   const done = [];
   const jm = new JobManager({ onDone: j => done.push(j.id) });
-  const j1 = jm.start('echo halo-bg; sleep 0.2; echo selesai-bg', proj);
+  const j1 = jm.start('echo halo-bg; sleep 0.2; echo done-bg', proj);
   assert.strictEqual(j1.status, 'jalan');
   for (let i = 0; i < 50 && jm.get(j1.id).status === 'jalan'; i++) await sleep(100);
-  assert.strictEqual(jm.get(j1.id).status, 'selesai');
-  assert.match(formatJob(jm.get(j1.id)), /selesai-bg/);
+  assert.strictEqual(jm.get(j1.id).status, 'done');
+  assert.match(formatJob(jm.get(j1.id)), /done-bg/);
   assert.deepStrictEqual(done, [j1.id]);
 
   const j2 = jm.start('sleep 30', proj);
-  await jm.stop(j2.id); // tunggu benar-benar mati, bukan tebak waktu (CI lambat)
+  await jm.stop(j2.id); // wait benar-benar mati, bukan tebak waktu (CI slow)
   assert.strictEqual(jm.get(j2.id).status, 'dihentikan');
-  assert.match(formatJobs(jm), /#1 \[selesai\]/);
+  assert.match(formatJobs(jm), /#1 \[done\]/);
 
   const j3 = jm.start('sleep 30', proj);
-  assert.strictEqual(await jm.killAll(), 1); // killAll async: menunggu proses mati (audit fase 3a)
+  assert.strictEqual(await jm.killAll(), 1); // killAll async: waiting proses mati (audit fase 3a)
 });
 
-test('/bg + /jobs + /jobs <id> lewat pipa mode yolo; plan ditolak', async () => {
+test('/bg + /jobs + /jobs <id> lewat pipa mode yolo; plan denied', async () => {
   const home = tmp('keya-bg-home-');
   const proj = tmp('keya-bg-proj-');
   writeConfig(home, 'https://api.example.com/v1');
   const out = runPipe(home, proj, '/bg echo dari-bg\n/jobs\n/exit\n', ['--yolo']);
   assert.match(out, /\[bg #1\] jalan di background \(batas waktu 60 menit\): echo dari-bg/);
-  assert.match(out, /#1 \[(jalan|selesai)\]/);
+  assert.match(out, /#1 \[(jalan|done)\]/);
 
   const outPlan = runPipe(home, proj, '/bg echo x\n/exit\n', ['--plan']);
   assert.match(outPlan, /mode plan \(project tidak diubah\)/);
@@ -291,7 +291,7 @@ test('tool bash background:true lewat chat mock', async () => {
     writeConfig(home, base);
     const out = await runPipeAsync(home, proj, 'jalankan di background\n/jobs\n/exit\n', ['--yolo']);
     assert.match(out, /sudah dimulai/);
-    assert.match(out, /#1 \[(jalan|selesai)\]/);
+    assert.match(out, /#1 \[(jalan|done)\]/);
   } finally { srv.close(); }
 });
 
@@ -320,9 +320,9 @@ test('checkpoint otomatis sesudah giliran mengubah >3 file', async () => {
     const out = await runPipeAsync(home, proj, 'buat empat file\n/checkpoint daftar\n/exit\n', ['--yolo']);
     assert.match(out, /checkpoint otomatis/);
     assert.match(out, /otomatis · 4 file/);
-    // rollback checkpoint otomatis menghapus keempat file baru
+    // rollback checkpoint otomatis mengdelete keempat file baru
     const out2 = runPipe(home, proj, '/rollback\n/exit\n', ['--yolo']);
-    assert.match(out2, /dihapus \(dibuat sesudah checkpoint\)/);
+    assert.match(out2, /didelete \(dibuat sesudah checkpoint\)/);
     assert.ok(!fs.existsSync(path.join(proj, 'f1.txt')));
   } finally { srv.close(); }
 });

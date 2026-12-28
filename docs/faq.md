@@ -5,8 +5,8 @@ Pertanyaan yang sering muncul. Kembali ke [README](../README.md).
 **Provider apa saja yang bisa dipakai?**
 Apa pun yang menyediakan endpoint chat OpenAI-compatible (`/chat/completions`
 + `/models`) dengan tool calling: layanan cloud, gateway/router milikmu
-sendiri, atau server lokal. Isi `baseURL`, kunci API, dan nama modelnya —
-selesai.
+sendiri, atau server lokal. Isi `baseURL`, API key, dan nama modelnya —
+done.
 
 **Kenapa di Termux statusnya tidak nempel di bawah layar?**
 Sticky bar memakai scroll region terminal; di keluarga Termux itu
@@ -21,11 +21,11 @@ Dua kolom butuh lebar ≥ 100 kolom. Di bawah itu diff bertumpuk rapi.
 **Baris reasoning model masih bocor di awal jawaban?**
 Blok berpenanda (`<think>…</think>` dan sejenisnya) disaring otomatis.
 Baris pembuka reasoning tanpa penanda tidak ditebak untuk dibuang —
-menghapus teks yang sah lebih buruk; itu perilaku modelnya.
+mengdelete teks yang sah lebih buruk; itu perilaku modelnya.
 
 **Output pipa kok markdown-nya mentah?**
 Memang disengaja: pipa untuk scripting/file, jadi isinya persis keluaran
-model. Render markdown hanya untuk terminal interaktif.
+model. Render markdown hanya untuk terminal interactive.
 
 **Animasi bisa dimatikan?**
 Bisa: `KEYA_NO_ANIM=1`. `NO_COLOR`, `TERM=dumb`, dan output non-TTY juga
@@ -48,11 +48,11 @@ prompt bentrok dengan prompt bawaan sebagian model/provider —
 jawabannya jadi tarik-menarik dua persona. Yang dikirim ke model
 sekarang hanya instruksi fungsional netral (direktori kerja, baca
 sebelum edit, pakai tool, verifikasi). Nama dan tampilan UI tetap
-Agentic Keya; gaya jawaban mengikuti model/provider yang kamu pilih
+Agentic Keya; gaya jawaban mengikuti model/provider yang kamu select
 dan instruksi project-mu sendiri (AGENTS.md/KEYA.md, rules).
 
 **Mode `/bebas` ke mana?**
-Dihapus di v0.47.0 bersama pencabutan persona di atas. `/bebas`
+Didelete di v0.47.0 bersama pencabutan persona di atas. `/bebas`
 (v0.46.0) dulu memangkas system prompt per provider yang berprompt
 bawaan; sesudah persona dicabut untuk semua, mode itu tidak punya
 fungsi lagi. Config lama yang masih punya `"bebas": true` tetap
@@ -63,12 +63,12 @@ Hook dan server MCP project adalah kode pihak ketiga: wajib kamu
 izinkan sekali per sidik isi lewat `/trust` (daftarnya menampilkan
 perintah/URL yang akan dijalankan sebelum kamu setujui). Isi
 berubah = izin lagi. Item prompt (command/rule/skill/agent/
-instruksi) bawaan langsung aktif, bisa dimatikan per item di
+instruksi) bawaan langsung active, bisa dimatikan per item di
 `/trust`, atau mode ketat (`/trust ketat`) membuat semuanya wajib
 izin per sidik isi.
 
 **Prompt saya hilang saat jaringan putus?**
-Tidak: prompt yang gagal terkirim karena jaringan diantre persisten
+Tidak: prompt yang failed terkirim karena jaringan diantre persisten
 (`~/.keya/queue.json`) dan dikirim otomatis saat koneksi balik.
 Lihat/batalkan lewat `/queue`. Giliran yang terputus di tengah
 dilanjutkan dari riwayat tercatat — tool yang hasilnya sudah
